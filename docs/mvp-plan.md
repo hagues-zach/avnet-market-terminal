@@ -145,7 +145,7 @@ A first draft for the owner to push out or pull in. It becomes the typed file be
 | FY28 Q1 | Scenario Modeler | What-if growth and share targets over the market data | None |
 | **FY28 Q2** (Oct–Dec 2027) | General availability, about 500 users | Self-serve onboarding across Avnet Americas | See the brief plan's scale costs |
 | FY28 Q2 | Premium voices (ElevenLabs) | More natural, professional audio | Quote needed; well above Google |
-| FY28 Q2 | Customizable Start Here | Users add, remove and resize components | None |
+| FY28 Q2 | My dashboard (`docs/custom-dashboards-plan.md`) | Each person adds, removes, moves and resizes panels, saved to their account; needs the launch, sign-in, roles and row-level security first | None for Claude; hosting and database use not estimated |
 | FY28 Q2 | Brief by email or podcast feed | Listen without opening the app | Small |
 
 Left off on purpose (still hidden, not promised): Learning Center, Line Cards, Supply Chain (internal lead times), Lead Finder. Add any of them to the roadmap file to promise them.

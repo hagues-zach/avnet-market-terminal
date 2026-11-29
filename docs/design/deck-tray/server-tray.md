@@ -2,6 +2,11 @@
 
 Status: not built. Phases 1 to 3 keep the tray in the browser, because the app has no sign-in yet. This note says what the server-side version needs and where it would go, so it can be built with SSO (Step 3 of `docs/mvp-plan.md`).
 
+> **Two warnings, 2026-11-29** (found while planning [custom dashboards](../../custom-dashboards-plan.md)). Where they disagree with the rest of this note, follow the warnings.
+>
+> 1. **Don't save trays or per-user call counts with the current `Store` interface.** It's built for results that don't change once saved. `sqlStore` (`src/lib/store/sql.ts`) hides database errors and keeps values in each server's memory. A failed save can look successful, and another server can use an old tray or call count. It also can't safely stop one tab from overwriting another. Trays need their own table with row-level security, a revision check in the database and clear save errors. Per-user call counts need atomic updates in the database. "Works with the file, Databricks and Oracle adapters unchanged" below is wrong for both.
+> 2. **Don't use `from.href` to decide access.** The browser sends it, so it can be changed. It can also be wrong: a slide added from a dashboard would say `/dashboard`, even if it came from an internal panel. Use it only as a label and link. The server must decide access from something it can verify, and refuse the slide if it can't. This applies to the tray, commentary, storyline and export routes.
+
 ## Why move it
 
 - The tray, Claude's commentary, speaker notes, section titles and the executive summary live only in one browser's localStorage (`deck-tray-v1`, `deck-summary-v1`). A reader can't start a deck on a laptop and finish it on another machine, and clearing site data loses it.
