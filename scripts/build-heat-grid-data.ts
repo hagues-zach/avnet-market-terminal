@@ -1,18 +1,21 @@
 // Builds the earnings heat grid's data (docs/handoffs/earnings-heat-grid.md,
-// Phase 2): one compact data.json with companies, groups, quarters, cells, the
+// Phase 2): one data file with companies, groups, quarters, cells, the
 // diffusion index, out-of-step lists, guidance and distributor counts, season
-// reads, the lead/lag test and coverage. Then inlines it into the page.
+// reads, the lead/lag test and coverage. The app's Earnings page reads that file
+// (src/lib/earnings/tone/heat-grid-data.ts), and it is inlined into the
+// standalone page.
 //
 //   npx tsx scripts/build-heat-grid-data.ts            build from what is stored; season reads only from the cache
 //   ... --season                                        also make the season reads the cache lacks (two calls per quarter: write, then check)
-//   ... --page                                          only re-inline data.json into the page (after editing page.html)
+//   ... --page                                          only re-inline the data into the page (after editing page.html)
 //
 // --season spends money and is checked against the cap in .cache/tone/budget.json.
 // Run it with the project's own Claude key:
 //   env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN npx tsx --env-file=.env.local scripts/build-heat-grid-data.ts --season
 //
-// data.json and index.html are build output and stay out of git (they hold short
-// quotes from public SEC releases; the owner decides whether to commit them).
+// data/earnings-tone/heat-grid.json is committed (the owner agreed, 2026-11-28): it
+// holds paraphrases, short checked quotes and links from public SEC releases, one
+// release per line so a refresh can be reviewed. The built index.html stays out of git.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -62,7 +65,7 @@ const ROOT = path.resolve(__dirname, "..");
 for (const file of [".env.local", ".env"]) if (existsSync(path.join(ROOT, file))) process.loadEnvFile(path.join(ROOT, file));
 const TONE_DIR = path.join(ROOT, ".cache", "tone");
 const OUT_DIR = path.join(ROOT, "artifacts", "earnings-heat-grid");
-const DATA = path.join(OUT_DIR, "data.json");
+const DATA = path.join(ROOT, "data", "earnings-tone", "heat-grid.json");
 const PAGE = path.join(OUT_DIR, "page.html");
 const BUILT_PAGE = path.join(OUT_DIR, "index.html");
 
@@ -154,8 +157,15 @@ async function seasonReads(index: ReturnType<typeof indexRecords>, members: Memb
   return reads;
 }
 
+/** The data as JSON with each top-level part, and each release, on its own line, so a refresh reads as a diff. */
+function formatData(data: Record<string, unknown>): string {
+  const entries = (o: object) => `{\n${Object.entries(o).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(",\n")}\n }`;
+  const parts = Object.entries(data).map(([k, v]) => ` ${JSON.stringify(k)}: ${["releases", "gaps", "season"].includes(k) ? entries(v as object) : JSON.stringify(v)}`);
+  return `{\n${parts.join(",\n")}\n}\n`;
+}
+
 function inlinePage() {
-  if (!existsSync(PAGE)) return console.log(`No page yet at ${path.relative(ROOT, PAGE)}; data.json only.`);
+  if (!existsSync(PAGE)) return console.log(`No page yet at ${path.relative(ROOT, PAGE)}; data only.`);
   const data = readFileSync(DATA, "utf8");
   const page = readFileSync(PAGE, "utf8");
   // "</" inside a JSON string would close the script element early.
@@ -269,7 +279,8 @@ async function main() {
   };
 
   const data = {
-    built: new Date().toISOString().slice(0, 10),
+    // The local day (en-CA writes it as YYYY-MM-DD): the UTC one can already be tomorrow.
+    built: new Date().toLocaleDateString("en-CA"),
     model: MODEL,
     promptVersion: PROMPT_VERSION,
     seasonPromptVersion: SEASON_PROMPT_VERSION,
@@ -295,8 +306,11 @@ async function main() {
   };
 
   mkdirSync(OUT_DIR, { recursive: true });
-  writeFileSync(DATA, JSON.stringify(data));
-  console.log(`Wrote ${path.relative(ROOT, DATA)} (${Math.round(JSON.stringify(data).length / 1024)} KB): ${records.length} releases read of ${found.releases.length} found, ${coverage.withTone} toned cells, ${coverage.quoted} quoted.`);
+  mkdirSync(path.dirname(DATA), { recursive: true });
+  const json = formatData(data);
+  if (JSON.stringify(JSON.parse(json)) !== JSON.stringify(data)) throw new Error("The formatted data doesn't match the data");
+  writeFileSync(DATA, json);
+  console.log(`Wrote ${path.relative(ROOT, DATA)} (${Math.round(json.length / 1024)} KB): ${records.length} releases read of ${found.releases.length} found, ${coverage.withTone} toned cells, ${coverage.quoted} quoted.`);
   console.log(`Lead/lag: ${leadLagResult.finding}`);
   for (const t of tests) console.log(`  lag ${t.lag}: r ${t.r ?? "n/a"} over ${t.n} quarters`);
   const b = readBudget(TONE_DIR);

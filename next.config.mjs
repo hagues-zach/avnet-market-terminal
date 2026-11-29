@@ -12,7 +12,12 @@ const nextConfig = {
   // Oracle storage adapter, src/lib/store/oracle.ts) is required from node_modules
   // at run time rather than bundled.
   serverExternalPackages: ["pptxgenjs", "jszip", "oracledb"],
-  outputFileTracingIncludes: { "/api/deck/export": ["./assets/brand/avnet-template-fy27.pptx"] },
+  // The Earnings commentary data is read at run time (src/lib/earnings/tone/heat-grid-data.ts).
+  outputFileTracingIncludes: {
+    "/api/deck/export": ["./assets/brand/avnet-template-fy27.pptx"],
+    "/earnings": ["./data/earnings-tone/heat-grid.json"],
+    "/api/earnings/commentary": ["./data/earnings-tone/heat-grid.json"],
+  },
   // A self-contained server in .next/standalone for the container build (see
   // Dockerfile). Tracing starts at this folder, so a checkout nested inside
   // another project (a git worktree, a monorepo) still puts server.js at the top.

@@ -53,7 +53,9 @@ The estimate for the backfill was $16 to $21. The cap is enforced in code (`budg
 | Pricing | 43 |
 | Channel | 36 |
 
-Press releases rarely say which way inventory, lead times, pricing or the channel moved. Those views are mostly blank, and net tone is mostly guidance, end markets and demand. A tile where fewer than 8 companies discussed the topic is greyed and says "only N discussed". Earnings call transcripts would fill this gap, but they are not on EDGAR.
+Press releases rarely say which way inventory, lead times, pricing or the channel moved. Those views are mostly blank, and net tone is mostly guidance, end markets and demand. A tile where fewer than 8 companies gave a direction is greyed and says "only N gave a direction". Earnings call transcripts would fill this gap, but they are not on EDGAR.
+
+**Corrected after publishing:** in another 133 cells, a release discusses a topic without saying which way it is moving. The first version of the page, and six of its eight headlines, counted those companies as not discussing it (CQ3 2026 inventory said "only 3 discussed" when 6 did). Counts are now worded as companies that **gave a direction**, and those cells have their own mark. The diffusion figures were right, and haven't changed, because they only ever counted companies that gave a direction. The published page was updated the same day (version 2). Its live files were then run through a check of all 3,024 topic cells against the data, and they passed; version 1 failed that check.
 
 ## Lead/lag finding
 
@@ -78,7 +80,7 @@ What changed:
 1. Each sentence now cites its own cells. Code drops a sentence whose figures aren't in those cells.
 2. A second, separate Claude call checks each sentence and title against only its cited cells, and the headline against the counts. Anything it doesn't confirm is dropped, and a missing verdict counts as a no. Across the eight quarters it dropped three sentences, one theme and one headline.
 3. That check is not perfect. It rejected "51 **reporting** suppliers" in CQ1 2025 (54 reported) but passed the same mistake in CQ1 2026. Code now catches that wording, and wording like "5 of 47 **companies** weakened".
-4. Three headlines (CQ1 2025, CQ1 2026, CQ3 2026) are now built from the counts. That template was also rewritten: the old one could say a topic "weakened" beside a count showing most companies improving.
+4. Three headlines (CQ1 2025, CQ1 2026, CQ3 2026) were then built from the counts. After the "gave a direction" correction above, six are: all but CQ3 2025 and CQ4 2025. That template was also rewritten: the old one could say a topic "weakened" beside a count showing most companies improving.
 
 Checked by hand: all eight headlines against their counts, and the CQ3 2026 themes against their cells. **The themes for the other seven quarters have only been checked by the code and the second Claude call.**
 
@@ -136,7 +138,7 @@ Fourteen match the rubric. Each was read with about 350 characters of release te
 - **Image-to-Code** was not run; the page was built by hand from the mockups. **UI UX Pro Max** was run only as a review at the end. During design, DESIGN.md, the dataviz validator and the artifact guidance were used instead. 21st.dev was connected, and gave two interaction patterns that were rebuilt without its code.
 - **Tooling:** the owner chose the `implement-plan` skill over Superpowers.
 - **Labelling sheets** hold the full text of 19 press releases, so they are kept out of git.
-- **The mockups contain invented figures and quotes next to real company names.** The README says so, as the plan asked, but the images can be shared without it.
+- **The mockups were removed after they were merged.** The plan asked for them to be saved with a README saying their figures are invented. They put invented figures, some with invented quotes, beside real company names, and an image can be shared without its README. The owner asked for them to be removed on 2026-11-28, but PR 81 merged with them before that was done. The PR that adds the in-app view (PR 82) deletes them from the current files. **Earlier commits, and PR 81 itself, still have them.** The design README describes each one.
 
 ## Open questions for the owner
 
@@ -145,4 +147,10 @@ Fourteen match the rubric. Each was read with about 350 characters of release te
 3. **Refresh each season** with a scheduled job, or keep this as a one-off?
 4. **Bring it into the app?** It isn't in the app's navigation yet, and merging this PR doesn't add it. Recommended place: **Companies > Earnings, as a third view** beside Season and Leaderboard. Earnings already covers all companies at once, while Tools is for things people use to make something (QBR Prep, Pitch Deck Builder, Lead Finder). It would be rebuilt with the app's own components, and it needs its data somewhere the deployed app can read. Today that is only this machine's `.cache` and the uncommitted `data.json`, so question 2 comes first unless the data goes into a database.
 
-**Answered:** the owner said yes to publishing, and the page was published as a private Artifact on 2026-11-28.
+**Answered on 2026-11-28:**
+- **Publishing:** yes. The page was published as a private Artifact.
+- **Question 1, plum:** yes, in the Earnings view, pending brand sign-off. It is listed in DESIGN.md's open questions for the brand team.
+- **Question 2, the data:** yes, in the public repo, so the deployed app can read it. The build now writes `data/earnings-tone/heat-grid.json`, with one release per line so a refresh can be reviewed. The built `index.html` stays out.
+- **Question 4, the app:** yes, as a third Earnings view, "What they're saying" (`/earnings?view=commentary`).
+
+Still open: question 3.

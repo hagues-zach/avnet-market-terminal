@@ -61,6 +61,21 @@ export const COLUMN_HELP = {
     name: "Mapping confidence",
     read: "How sure the code map is for the row. Low means its share figure is the least certain.",
   },
+  toneDiffusion: {
+    term: "Tone diffusion",
+    name: "Tone diffusion",
+    read: "Above zero, more companies say a topic is improving than weakening. The change since last quarter matters more than the level, and a figure from only a few companies is drawn in grey.",
+  },
+  commentaryTone: {
+    term: "Commentary tone",
+    name: "Commentary tone",
+    read: "Each cell is one company's release. Open it for the sentence behind the colour, and check the release before quoting it.",
+  },
+  netTone: {
+    term: "Net tone",
+    name: "Net tone",
+    read: "How a company's net tone differs from the middle company in its group. A gap is a reason to read its release, not a verdict on the company.",
+  },
 } satisfies Record<string, ColumnHelp>;
 
 export type ColumnKey = keyof typeof COLUMN_HELP;

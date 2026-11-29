@@ -5,23 +5,26 @@ import { COHORTS, US_FILERS, type Cohort } from "@/lib/data/live/earnings-model"
 import { isMeasure } from "@/lib/earnings/leaderboard";
 import { PageBody } from "@/components/layout/page-body";
 import { PageTitle } from "@/components/ui/page-title";
-import { DataChip } from "@/components/ui/chip";
+import { Chip, DataChip } from "@/components/ui/chip";
 import { Panel } from "@/components/ui/panel";
 import { LoadingBlock } from "@/components/ui/states";
 import { SeasonFallback, SeasonOverview } from "@/components/earnings/season";
 import { SeasonByGroup } from "@/components/earnings/season-groups";
 import { LeaderboardView } from "@/components/earnings/leaderboard";
+import { CommentaryView } from "@/components/earnings/commentary";
 import { cn } from "@/lib/utils";
 
 // Earnings is about all companies at once: the season (who reports when, who
-// just did, how each group is doing) and the leaderboard (every company ranked
-// on one measure). Everything about one company lives on its profile.
+// just did, how each group is doing), the leaderboard (every company ranked on
+// one measure) and what managements are saying (a grid of their releases, quarter
+// by quarter). Everything about one company lives on its profile.
 
-type View = "season" | "leaderboard";
+type View = "season" | "leaderboard" | "commentary";
 
 const VIEWS: { value: View; label: string; href: string }[] = [
   { value: "season", label: "Season", href: "/earnings" },
   { value: "leaderboard", label: "Leaderboard", href: "/earnings?view=leaderboard" },
+  { value: "commentary", label: "What they're saying", href: "/earnings?view=commentary" },
 ];
 
 function Fallback({ title }: { title: string }) {
@@ -41,7 +44,7 @@ export default async function EarningsPage({
   // One company's earnings moved to its profile; old links land there.
   if (params.company && US_FILERS.some((c) => c.slug === params.company)) redirect(`/network/${params.company}#overview`);
 
-  const view: View = params.view === "leaderboard" ? "leaderboard" : "season";
+  const view: View = VIEWS.find((v) => v.value === params.view)?.value ?? "season";
   const group: Cohort | "all" = COHORTS.includes(params.group as Cohort) ? (params.group as Cohort) : "all";
   const measure = isMeasure(params.measure) ? params.measure : "revenueYoY";
 
@@ -49,8 +52,13 @@ export default async function EarningsPage({
     <PageBody>
       <PageTitle
         title="Earnings"
-        subtitle={`The season and the leaderboard across ${US_FILERS.length} US-listed companies, from SEC filings. Each company's own results are on its profile`}
-        actions={<DataChip status="live" label="SEC filings" />}
+        subtitle={
+          view === "commentary"
+            ? "What suppliers' managements say is changing, quarter by quarter, from their earnings releases. Each company's own results are on its profile"
+            : `The season and the leaderboard across ${US_FILERS.length} US-listed companies, from SEC filings. Each company's own results are on its profile`
+        }
+        // The commentary is a snapshot, so it isn't marked live.
+        actions={view === "commentary" ? <Chip>Read by Claude</Chip> : <DataChip status="live" label="SEC filings" />}
       />
 
       <nav aria-label="Earnings views" className="border-b border-hairline">
@@ -81,20 +89,27 @@ export default async function EarningsPage({
             <SeasonByGroup />
           </Suspense>
         </>
-      ) : (
+      ) : view === "leaderboard" ? (
         <Suspense fallback={<Fallback title="Leaderboard" />}>
           <LeaderboardView measure={measure} group={group} />
         </Suspense>
+      ) : (
+        <Suspense fallback={<Fallback title="What they're saying" />}>
+          <CommentaryView />
+        </Suspense>
       )}
 
-      <p className="text-caption text-ink-muted">
-        From SEC EDGAR structured data in each company&apos;s 10-Q and 10-K filings, as reported (GAAP, not adjusted). Fiscal quarters follow each
-        company&apos;s calendar; the calendar quarter is the one the period mostly falls in, and the season is the last calendar quarter to have
-        ended. Release dates are estimated from each company&apos;s release a year earlier. Fourth quarters and cash-flow items are filed as
-        year-to-date totals, so the quarter is the difference between totals. Days measures use the quarter-end balance against 91 days of revenue
-        or cost. &quot;What to watch&quot; guidance comes from the release summary on each company&apos;s profile, once it has been read. Checked for
-        new filings about every 6 hours.
-      </p>
+      {/* The commentary view explains its own source and method. */}
+      {view !== "commentary" && (
+        <p className="text-caption text-ink-muted">
+          From SEC EDGAR structured data in each company&apos;s 10-Q and 10-K filings, as reported (GAAP, not adjusted). Fiscal quarters follow each
+          company&apos;s calendar; the calendar quarter is the one the period mostly falls in, and the season is the last calendar quarter to have
+          ended. Release dates are estimated from each company&apos;s release a year earlier. Fourth quarters and cash-flow items are filed as
+          year-to-date totals, so the quarter is the difference between totals. Days measures use the quarter-end balance against 91 days of revenue
+          or cost. &quot;What to watch&quot; guidance comes from the release summary on each company&apos;s profile, once it has been read. Checked
+          for new filings about every 6 hours.
+        </p>
+      )}
     </PageBody>
   );
 }

@@ -292,6 +292,20 @@ export const GLOSSARY: { term: string; definition: string }[] = [
     definition: "The share of supply-chain companies whose revenue rose on the same quarter a year earlier. It shows how broad growth is.",
   },
   {
+    term: "Commentary tone",
+    definition:
+      "Which way management says something is moving against the quarter before (improving, steady, weakening or mixed), as Claude reads the earnings release. It is the direction, never the level: demand that is weak but unchanged is steady. Longer lead times count as improving, because they mean demand is outrunning supply.",
+  },
+  {
+    term: "Net tone",
+    definition: "For one release, the topics management says are improving minus the topics it says are weakening. Topics it gives no direction for don't count.",
+  },
+  {
+    term: "Tone diffusion",
+    definition:
+      "Of the companies that gave a topic a direction, the share saying it improved minus the share saying it weakened, in points from −100 to +100. Press releases lean upbeat, so read the change from one quarter to the next rather than the level.",
+  },
+  {
     term: "Median revenue growth",
     definition: "Revenue growth on a year ago for the middle company of those that have filed the quarter, so no single large company sways it.",
   },

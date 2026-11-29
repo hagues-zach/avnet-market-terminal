@@ -36,6 +36,14 @@ colors:
   viz-4: "#E7A300"            # Slot 4. Yellow, darkened for charts (brand #FDB813).
   viz-other: "#D2D2D2"        # Light Gray. "All other" and remainder fills.
   viz-benchmark: "#919191"    # Medium Gray. "All other" or benchmark as a line.
+  # Commentary tone, Earnings only. Always with a glyph, a number or a word. See "Tone scale".
+  tone-w3: "#9A4704"          # Weakening, strongest. White text.
+  tone-w2: "#D36D12"          # Weakening. Black text.
+  tone-w1: "#EC9A4C"          # Weakening, lightest. Black text.
+  tone-steady: "#E2E1DC"      # Steady. Black text.
+  tone-i1: "#C98BC0"          # Improving, lightest. Black text.
+  tone-i2: "#9C3F8F"          # Improving, plum. White text. Awaiting brand sign-off (see Open questions).
+  tone-i3: "#68205F"          # Improving, strongest. White text.
 
 typography:
   page-title:
@@ -351,7 +359,9 @@ That is Avnet plus four. A fifth company folds into "All other", or the chart be
 
 **Severity** (risk, heat): Light Gray → Yellow → Orange → Negative red, always with a word label. It never starts at Avnet Green.
 
-In code: `VIZ`, `chartSeriesColor`, `entityColor`, `ALL_PAIRS_ORDER`, `RISK_COLOR`, `labelOn` (label colour on a fill) and the shared chart chrome `CHART` in `src/lib/colors.ts`. Tailwind exposes the same values as `viz-*`.
+**Tone scale** (what management says is changing; the Earnings commentary grid only): weakening orange → warm grey → improving plum, three steps each way. It uses no green and no blue, so neither Avnet nor Arrow is ever read as a tone. Every coloured cell also carries a glyph (▲ ▬ ▼ ◆) or a signed number, mixed is hatched, and the tooltip says the tone in words. Violet and teal were tried first and failed against Arrow blue (violet ΔE 0.1 for deuteranopes; teal 10 to 13 in normal vision). Plum passes at 17.7. The lightest orange sits close to Avnet Green for protanopes (ΔE 5.6), which is why Avnet's row is marked by a rule beside its name and never by a fill. The full checks are in `docs/design/earnings-heat-grid/README.md`. Plum awaits brand sign-off (see Open questions).
+
+In code: `VIZ`, `TONE`, `chartSeriesColor`, `entityColor`, `ALL_PAIRS_ORDER`, `RISK_COLOR`, `labelOn` (label colour on a fill) and the shared chart chrome `CHART` in `src/lib/colors.ts`. Tailwind exposes the same values as `viz-*` and `tone-*`.
 
 ### Chart rules
 
@@ -370,8 +380,8 @@ In code: `VIZ`, `chartSeriesColor`, `entityColor`, `ALL_PAIRS_ORDER`, `RISK_COLO
 
 ### Fonts
 
-- **Oswald** (Google Fonts, already loaded). The brand display face. Light 300 for page titles in all caps. Regular 400 for section and card titles in sentence case, for KPI figures and for table and chart labels, the uses the brand assigns to Oswald.
-- **Inter** (Google Fonts, already loaded). Stands in for **Aperçu Avnet**, the brand's body face. Aperçu is custom to Avnet and is not licensed for this app. Inter is used for body, table cells, controls and captions. Ask brand for a web licence (see Open questions). Arial is the Office fallback and is not used on the web, per the brand guide.
+- **Oswald** (Google Fonts, self hosted from `src/app/fonts`). The brand display face. Light 300 for page titles in all caps. Regular 400 for section and card titles in sentence case, for KPI figures and for table and chart labels, the uses the brand assigns to Oswald.
+- **Inter** (Google Fonts, self hosted from `src/app/fonts`). Stands in for **Aperçu Avnet**, the brand's body face. Aperçu is custom to Avnet and is not licensed for this app. Inter is used for body, table cells, controls and captions. Ask brand for a web licence (see Open questions). Arial is the Office fallback and is not used on the web, per the brand guide.
 - Figures always use tabular numerals (`font-variant-numeric: tabular-nums`).
 
 ### Scale
@@ -419,7 +429,7 @@ Nothing in the app is smaller than 11px. Text stays left-aligned except numeric 
 | Wide | ≥ 1584px | Content capped; extra width goes to the margins |
 | Desktop | 1280–1583px | Full layout, 4-up KPI row |
 | Laptop | 1024–1279px | Sidebar stays; KPI row 3-up or 2-up; page padding 16px |
-| Tablet | 768–1023px | Sidebar collapses to icons (56px) or a drawer; 2-up cards |
+| Tablet | 768–1023px | Sidebar opens as a drawer (a 56px icon rail of the hubs is planned); 2-up cards |
 | Phone | < 768px | Read-only summaries: Start Here, Company Profile, Market News. Tables scroll inside their card. |
 
 Desktop and laptop are the design targets. Every page is checked at 1440px and 1280px.
@@ -445,6 +455,7 @@ Avnet's graphic elements are strong and rare. In a working tool they appear even
 - **Highlight bar**: an angled green bar that bleeds off the edge, with black text. Used for a single key message, for example the Start Here headline insight. At most one per page, and never on dense data pages.
 - **A-Frame**: only in Learning Center and onboarding illustrations. Never in app chrome.
 - **Patterns** (dot, plus): only on empty states and the login screen, one pattern at a time.
+- **PowerPoint and PDF exports** follow the official Avnet Template FY27 (`assets/brand/avnet-template-fy27.pptx`): its layouts, Arial throughout, the slanted logo tab and its slide structure. The template's four "w/Slash Pattern" layouts are removed from every export; its slanted bar divider backgrounds and the logo tab are allowed (decided 2026-10-26). See `docs/design/pptx-template.md`.
 - **Logo**: the primary logo (black wordmark, green bar) on white. The brand prefers the top or bottom right corner. App chrome conventionally puts it at the top left of the sidebar; confirm this with brand (see Open questions). Never recolour, stretch or add a tagline.
 
 ## Iconography and illustration
@@ -456,8 +467,9 @@ Avnet's graphic elements are strong and rare. In a working tool they appear even
 
 The `components:` front matter holds the token-level specs (colours, type, size). The behaviour and the details the format has no field for are below. Borders are 1px `hairline` unless stated; cards never have shadows.
 
-- **Sidebar.** Nav groups (Start Here, Knowledge, Network, Avnet performance, Tools, Setup) get `label` headings. The active item has the `surface-selected` fill, a 3px green left rule and black text. Mock pages keep their small yellow ring.
-- **Top bar.** Search, or later the command palette, on the left; persona switch, data freshness and the user on the right. 48px high.
+- **Sidebar.** One row per hub: Start Here, News, Market, Companies and Avnet performance, then QBR Prep and Pitch Deck Builder under a `Tools` heading, and Setup at the foot above the demo note. A hub with several pages shows them as hub tabs. The active hub has the `surface-selected` fill, a 3px green left rule and black text, on any of its pages. A hub keeps the small yellow ring only when all its pages are mock. Hubs and their pages are defined in `nav.ts`.
+- **Hub tabs.** The current hub's pages as `tab` / `tab-selected` links in a white band with a hairline bottom, pinned to the top of the canvas and lined up with the page content. The selected tab has the 2px green underline; a mock page keeps the yellow ring after its label. Hidden for hubs with one page. Every tab is its own route, so links and the back button work. The page keeps its own header under the band.
+- **Top bar.** The Ask the Terminal box on the left (opens Ask the Terminal with the question); data freshness, and later the persona switch and the user, on the right. 48px high.
 - **Page header.** Title, a one-line subtitle in `ink-muted`, and page actions on the right (export, share).
 - **KPI tile.** The label on top, the figure, then the delta (arrow, sign, %, comparison period) and the source chip. Mock values keep the hookup marker.
 - **Data table.** Sticky header on `surface-sunken`, `label` header text, sortable columns, right-aligned tabular numbers, the row hover fill, and column alignment that holds across pages. A Company name cell links to its profile.

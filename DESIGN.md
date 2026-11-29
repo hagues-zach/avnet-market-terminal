@@ -36,6 +36,14 @@ colors:
   viz-4: "#E7A300"            # Slot 4. Yellow, darkened for charts (brand #FDB813).
   viz-other: "#D2D2D2"        # Light Gray. "All other" and remainder fills.
   viz-benchmark: "#919191"    # Medium Gray. "All other" or benchmark as a line.
+  # Commentary tone, Earnings only. Always with a glyph, a number or a word. See "Tone scale".
+  tone-w3: "#9A4704"          # Weakening, strongest. White text.
+  tone-w2: "#D36D12"          # Weakening. Black text.
+  tone-w1: "#EC9A4C"          # Weakening, lightest. Black text.
+  tone-steady: "#E2E1DC"      # Steady. Black text.
+  tone-i1: "#C98BC0"          # Improving, lightest. Black text.
+  tone-i2: "#9C3F8F"          # Improving, plum. White text. Awaiting brand sign-off (see Open questions).
+  tone-i3: "#68205F"          # Improving, strongest. White text.
 
 typography:
   page-title:
@@ -351,7 +359,9 @@ That is Avnet plus four. A fifth company folds into "All other", or the chart be
 
 **Severity** (risk, heat): Light Gray → Yellow → Orange → Negative red, always with a word label. It never starts at Avnet Green.
 
-In code: `VIZ`, `chartSeriesColor`, `entityColor`, `ALL_PAIRS_ORDER`, `RISK_COLOR`, `labelOn` (label colour on a fill) and the shared chart chrome `CHART` in `src/lib/colors.ts`. Tailwind exposes the same values as `viz-*`.
+**Tone scale** (what management says is changing; the Earnings commentary grid only): weakening orange → warm grey → improving plum, three steps each way. It uses no green and no blue, so neither Avnet nor Arrow is ever read as a tone. Every coloured cell also carries a glyph (▲ ▬ ▼ ◆) or a signed number, mixed is hatched, and the tooltip says the tone in words. Violet and teal were tried first and failed against Arrow blue (violet ΔE 0.1 for deuteranopes; teal 10 to 13 in normal vision). Plum passes at 17.7. The lightest orange sits close to Avnet Green for protanopes (ΔE 5.6), which is why Avnet's row is marked by a rule beside its name and never by a fill. The full checks are in `docs/design/earnings-heat-grid/README.md`. Plum awaits brand sign-off (see Open questions).
+
+In code: `VIZ`, `TONE`, `chartSeriesColor`, `entityColor`, `ALL_PAIRS_ORDER`, `RISK_COLOR`, `labelOn` (label colour on a fill) and the shared chart chrome `CHART` in `src/lib/colors.ts`. Tailwind exposes the same values as `viz-*` and `tone-*`.
 
 ### Chart rules
 
@@ -586,6 +596,7 @@ Mockups made in Google Stitch from this document: project "Avnet Market Intellig
 4. Is the logo at the top left of the sidebar acceptable for application chrome?
 5. Can charts use darker steps of Light Blue (#53B8E1) and Yellow (#E7A300)? The brand hexes are too light to tell series apart on white.
 6. Can charts lead with Dark Blue and Orange (tertiary) ahead of the secondary colours, for colour-blind separation?
+7. Can plum (#9C3F8F, with a lighter #C98BC0 and a darker #68205F), which isn't in the palette, mean "improving" in the Earnings commentary grid? The palette has no hue for it that can't be mistaken for Avnet or Arrow.
 
 ## Iteration guide
 

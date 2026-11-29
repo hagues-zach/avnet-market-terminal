@@ -196,7 +196,7 @@ export function factsHeadline(input: SeasonInput): string {
   const d = f.diffusion;
   const move = f.previous === null ? `was ${d.value}` : change === 0 ? `held at ${d.value}` : `${change > 0 ? "rose" : "fell"} to ${d.value} from ${f.previous}`;
   const place = f.of > 2 && f.rank === 1 && !f.tied ? `, the highest of the last ${f.of} quarters` : f.of > 2 && f.rank === f.of ? `, the lowest of the last ${f.of} quarters` : "";
-  return `${f.label} diffusion ${move} in ${quarterLabel(input.quarter)}${place}: it improved at ${d.improving} of the ${d.addressed} companies that discussed it and weakened at ${d.weakening}.`;
+  return `${f.label} diffusion ${move} in ${quarterLabel(input.quarter)}${place}: it improved at ${d.improving} of the ${d.addressed} companies that gave it a direction and weakened at ${d.weakening}.`;
 }
 
 /** Wording that makes right numbers say something wrong; null when there is none. */
@@ -204,6 +204,9 @@ export function headlineProblem(input: SeasonInput, headline: string): string | 
   // "46 of 51 reporting companies" when 54 reported and 51 discussed the topic.
   for (const m of headline.matchAll(/\bof (\d+) (?:companies |suppliers )?(?:reporting|reported|that reported)\b/gi))
     if (Number(m[1]) !== input.reported) return `${m[1]} is not the number that reported (${input.reported})`;
+  // The counts are of companies that gave a direction. Others discussed the topic without one.
+  const loose = /\b(address|discuss)\w*/i.exec(headline);
+  if (loose) return `"${loose[0]}" isn't what the counts are: they leave out companies that gave no direction`;
   // "5 of 47 companies weakened": the topic weakened, not the companies.
   const subject = /\b(companies|suppliers|managements) (weakened|improved|strengthened)\b/i.exec(headline);
   return subject ? `"${subject[0]}" says the companies moved, not the topic` : null;
