@@ -53,7 +53,9 @@ The estimate for the backfill was $16 to $21. The cap is enforced in code (`budg
 | Pricing | 43 |
 | Channel | 36 |
 
-Press releases rarely say which way inventory, lead times, pricing or the channel moved. Those views are mostly blank, and net tone is mostly guidance, end markets and demand. A tile where fewer than 8 companies discussed the topic is greyed and says "only N discussed". Earnings call transcripts would fill this gap, but they are not on EDGAR.
+Press releases rarely say which way inventory, lead times, pricing or the channel moved. Those views are mostly blank, and net tone is mostly guidance, end markets and demand. A tile where fewer than 8 companies gave a direction is greyed and says "only N gave a direction". Earnings call transcripts would fill this gap, but they are not on EDGAR.
+
+**Corrected after publishing:** in another 133 cells, a release discusses a topic without saying which way it is moving. The first version of the page, and six of its eight headlines, counted those companies as not discussing it (CQ3 2026 inventory said "only 3 discussed" when 6 did). Counts are now worded as companies that **gave a direction**, and those cells have their own mark. The diffusion figures were right, and haven't changed, because they only ever counted companies that gave a direction.
 
 ## Lead/lag finding
 
@@ -78,7 +80,7 @@ What changed:
 1. Each sentence now cites its own cells. Code drops a sentence whose figures aren't in those cells.
 2. A second, separate Claude call checks each sentence and title against only its cited cells, and the headline against the counts. Anything it doesn't confirm is dropped, and a missing verdict counts as a no. Across the eight quarters it dropped three sentences, one theme and one headline.
 3. That check is not perfect. It rejected "51 **reporting** suppliers" in CQ1 2025 (54 reported) but passed the same mistake in CQ1 2026. Code now catches that wording, and wording like "5 of 47 **companies** weakened".
-4. Three headlines (CQ1 2025, CQ1 2026, CQ3 2026) are now built from the counts. That template was also rewritten: the old one could say a topic "weakened" beside a count showing most companies improving.
+4. Three headlines (CQ1 2025, CQ1 2026, CQ3 2026) were then built from the counts. After the "gave a direction" correction above, six are: all but CQ3 2025 and CQ4 2025. That template was also rewritten: the old one could say a topic "weakened" beside a count showing most companies improving.
 
 Checked by hand: all eight headlines against their counts, and the CQ3 2026 themes against their cells. **The themes for the other seven quarters have only been checked by the code and the second Claude call.**
 

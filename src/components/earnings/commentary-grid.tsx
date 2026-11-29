@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
-import { cellAt, changeAt, keyOf, rowBlocks, showDate, signed, viewLabel, type GridState, type GridSummary } from "@/lib/earnings/tone/heat-grid";
+import { cellAt, changeAt, keyOf, NO_DIRECTION, rowBlocks, showDate, signed, viewLabel, type GridState, type GridSummary } from "@/lib/earnings/tone/heat-grid";
 import { cn } from "@/lib/utils";
 import type { Details, Opened } from "./commentary-drawer";
 import { ToneSwatch, toneFill, toneStyle } from "./tone-mark";
@@ -118,7 +118,8 @@ export function CommentaryGrid({
           {viewLabel(s, state.view)} by company and quarter. Choose a cell to read its release, or a company&apos;s name for all its quarters.
         </caption>
         <colgroup>
-          <col className="w-28 md:w-52" />
+          {/* Narrow enough on a phone for each quarter to be at least 24px wide. */}
+          <col className={cn("w-24", opened ? "md:w-36" : "md:w-52")} />
           {s.quarters.map((q) => (
             <col key={q.key} />
           ))}
@@ -176,13 +177,15 @@ export function CommentaryGrid({
                     <button
                       type="button"
                       id={`company-${slug}`}
+                      title={company.name}
                       onClick={() => onOpen({ kind: "company", slug })}
                       className="flex h-11 w-full min-w-0 cursor-pointer items-center gap-1.5 pl-1.5 pr-1 text-left text-caption text-ink underline-offset-2 hover:underline md:h-6 md:text-table [@media(pointer:coarse)]:h-11"
                     >
-                      <span translate="no" className="truncate">
+                      {/* The name keeps its room; the group gives way. */}
+                      <span translate="no" className="max-w-full shrink-0 truncate">
                         {company.name}
                       </span>
-                      {!b.group && <span className="hidden shrink-0 text-micro font-normal text-ink-muted lg:inline">{s.groups.find((g) => g.key === company.group)?.label}</span>}
+                      {!b.group && state.group === "all" && <span className="hidden min-w-0 truncate text-micro font-normal text-ink-muted lg:inline">{s.groups.find((g) => g.key === company.group)?.label}</span>}
                     </button>
                   </th>
                   {s.quarters.map((q, i) => {
@@ -274,6 +277,9 @@ export function ToneLegend({ net }: { net: boolean }) {
           </span>
           <span className={item}>
             <ToneSwatch step="mixed" mark="◆" /> Mixed
+          </span>
+          <span className={item}>
+            <ToneSwatch step="quiet" mark={NO_DIRECTION.mark} /> {NO_DIRECTION.label}
           </span>
         </>
       )}

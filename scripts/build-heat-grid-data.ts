@@ -279,7 +279,8 @@ async function main() {
   };
 
   const data = {
-    built: new Date().toISOString().slice(0, 10),
+    // The local day (en-CA writes it as YYYY-MM-DD): the UTC one can already be tomorrow.
+    built: new Date().toLocaleDateString("en-CA"),
     model: MODEL,
     promptVersion: PROMPT_VERSION,
     seasonPromptVersion: SEASON_PROMPT_VERSION,

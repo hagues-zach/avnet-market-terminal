@@ -298,12 +298,12 @@ export const GLOSSARY: { term: string; definition: string }[] = [
   },
   {
     term: "Net tone",
-    definition: "For one release, the topics management says are improving minus the topics it says are weakening. Topics the release doesn't discuss don't count.",
+    definition: "For one release, the topics management says are improving minus the topics it says are weakening. Topics it gives no direction for don't count.",
   },
   {
     term: "Tone diffusion",
     definition:
-      "Of the companies that discussed a topic, the share saying it improved minus the share saying it weakened, in points from −100 to +100. Press releases lean upbeat, so read the change from one quarter to the next rather than the level.",
+      "Of the companies that gave a topic a direction, the share saying it improved minus the share saying it weakened, in points from −100 to +100. Press releases lean upbeat, so read the change from one quarter to the next rather than the level.",
   },
   {
     term: "Median revenue growth",

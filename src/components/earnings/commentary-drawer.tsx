@@ -35,7 +35,10 @@ function SecLink({ url, children, className }: { url: string; children: React.Re
 
 function ReleaseView({ s, release, focusTopic }: { s: GridSummary; release: Release; focusTopic?: Topic }) {
   const target = useRef<HTMLLIElement>(null);
-  useEffect(() => target.current?.scrollIntoView({ block: "start" }), [focusTopic, release]);
+  useEffect(() => {
+    // In braces so nothing is returned: newer browsers return a promise here, which React would call as its cleanup.
+    target.current?.scrollIntoView({ block: "start" });
+  }, [focusTopic, release]);
   return (
     <div className="space-y-4">
       <div className="space-y-2">
@@ -53,7 +56,7 @@ function ReleaseView({ s, release, focusTopic }: { s: GridSummary; release: Rele
             <li key={t.key} ref={on ? target : undefined} className={cn("scroll-mt-2 space-y-1.5 border-b border-hairline py-3", on && "-mx-5 border-l-2 border-l-ink bg-surface-sunken px-5")}>
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-body-sm font-semibold text-ink">{t.label}</h3>
-                <ToneLabel tone={c.tone} />
+                <ToneLabel tone={c.tone} discussed={Boolean(c.summary)} />
               </div>
               {c.summary && <p className="text-body-sm text-ink">{c.summary}</p>}
               {c.quote ? (

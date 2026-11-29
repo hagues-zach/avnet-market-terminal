@@ -412,6 +412,7 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
       return { cls: netClass(rel.net), text: signed(rel.net), label: "Net tone " + signed(rel.net) + ": " + c.improving + " improving, " + c.weakening + " weakening, " + c.steady + " steady, " + c.mixed + " mixed" };
     }
     var cell = rel.topics[view];
+    if (cell && !cell.tone && cell.summary) return { cls: "nd", text: "<span class=\"g\" aria-hidden=\"true\">·</span>", label: "Discussed, no direction given" };
     if (!cell || !cell.tone) return { cls: "nd", text: "", label: "Not discussed" };
     return { cls: TONE_CLASS[cell.tone], text: "<span class=\"g\" aria-hidden=\"true\">" + GLYPH[cell.tone] + "</span>", label: WORD[cell.tone] };
   }
@@ -474,7 +475,7 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
         '<span><i class="sw cell gap" style="transition:none"></i>No release</span>';
     }
     return ["improving", "steady", "weakening", "mixed"].map(function (t) { return '<span><i class="sw cell ' + TONE_CLASS[t] + '" style="transition:none">' + GLYPH[t] + "</i>" + WORD[t] + "</span>"; }).join("") +
-      '<span><i class="sw cell nd" style="transition:none"></i>Not discussed</span><span><i class="sw cell gap" style="transition:none"></i>No release</span>';
+      '<span><i class="sw cell nd" style="transition:none">·</i>Discussed, no direction given</span><span><i class="sw cell nd" style="transition:none"></i>Not discussed</span><span><i class="sw cell gap" style="transition:none"></i>No release</span>';
   }
 
   // ---------- Rows ----------
@@ -540,7 +541,7 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
     Array.prototype.forEach.call(document.querySelectorAll(".grid thead th[data-q]"), function (th) { th.setAttribute("aria-current", th.dataset.q === state.q ? "true" : "false"); });
     var d = diff(state.view, state.q);
     var shown = cells.length;
-    $("#showing").textContent = "Coloured by " + topicLabel(state.view).toLowerCase() + ". " + (d ? d.addressed + " of " + D.coverage.companies + " companies discussed it in " + qLabel(state.q) + ". " : "") + "Click a cell for the release, or a name for the company’s two years." + (shown < D.coverage.companies ? " Showing " + shown + " companies." : "");
+    $("#showing").textContent = "Coloured by " + topicLabel(state.view).toLowerCase() + ". " + (d ? d.addressed + " of " + D.coverage.companies + " companies " + (state.view === "net" ? "gave at least one topic a direction" : "gave it a direction") + " in " + qLabel(state.q) + ". " : "") + "Click a cell for the release, or a name for the company’s two years." + (shown < D.coverage.companies ? " Showing " + shown + " companies." : "");
     $("#grid-cap").textContent = "Tone by company and quarter, coloured by " + topicLabel(state.view).toLowerCase();
   }
 
@@ -594,7 +595,7 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
       var ch = d && p && d.value !== null && p.value !== null ? Math.round(d.value - p.value) : null;
       var thin = d && d.addressed < 8;
       t.classList.toggle("thin", Boolean(thin));
-      t.querySelector(".chg").textContent = (ch === null ? "" : signed(ch) + " pts, ") + (d ? (thin ? "only " : "") + d.addressed + " discussed" : "");
+      t.querySelector(".chg").textContent = (ch === null ? "" : signed(ch) + " pts, ") + (d ? (thin ? "only " : "") + d.addressed + " gave a direction" : "");
       t.querySelector("svg").innerHTML = spark(v);
       t.setAttribute("aria-selected", v === state.view ? "true" : "false");
       t.tabIndex = v === state.view ? 0 : -1;
@@ -644,8 +645,8 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
       "<div><h2>How this was made</h2>" +
       "<p>Each cell is one company’s earnings press release for the quarter (Exhibit 99.1 of its Item 2.02 8-K on sec.gov), read by Claude against a written rubric. A topic’s tone is the direction of change management describes against the prior quarter, never the level, and a topic is coloured only when management’s own sentences give that direction, either outright or through figures they quote. Every quote shown was found in the release text by code, ignoring differences in spacing, capitals and quote marks; where it wasn’t found, the quote is dropped.</p>" +
       '<p class="warn">Tone is Claude’s reading of each release; check the release before quoting it.</p>' +
-      "<p>Claude writes each season’s headline and themes from these cells. A second, separate Claude call checks every sentence against only the cells it cites, and the headline against the counts. Anything it can’t confirm is dropped.</p>" +
-      "<p>Diffusion is the share of companies that discussed a topic and said it was improving, minus the share that said it was weakening, in points. Net tone for a release is its improving topics minus its weakening ones. Quarters are calendar quarters: each release is placed by the end of the fiscal period it reports.</p>" +
+      "<p>Claude writes each season’s themes, and some headlines, from these cells; the other headlines are built from the counts. A second, separate Claude call checks every sentence against only the cells it cites, and the headline against the counts. Anything it can’t confirm is dropped.</p>" +
+      "<p>Diffusion covers the companies that gave a topic a direction: the share that said it was improving, minus the share that said it was weakening, in points. Companies that discussed a topic without a direction aren’t counted. Net tone for a release is its improving topics minus its weakening ones. Quarters are calendar quarters: each release is placed by the end of the fiscal period it reports.</p>" +
       '<p class="label">Model ' + esc(D.model) + ", rubric " + esc(D.promptVersion) + ", built " + esc(fmtDate(D.built)) + "</p></div>" +
       "<div><h2>Coverage</h2><dl class=\"num\">" +
       "<dt>Releases read</dt><dd>" + c.releasesRead + " of " + c.slots + " company-quarters</dd>" +
@@ -750,7 +751,7 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
       '<p class="lead">' + esc(rel.headline) + '</p><a class="src" href="' + esc(rel.url) + '" target="_blank" rel="noopener">Read the release on sec.gov <span aria-hidden="true">&#8599;</span></a>' +
       '<ul class="topics">' + D.topics.map(function (t) {
         var c = rel.topics[t.key];
-        return '<li data-topic="' + t.key + '"><div class="th">' + toneChip(c.tone) + "<b>" + esc(t.label) + '</b><span class="tw">' + (c.tone ? WORD[c.tone] : "Not discussed") + "</span></div>" +
+        return '<li data-topic="' + t.key + '"><div class="th">' + toneChip(c.tone) + "<b>" + esc(t.label) + '</b><span class="tw">' + (c.tone ? WORD[c.tone] : c.summary ? "No direction given" : "Not discussed") + "</span></div>" +
           (c.summary ? "<p>" + esc(c.summary) + "</p>" : "") +
           (c.quote ? "<blockquote>" + esc(c.quote) + '<span class="how">' + (c.confidence === "inferred" ? "Tone inferred from figures management gives" : "Management states the direction") + "</span></blockquote>" : c.tone ? '<p class="note" style="margin-top:6px">No quote could be verified in the release text, so none is shown.</p>' : "") +
           "</li>";

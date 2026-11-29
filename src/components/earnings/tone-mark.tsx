@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { AVNET, TONE } from "@/lib/colors";
-import { TONE_GLYPH, TONE_WORD, type Step } from "@/lib/earnings/tone/heat-grid";
+import { NO_DIRECTION, TONE_GLYPH, TONE_WORD, type Step } from "@/lib/earnings/tone/heat-grid";
 import type { Tone } from "@/lib/earnings/tone/rubric";
 import { cn } from "@/lib/utils";
 
@@ -42,12 +42,12 @@ export function ToneSwatch({ step, mark, className }: { step: Step; mark?: strin
 
 const STEP: Record<Tone, Step> = { improving: "i2", steady: "steady", weakening: "w2", mixed: "mixed" };
 
-/** A tone with its word: the swatch and "Improving", or an empty swatch and "Not discussed". */
-export function ToneLabel({ tone }: { tone: Tone | null }) {
+/** A tone with its word. Without one, whether the release discussed the topic at all. */
+export function ToneLabel({ tone, discussed }: { tone: Tone | null; discussed: boolean }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-caption text-ink-muted">
-      <ToneSwatch step={tone ? STEP[tone] : "quiet"} mark={tone ? TONE_GLYPH[tone] : undefined} />
-      {tone ? TONE_WORD[tone] : "Not discussed"}
+      <ToneSwatch step={tone ? STEP[tone] : "quiet"} mark={tone ? TONE_GLYPH[tone] : discussed ? NO_DIRECTION.mark : undefined} />
+      {tone ? TONE_WORD[tone] : discussed ? "No direction given" : "Not discussed"}
     </span>
   );
 }

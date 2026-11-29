@@ -97,14 +97,16 @@ assert.equal(invented.headlineSource, "facts");
 assert.equal(invented.headline, factsHeadline(input));
 assert.equal(
   invented.headline,
-  "Inventory diffusion rose to 50 from -66.7 in CQ2 2026: it improved at 3 of the 4 companies that discussed it and weakened at 1.",
+  "Inventory diffusion rose to 50 from -66.7 in CQ2 2026: it improved at 3 of the 4 companies that gave it a direction and weakened at 1.",
 );
 
 // Right numbers with wrong wording are caught in code, in new and stored reads.
 assert.equal(headlineProblem(input, "Guidance improved at 3 of 4 reporting companies."), null, "4 did report");
 assert.match(headlineProblem(input, "Guidance improved at 2 of 3 reporting companies.")!, /not the number that reported \(4\)/);
 assert.match(headlineProblem(input, "Diffusion fell as 1 of 4 companies weakened.")!, /says the companies moved/);
-assert.equal(headlineProblem(input, "Guidance improved at 2 of 3 companies that discussed it."), null);
+assert.equal(headlineProblem(input, "Guidance improved at 2 of 3 companies that gave it a direction."), null);
+assert.match(headlineProblem(input, "Guidance improved at 2 of 3 companies that discussed it.")!, /isn't what the counts are/);
+assert.match(headlineProblem(input, "Guidance improved at 2 of 3 companies addressing it.")!, /gave no direction/);
 const stored = guardHeadline(input, { ...kept, headline: "Diffusion fell as 1 of 4 companies weakened." });
 assert.equal(stored.headlineSource, "facts");
 assert.equal(stored.headline, factsHeadline(input));

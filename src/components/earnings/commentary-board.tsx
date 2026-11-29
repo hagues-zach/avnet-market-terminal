@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { VIZ } from "@/lib/colors";
 import { linesSlide, panelsSlide, tableSlide } from "@/lib/deck/slides";
@@ -58,6 +58,8 @@ const chip = (on: boolean) =>
     "inline-flex h-control cursor-pointer items-center whitespace-nowrap border px-2.5 font-body text-body-sm transition-colors [@media(pointer:coarse)]:h-11",
     on ? "border-ink bg-surface font-semibold text-ink" : "border-hairline bg-surface text-ink-muted hover:text-ink",
   );
+/** A row of filter buttons: wraps on a wide screen, and swipes sideways on a phone so the grid isn't pushed down. */
+const filters = "flex flex-wrap gap-1 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:p-1";
 const link = "cursor-pointer text-left font-semibold text-ink underline-offset-2 hover:underline [@media(pointer:coarse)]:min-h-11";
 
 /** Whether the screen is too narrow for every group at once. False while rendering on the server. */
@@ -176,17 +178,32 @@ export function CommentaryBoard({ s }: { s: GridSummary }) {
     goTo(quarter);
   };
 
+  // The grid card narrows for the drawer and its filters can wrap, so keep the control that was used where it was on screen.
+  const pinned = useRef<{ el: HTMLElement; top: number } | null>(null);
+  const pin = () => {
+    const el = opener.current;
+    pinned.current = el?.isConnected ? { el, top: el.getBoundingClientRect().top } : null;
+  };
+  const isOpen = opened !== null;
+  useLayoutEffect(() => {
+    const p = pinned.current;
+    pinned.current = null;
+    if (p?.el.isConnected) p.el.closest("main")?.scrollBy({ top: p.el.getBoundingClientRect().top - p.top, behavior: "instant" });
+  }, [isOpen]);
+
   const show = useCallback((o: Opened, focusDrawer: boolean) => {
     // Where focus goes back to when the drawer closes; moving around inside it doesn't change that.
     const from = document.activeElement;
     if (from instanceof HTMLElement && !from.closest('[role="dialog"]')) opener.current = from;
+    pin();
     setTakeFocus(focusDrawer);
     setOpened(o);
   }, []);
   const open = useCallback((o: Opened) => show(o, true), [show]);
   const close = useCallback(() => {
-    setOpened(null);
     opener.current?.focus();
+    pin();
+    setOpened(null);
   }, []);
 
   // Play: from the first quarter to the latest, then stop there.
@@ -334,14 +351,14 @@ export function CommentaryBoard({ s }: { s: GridSummary }) {
 
       <Panel
         title="Which way each topic is moving"
-        subtitle="The share of companies saying a topic improved, minus the share saying it weakened, in points. Choose one to colour the grid by it"
+        subtitle="Of the companies that gave a topic a direction, the share saying it improved minus the share saying it weakened, in points. Choose one to colour the grid by it"
         actions={<ExplainColumn column="toneDiffusion" />}
         bodyClassName="p-0 pt-3"
         deck={tableSlide({
           key: `earnings:said-topics-${q.key}`,
           title: `Which way each topic is moving: ${q.label}`,
-          text: "The share of companies saying a topic improved, minus the share saying it weakened, in points.",
-          columns: ["Topic", "Diffusion", "Change", "Discussed by"],
+          text: "Of the companies that gave a topic a direction, the share saying it improved minus the share saying it weakened, in points.",
+          columns: ["Topic", "Diffusion", "Change", "Gave a direction"],
           rows: views.map((v) => {
             const f = figures(v, state.quarter);
             return { label: viewLabel(s, v), values: [f.value === null ? "n/a" : signed(f.value), f.change === null ? "n/a" : `${signed(f.change)} pts`, `${f.addressed} of ${reported}`] };
@@ -363,7 +380,7 @@ export function CommentaryBoard({ s }: { s: GridSummary }) {
                 role="radio"
                 aria-checked={on}
                 tabIndex={on ? 0 : -1}
-                aria-label={`${viewLabel(s, v)}: ${f.value === null ? "no figure" : signed(f.value)}${f.change === null ? "" : `, ${signed(f.change)} points on the quarter before`}, discussed by ${f.addressed} companies`}
+                aria-label={`${viewLabel(s, v)}: ${f.value === null ? "no figure" : signed(f.value)}${f.change === null ? "" : `, ${signed(f.change)} points on the quarter before`}, from ${f.addressed} companies that gave a direction`}
                 onClick={() => update({ view: v })}
                 onKeyDown={(e) => onTileKey(e, v)}
                 className={cn("min-w-0 cursor-pointer border-t-2 bg-surface px-3 pb-2 pt-2 text-left transition-colors focus-visible:z-[1]", on ? "border-ink" : "border-transparent hover:bg-surface-sunken")}
@@ -376,7 +393,7 @@ export function CommentaryBoard({ s }: { s: GridSummary }) {
                 <span className="block text-caption text-ink-muted">
                   {f.change !== null && `${signed(f.change)} pts, `}
                   {f.thin && "only "}
-                  {f.addressed} discussed
+                  {f.addressed} gave a direction
                 </span>
                 <Spark values={s.index[v].map((p) => p.value)} quarter={state.quarter} on={on} />
               </button>
@@ -386,14 +403,18 @@ export function CommentaryBoard({ s }: { s: GridSummary }) {
       </Panel>
 
       <Panel
+        // On a wide screen the grid makes room for the drawer, so every quarter can still be picked.
+        // Only this card moves: nothing above it changes height.
+        className={cn(opened && "xl:mr-[508px]")}
+        bodyClassName="max-md:px-2"
         title={`${label}, company by company`}
-        subtitle={`${here.addressed} of ${reported} companies ${state.view === "net" ? "gave at least one topic a direction" : "discussed it"} in ${q.label}. Choose a cell to read its release${rowCount < s.coverage.companies ? `. Showing ${rowCount} companies` : ""}`}
+        subtitle={`${here.addressed} of ${reported} companies ${state.view === "net" ? "gave at least one topic a direction" : "gave it a direction"} in ${q.label}. Choose a cell to read its release${rowCount < s.coverage.companies ? `. Showing ${rowCount} companies` : ""}`}
         actions={<ExplainColumn column="commentaryTone" />}
         footer={source}
         deck={tableSlide({
           key: `earnings:said-grid-${state.view}`,
           title: `${label}: which way each group is moving`,
-          text: "Tone diffusion: the share of companies saying it improved, minus the share saying it weakened, in points.",
+          text: "Tone diffusion: of the companies that gave a direction, the share saying it improved minus the share saying it weakened, in points.",
           columns: ["Group", ...s.quarters.map((x) => x.label)],
           rows: [
             { label: "All companies", values: s.index[state.view].map((p) => (p.value === null ? "n/a" : signed(Math.round(p.value)))) },
@@ -405,14 +426,14 @@ export function CommentaryBoard({ s }: { s: GridSummary }) {
       >
         <div className="mb-3 space-y-3">
           <div className="flex flex-wrap gap-x-6 gap-y-2 print:hidden">
-            <div role="group" aria-label="Sort companies" className="flex flex-wrap gap-1">
+            <div role="group" aria-label="Sort companies" className={filters}>
               {SORTS.map((o) => (
                 <button key={o.value} type="button" aria-pressed={state.sort === o.value} onClick={() => update({ sort: o.value })} className={chip(state.sort === o.value)}>
                   {o.label}
                 </button>
               ))}
             </div>
-            <div role="group" aria-label="Show group" className="flex flex-wrap gap-1">
+            <div role="group" aria-label="Show group" className={filters}>
               <button type="button" aria-pressed={shown.group === "all"} onClick={() => update({ group: "all" })} className={cn(chip(shown.group === "all"), "max-md:hidden")}>
                 All groups
               </button>
@@ -571,7 +592,7 @@ function Method({ s }: { s: GridSummary }) {
             improving, because they mean demand is outrunning supply.
           </p>
           <p>
-            Claude writes the themes and most headlines. A second Claude call checks each sentence against only the releases it cites, and headlines against
+            Claude writes the themes and some headlines; the other headlines are built from the counts. A second Claude call checks each sentence against only the releases it cites, and headlines against
             the counts, and drops what it can&apos;t confirm. It can still miss an error.
           </p>
         </div>

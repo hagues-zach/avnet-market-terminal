@@ -10,13 +10,15 @@ import type { Tone, Topic } from "./rubric";
 export type View = "net" | Topic;
 export type Sort = "group" | "now" | "change";
 
-/** A topic's tone in one character; "-" is not discussed. */
-export type ToneCode = "i" | "s" | "w" | "m" | "-";
+/** A topic in one character: its tone, "o" for discussed with no direction given, or "-" for not discussed. */
+export type ToneCode = "i" | "s" | "w" | "m" | "o" | "-";
 const CODE: Record<Tone, ToneCode> = { improving: "i", steady: "s", weakening: "w", mixed: "m" };
-const TONE_OF: Record<ToneCode, Tone | null> = { i: "improving", s: "steady", w: "weakening", m: "mixed", "-": null };
+const TONE_OF: Record<ToneCode, Tone | null> = { i: "improving", s: "steady", w: "weakening", m: "mixed", o: null, "-": null };
 
 export const TONE_WORD: Record<Tone, string> = { improving: "Improving", steady: "Steady", weakening: "Weakening", mixed: "Mixed" };
 export const TONE_GLYPH: Record<Tone, string> = { improving: "▲", steady: "▬", weakening: "▼", mixed: "◆" };
+/** A topic the release discusses without saying which way it is moving. */
+export const NO_DIRECTION = { mark: "·", label: "Discussed, no direction given" };
 export const GUIDANCE_WORD: Record<string, string> = {
   raised: "Raised",
   held: "Held or reaffirmed",
@@ -128,6 +130,9 @@ export interface GridSummary extends Shared {
   groupDiffusion: Record<string, Record<View, (number | null)[]>>;
 }
 
+/** A summary with no tone means the release discussed the topic without saying which way it was moving. */
+const codeFor = (c: TopicReading): ToneCode => (c.tone ? CODE[c.tone] : c.summary ? "o" : "-");
+
 export const keyOf = (slug: string, quarter: string) => `${slug}|${quarter}`;
 
 export function summarise(d: HeatGrid, version: string, hasProfile: (slug: string) => boolean): GridSummary {
@@ -163,7 +168,7 @@ export function summarise(d: HeatGrid, version: string, hasProfile: (slug: strin
         slug,
         d.quarters.map((q) => {
           const r = releases[keyOf(slug, q.key)];
-          return r ? d.topics.map((t) => (r.topics[t.key].tone ? CODE[r.topics[t.key].tone as Tone] : "-")).join("") : null;
+          return r ? d.topics.map((t) => codeFor(r.topics[t.key])).join("") : null;
         }),
       ]),
     ),
@@ -184,7 +189,8 @@ export const showDate = (iso: string) => {
 
 export const viewLabel = (s: Pick<GridSummary, "topics">, view: View) => (view === "net" ? "Net tone" : (s.topics.find((t) => t.key === view)?.label ?? view));
 export const viewsOf = (s: Pick<GridSummary, "topics">): View[] => ["net", ...s.topics.map((t) => t.key)];
-const topicAt = (s: GridSummary, codes: string, topic: Topic): Tone | null => TONE_OF[(codes[s.topics.findIndex((t) => t.key === topic)] ?? "-") as ToneCode];
+const codeAt = (s: GridSummary, codes: string, topic: Topic) => (codes[s.topics.findIndex((t) => t.key === topic)] ?? "-") as ToneCode;
+const topicAt = (s: GridSummary, codes: string, topic: Topic): Tone | null => TONE_OF[codeAt(s, codes, topic)];
 
 function countsIn(codes: string) {
   const n = (c: ToneCode) => [...codes].filter((x) => x === c).length;
@@ -193,7 +199,7 @@ function countsIn(codes: string) {
 
 /** Topics improving minus topics weakening; null when none has a tone. */
 export function netOf(codes: string | null): number | null {
-  if (!codes || /^-*$/.test(codes)) return null;
+  if (!codes || /^[-o]*$/.test(codes)) return null;
   const c = countsIn(codes);
   return c.improving - c.weakening;
 }
@@ -214,7 +220,7 @@ export function changeAt(s: GridSummary, slug: string, quarter: number, view: Vi
   return now === null || before === null ? null : now - before;
 }
 
-/** A step of the tone scale, a hatched mixed cell, one the release doesn't discuss, or one with no release. */
+/** A step of the tone scale, a hatched mixed cell, one given no direction (discussed or not), or one with no release. */
 export type Step = "w3" | "w2" | "w1" | "steady" | "i1" | "i2" | "i3" | "mixed" | "quiet" | "gap";
 
 export interface Cell {
@@ -238,7 +244,8 @@ export function cellAt(s: GridSummary, slug: string, quarter: number, view: View
     return { step: netStep(n), mark: signed(n), label: `Net tone ${signed(n)}: ${c.improving} improving, ${c.weakening} weakening, ${c.steady} steady, ${c.mixed} mixed` };
   }
   const tone = topicAt(s, codes, view);
-  return tone ? { step: TONE_STEP[tone], mark: TONE_GLYPH[tone], label: TONE_WORD[tone] } : { step: "quiet", mark: "", label: "Not discussed" };
+  if (tone) return { step: TONE_STEP[tone], mark: TONE_GLYPH[tone], label: TONE_WORD[tone] };
+  return codeAt(s, codes, view) === "o" ? { step: "quiet", mark: NO_DIRECTION.mark, label: NO_DIRECTION.label } : { step: "quiet", mark: "", label: "Not discussed" };
 }
 
 export interface RowBlock {

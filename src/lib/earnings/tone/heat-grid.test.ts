@@ -56,6 +56,8 @@ const tiny = { ...s, quarters: s.quarters.slice(0, 2), tones: { ...s.tones, avne
 tiny.groups = [{ key: "distributor", label: "Distributors", companies: ["avnet", "arrow", "wesco"] }];
 assert.equal(netOf("iw---m-"), 0);
 assert.equal(netOf("-------"), null, "nothing discussed is no net tone");
+assert.equal(netOf("oo-----"), null, "discussed with no direction is no net tone either");
+assert.equal(netOf("io-----"), 1);
 assert.equal(netOf(null), null);
 assert.equal(valueAt(tiny, "avnet", 0, "net"), 1);
 assert.equal(valueAt(tiny, "avnet", 1, "inventory"), -1);
@@ -68,6 +70,26 @@ assert.equal(signed(-2), "−2");
 // ---- Cells: never colour alone ----
 assert.deepEqual(cellAt(tiny, "avnet", 0, "demand"), { step: "i2", mark: "▲", label: "Improving" });
 assert.deepEqual(cellAt(tiny, "avnet", 0, "pricing"), { step: "quiet", mark: "", label: "Not discussed" });
+const quiet = { ...tiny, tones: { ...tiny.tones, avnet: ["io-----", null] } };
+assert.deepEqual(cellAt(quiet, "avnet", 0, "inventory"), { step: "quiet", mark: "·", label: "Discussed, no direction given" });
+assert.equal(valueAt(quiet, "avnet", 0, "inventory"), null, "it has no value, so it isn't in the diffusion");
+// In the real data: every untoned topic with a summary is marked as discussed, and no other is.
+for (const [key, r] of Object.entries(data.releases)) {
+  const [slug, q] = key.split("|");
+  for (const t of data.topics) {
+    const c = r.topics[t.key];
+    if (c.tone) continue;
+    const label = cellAt(s, slug, data.quarters.findIndex((x) => x.key === q), t.key).label;
+    assert.equal(label, c.summary ? "Discussed, no direction given" : "Not discussed", `${key} ${t.key}`);
+  }
+}
+// The diffusion's base is companies that gave a direction, which is how the page words it.
+for (const t of data.topics)
+  data.quarters.forEach((q, i) => {
+    const gave = Object.entries(data.releases).filter(([k, r]) => k.endsWith(`|${q.key}`) && r.topics[t.key].tone).length;
+    assert.equal(data.index[t.key][i].addressed, gave, `${t.key} ${q.key}`);
+  });
+for (const [q, season] of Object.entries(data.season)) assert.ok(!/\b(address|discuss)/i.test(season.headline), `${q} headline counts companies that gave a direction`);
 assert.deepEqual(cellAt(tiny, "wesco", 1, "net"), { step: "i3", mark: "+3", label: "Net tone +3: 3 improving, 0 weakening, 0 steady, 0 mixed" });
 assert.equal(cellAt(tiny, "arrow", 0, "net").step, "quiet");
 assert.deepEqual(cellAt(tiny, "arrow", 1, "net"), { step: "gap", mark: "", label: "Not reported yet" });
