@@ -4,7 +4,7 @@
 // reads, the lead/lag test and coverage. Then inlines it into the page.
 //
 //   npx tsx scripts/build-heat-grid-data.ts            build from what is stored; season reads only from the cache
-//   ... --season                                        also make the season-read calls the cache lacks (one per quarter)
+//   ... --season                                        also make the season reads the cache lacks (two calls per quarter: write, then check)
 //   ... --page                                          only re-inline data.json into the page (after editing page.html)
 //
 // --season spends money and is checked against the cap in .cache/tone/budget.json.
@@ -16,6 +16,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type Anthropic from "@anthropic-ai/sdk";
 import { aiConfigured, claude, describeError, MODEL } from "../src/lib/ai/claude";
 import {
   changeSince,
@@ -40,10 +41,14 @@ import { quarterLabel, TONE_QUARTERS, type QuarterKey } from "../src/lib/earning
 import { findAllReleases } from "../src/lib/earnings/tone/releases";
 import { TOPIC_LABELS, TOPICS, type Topic } from "../src/lib/earnings/tone/rubric";
 import {
+  applyCheck,
   checkSeason,
   factsHeadline,
+  guardHeadline,
   SEASON_CACHE,
   SEASON_PROMPT_VERSION,
+  SeasonCheck,
+  seasonCheckRequest,
   seasonInput,
   seasonKey,
   seasonRequest,
@@ -113,26 +118,34 @@ async function seasonReads(index: ReturnType<typeof indexRecords>, members: Memb
     const key = seasonKey(input);
     const hit = cached[key];
     if (hit) {
-      reads[q] = hit;
+      reads[q] = guardHeadline(input, hit);
+      if (reads[q].headline !== hit.headline) console.log(`${quarterLabel(q)} headline rebuilt from the counts: ${reads[q].headline}`);
       continue;
     }
-    const fallback = { quarter: q, headline: factsHeadline(input), headlineSource: "facts" as const, themes: [], rejected: ["no season read yet"], promptVersion: SEASON_PROMPT_VERSION, key };
+    // Nothing unchecked is shown: without a confirmed read, the headline comes from the counts and there are no themes.
+    const fallback = { quarter: q, headline: factsHeadline(input), headlineSource: "facts" as const, themes: [], checked: false, rejected: ["no checked season read yet"], promptVersion: SEASON_PROMPT_VERSION, key };
     if (!call || !input.cells.length) {
       reads[q] = fallback;
       continue;
     }
-    const request = seasonRequest(input);
-    const chars = JSON.stringify(request.messages).length + JSON.stringify(request.system).length;
-    assertRoom(TONE_DIR, ((chars / 3) * PRICE.input + request.max_tokens * PRICE.output) / 1e6);
-    try {
+    let usd = 0;
+    const ask = async (request: Anthropic.MessageCreateParamsNonStreaming, what: string): Promise<unknown> => {
+      const chars = JSON.stringify(request.messages).length + JSON.stringify(request.system).length;
+      assertRoom(TONE_DIR, ((chars / 3) * PRICE.input + request.max_tokens * PRICE.output) / 1e6);
       const message = await claude().messages.create(request);
       const u: Usage = { input: message.usage.input_tokens, output: message.usage.output_tokens, cacheRead: message.usage.cache_read_input_tokens ?? 0, cacheWrite: message.usage.cache_creation_input_tokens ?? 0 };
-      recordSpend(TONE_DIR, `season read ${quarterLabel(q)}`, costOf(u));
-      const text = message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
-      const read = { ...checkSeason(input, SeasonOutput.parse(JSON.parse(text))), key };
+      recordSpend(TONE_DIR, `${what} ${quarterLabel(q)}`, costOf(u));
+      usd += costOf(u);
+      return JSON.parse(message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join(""));
+    };
+    try {
+      const draft = checkSeason(input, SeasonOutput.parse(await ask(seasonRequest(input), "season read")));
+      const verdicts = SeasonCheck.parse(await ask(seasonCheckRequest(input, draft), "season check"));
+      const read = { ...applyCheck(input, draft, verdicts), key };
       await store.set(SEASON_CACHE, key, read);
       reads[q] = read;
-      console.log(`Season read ${quarterLabel(q)}: ${read.headline} (${read.headlineSource}; ${read.themes.length} themes; $${costOf(u).toFixed(3)})${read.rejected.length ? `\n  rejected: ${read.rejected.join("; ")}` : ""}`);
+      const claims = read.themes.reduce((a, t) => a + t.claims.length, 0);
+      console.log(`Season read ${quarterLabel(q)}: ${read.headline} (${read.headlineSource}; ${read.themes.length} themes, ${claims} claims; $${usd.toFixed(3)})${read.rejected.map((r) => `\n  dropped: ${r}`).join("")}`);
     } catch (error) {
       console.log(`Season read ${quarterLabel(q)} failed: ${describeError(error)}`);
       reads[q] = fallback;

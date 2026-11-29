@@ -63,7 +63,7 @@ a { color: var(--ink); text-underline-offset: 3px; }
 .season { padding-block: 28px 20px; border-bottom: 1px solid var(--hairline); }
 .season .meta { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; margin-bottom: 10px; }
 .headline { margin: 0; font: 400 34px/1.15 var(--font-display); letter-spacing: 0.2px; max-width: 30em; text-wrap: balance; }
-.themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 20px; }
+.themes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 20px; }
 .theme { padding: 0 20px; border-left: 1px solid var(--hairline); min-width: 0; }
 .theme:first-child { padding-left: 0; border-left: 0; }
 .theme h3 { margin: 0 0 4px; font: 600 14px/1.35 var(--font-body); }
@@ -174,7 +174,8 @@ table.grid { width: 100%; border-collapse: separate; border-spacing: 2px; table-
 .method { padding-block: 24px 48px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; font-size: 13px; color: #2b2e31; }
 .method h2 { margin: 0 0 8px; font: 400 14px/1.3 var(--font-display); letter-spacing: 0.4px; text-transform: uppercase; color: var(--ink); }
 .method p { margin: 0 0 8px; max-width: 68ch; }
-.method dl { display: grid; grid-template-columns: max-content max-content; gap: 2px 16px; margin: 0 0 12px; }
+.method > div { min-width: 0; }
+.method dl { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); gap: 2px 16px; margin: 0 0 12px; }
 .method dt { color: var(--muted); }
 .method dd { margin: 0; text-align: right; }
 .method table { border-collapse: collapse; font-size: 12px; margin: 6px 0 8px; }
@@ -240,12 +241,12 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
 .loading { padding: 80px 0; color: var(--muted); }
 
 /* Narrow: one group at a time, tiles scroll sideways */
-@media (max-width: 1100px) {
+@media screen and (max-width: 1100px) {
   .tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 150px; overflow-x: auto; scroll-snap-type: x mandatory; }
   .tile { scroll-snap-align: start; }
   .legend { margin-left: 0; }
 }
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
   .brand { flex-direction: column; gap: 0; }
   .brand h1 { font-size: 18px; }
@@ -253,12 +254,19 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
   .scrub, .btn .lbl, .btn kbd { display: none; }
   .btn .short { display: inline; }
   .headline { font-size: 24px; }
-  .themes { grid-template-columns: 1fr; gap: 14px; }
+  .themes { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .theme { padding: 0; border-left: 0; }
   .grid col.name { width: 112px; }
   .grid col.chg, .grid .chg { display: none; }
-  .grid th.co { padding-left: 6px; }
-  .grid th.co button { font-size: 12px; }
+  /* Touch: 44px-tall rows and controls. Eight quarters can't each be 44px wide on a phone, so cells are as wide as they can be. */
+  .btn, .seg button, .groups button { min-height: 44px; }
+  .btn.icon { width: 44px; }
+  .btn.primary { min-width: 44px; justify-content: center; }
+  .cite { min-height: 32px; }
+  .grid td, .grid th.co { height: 44px; }
+  .grid .cell { height: 44px; }
+  .grid th.co { padding: 0 4px 0 6px; }
+  .grid th.co button { display: block; width: 100%; height: 44px; font-size: 12px; }
   .grid th.co .tag { display: none; }
   .grid thead th { font-size: 10px; }
   .grid thead th .yr { display: block; }
@@ -266,7 +274,8 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
   .band { grid-template-columns: 1fr; }
   .band section { border-left: 0; padding: 18px 0; border-top: 1px solid var(--hairline); }
   .band section:first-child { border-top: 0; }
-  .method { grid-template-columns: 1fr; }
+  .method { grid-template-columns: minmax(0, 1fr); }
+  .method dl { grid-template-columns: minmax(0, 1fr) minmax(0, max-content); }
   .groups { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
   .groups button[data-g="all"] { display: none; }
 }
@@ -277,21 +286,47 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
   @page { size: A4 portrait; margin: 10mm; }
   :root { --hdr: 0px; }
   body { font-size: 10px; }
-  .hdr .ctrls, .toolbar .seg, .groups, .band, .method .more, .scrim, .drawer, .tip, .search, .cites, .tiles .chg { display: none !important; }
+  /* One page: headline, tiles, the whole grid in net tone (set in beforeprint), and a short method line. */
+  .skip, .hdr .ctrls, .toolbar .seg, .groups, .showing, .band, .scrim, .drawer, .tip, .search, .themes, #season-src { display: none !important; }
+  .wrap { max-width: none; padding-left: 0; padding-right: 0; }
   .hdr { position: static; border: 0; }
-  .season { padding: 8px 0; }
-  .headline { font-size: 20px; }
-  .themes { display: none; }
-  .tile { padding: 4px 6px; }
-  .tile .val { font-size: 16px; }
-  .tile svg { height: 26px; }
+  .hdr .wrap { min-height: 0; padding-block: 0 2px; }
+  .brand h1 { font-size: 16px; }
+  .season { padding: 2px 0 6px; }
+  .season .meta { margin-bottom: 2px; }
+  .headline { font-size: 18px; max-width: none; }
+  .tiles { grid-template-columns: repeat(8, minmax(0, 1fr)); overflow: visible; }
+  .tile { padding: 3px 5px; }
+  .tile .label { font-size: 8px; }
+  .tile .val { font-size: 14px; margin-top: 0; }
+  .tile .val small { font-size: 8px; }
+  .tile .chg { font-size: 7px; line-height: 1.2; }
+  .tile svg { height: 18px; margin-top: 2px; }
+  .toolbar { padding-block: 4px 2px; }
+  .legend { font-size: 8px; gap: 6px; margin-left: 0; }
+  .sw.cell { width: 18px; height: 9px; font-size: 6px; }
+  .gridwrap { padding-bottom: 4px; }
+  table.grid { border-spacing: 1px; margin-left: -1px; }
+  .grid col.name { width: 150px; }
+  .grid col.chg { width: 30px; }
+  .grid thead { display: table-row-group; }
   .grid thead th, .grid th.grp { position: static; }
-  .grid td, .grid th.co { height: 11px; }
+  .grid thead th { font-size: 8px; padding: 1px 0; }
+  .grid thead th button { padding: 0; }
+  .grid th.grp { padding: 3px 0 0; font-size: 8px; line-height: 1.1; }
+  .grid th.grp .label { font-size: 7px; }
+  .grid td, .grid th.co { height: 10px; line-height: 1; }
+  .grid th.co { font-size: 8px; padding: 0 4px 0 6px; }
+  .grid th.co button { display: block; font-size: 8px; line-height: 1; }
+  .grid td.chg { font-size: 7px; line-height: 1; }
   .cell { height: 10px; font-size: 7px; transition: none; }
-  .grid th.co button { font-size: 8px; }
-  .grid th.grp { padding: 4px 0 1px; font-size: 8px; }
-  .method { grid-template-columns: 1fr; padding: 6px 0; font-size: 8px; gap: 4px; }
-  .method .lead-lag { display: none; }
+  .cell.sel { outline-width: 1px; outline-offset: -1px; }
+  .grid tr { break-inside: avoid; }
+  .method { grid-template-columns: 1fr; padding: 4px 0 0; font-size: 7px; gap: 2px; line-height: 1.25; }
+  .method h2, .method .lead-lag, .method p:not(.warn):not(.label) { display: none; }
+  .method p { margin: 0 0 2px; max-width: none; }
+  .method .label { font-size: 7px; }
+  .method dl { grid-template-columns: repeat(6, max-content); gap: 0 8px; margin: 0; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 </style>
@@ -328,12 +363,14 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var signed = function (n) { return n > 0 ? "+" + n : n < 0 ? "−" + Math.abs(n) : "0"; };
+  var DATE = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+  var fmtDate = function (iso) { var d = new Date(iso + "T00:00:00Z"); return isNaN(d) ? iso : DATE.format(d); };
   var GLYPH = { improving: "▲", steady: "▬", weakening: "▼", mixed: "◆" };
   var WORD = { improving: "Improving", steady: "Steady", weakening: "Weakening", mixed: "Mixed" };
   var TONE_CLASS = { improving: "i2", steady: "st", weakening: "w2", mixed: "mx" };
   var GUIDANCE_WORD = { raised: "Raised", held: "Held or reaffirmed", lowered: "Lowered", initiated: "Gave an outlook", withdrawn: "Withdrawn", none: "No outlook" };
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var narrow = window.matchMedia("(max-width: 760px)");
+  var narrow = window.matchMedia("screen and (max-width: 760px)");
 
   var D = null;
   var state = { view: "net", q: null, sort: "group", group: "all", playing: false, playIdx: -1, focus: null };
@@ -466,10 +503,10 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
     var html = "";
     var blocks = visibleSlugs();
     blocks.forEach(function (b) {
-      if (b.group) html += '<tr><th class="grp" colspan="' + (D.quarters.length + 2) + '" scope="colgroup">' + esc(b.group.label) + '<span class="label">' + b.group.companies.length + " companies</span></th></tr>";
+      if (b.group) html += '<tr><th class="grp" colspan="' + (D.quarters.length + (narrow.matches ? 1 : 2)) + '" scope="colgroup">' + esc(b.group.label) + '<span class="label">' + b.group.companies.length + " companies</span></th></tr>";
       b.slugs.forEach(function (slug) {
         var cls = slug === "avnet" ? "avnet" : slug === "arrow" ? "arrow" : "";
-        html += '<tr class="' + cls + '" data-slug="' + slug + '"><th class="co" scope="row"><button class="coname" data-slug="' + slug + '">' + esc(nameOf(slug)) + "</button>" +
+        html += '<tr class="' + cls + '" data-slug="' + slug + '"><th class="co" scope="row"><button class="coname" translate="no" data-slug="' + slug + '">' + esc(nameOf(slug)) + "</button>" +
           (b.group ? "" : '<span class="tag">' + esc(groupLabel(D.companies[slug].group)) + "</span>") + "</th>" +
           D.quarters.map(function (q, i) { return '<td><button class="cell" tabindex="-1" style="--col:' + i + '" data-slug="' + slug + '" data-q="' + q.key + '"></button></td>'; }).join("") +
           '<td class="chg num"></td></tr>';
@@ -503,7 +540,7 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
     Array.prototype.forEach.call(document.querySelectorAll(".grid thead th[data-q]"), function (th) { th.setAttribute("aria-current", th.dataset.q === state.q ? "true" : "false"); });
     var d = diff(state.view, state.q);
     var shown = cells.length;
-    $("#showing").textContent = "Coloured by " + topicLabel(state.view).toLowerCase() + ". " + (d ? d.addressed + " of " + D.coverage.companies + " companies discussed it in " + qLabel(state.q) + ". " : "") + "Click a cell for the release, or a name for the company's two years." + (shown < D.coverage.companies ? " Showing " + shown + " companies." : "");
+    $("#showing").textContent = "Coloured by " + topicLabel(state.view).toLowerCase() + ". " + (d ? d.addressed + " of " + D.coverage.companies + " companies discussed it in " + qLabel(state.q) + ". " : "") + "Click a cell for the release, or a name for the company’s two years." + (shown < D.coverage.companies ? " Showing " + shown + " companies." : "");
     $("#grid-cap").textContent = "Tone by company and quarter, coloured by " + topicLabel(state.view).toLowerCase();
   }
 
@@ -514,15 +551,16 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
     var reported = Object.keys(D.releases).filter(function (k) { return k.split("|")[1] === q; }).length;
     $("#qlabel").textContent = qLabel(q);
     $("#season-meta").textContent = qLabel(q) + " season, " + reported + " of " + D.coverage.companies + " reported";
-    $("#season-src").textContent = s.headlineSource === "claude" ? "Season read by Claude from the cells below" : "Headline built from the counts";
+    var hasThemes = (s.themes || []).length > 0;
+    $("#season-src").textContent = s.headlineSource === "claude" ? "Headline and themes written and checked by Claude" : hasThemes ? "Headline built from the counts, themes written and checked by Claude" : "Headline built from the counts";
     $("#headline").textContent = s.headline || "";
     var themes = s.themes || [];
     $("#themes").innerHTML = themes.length ? themes.map(function (t) {
-      return '<div class="theme"><h3>' + esc(t.title) + "</h3><p>" + esc(t.body) + '</p><div class="cites">' + t.cells.slice(0, 6).map(function (id) {
+      return '<div class="theme"><h3>' + esc(t.title) + "</h3><p>" + esc(t.body) + '</p><div class="cites">' + t.cells.map(function (id) {
         var parts = id.split(":");
         return '<button class="cite" data-slug="' + parts[0] + '" data-q="' + q + '" data-topic="' + parts[1] + '">' + esc(nameOf(parts[0])) + ", " + esc(topicLabel(parts[1]).toLowerCase()) + "</button>";
       }).join("") + "</div></div>";
-    }).join("") : '<p class="nothemes">No season themes for this quarter yet.</p>';
+    }).join("") : '<p class="nothemes">No theme passed the evidence check for this quarter.</p>';
     Array.prototype.forEach.call(document.querySelectorAll("#scrub button"), function (b) { b.setAttribute("aria-current", b.dataset.q === q ? "true" : "false"); });
     $("#prev").disabled = qIndex(q) === 0;
     $("#next").disabled = qIndex(q) === D.quarters.length - 1;
@@ -604,19 +642,20 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
     var ll = D.leadLag;
     $("#method").innerHTML =
       "<div><h2>How this was made</h2>" +
-      "<p>Each cell is one company's earnings press release for the quarter (Exhibit 99.1 of its Item 2.02 8-K on sec.gov), read by Claude against a written rubric. A topic's tone is the direction of change management describes against the prior quarter, never the level, and a cell is coloured only when management's own sentences say so. Every quote shown was found word for word in the release; where it wasn't, the quote is dropped.</p>" +
-      '<p class="warn">Tone is Claude\'s reading of each release; check the release before quoting it.</p>' +
+      "<p>Each cell is one company’s earnings press release for the quarter (Exhibit 99.1 of its Item 2.02 8-K on sec.gov), read by Claude against a written rubric. A topic’s tone is the direction of change management describes against the prior quarter, never the level, and a topic is coloured only when management’s own sentences give that direction, either outright or through figures they quote. Every quote shown was found in the release text by code, ignoring differences in spacing, capitals and quote marks; where it wasn’t found, the quote is dropped.</p>" +
+      '<p class="warn">Tone is Claude’s reading of each release; check the release before quoting it.</p>' +
+      "<p>Claude writes each season’s headline and themes from these cells. A second, separate Claude call checks every sentence against only the cells it cites, and the headline against the counts. Anything it can’t confirm is dropped.</p>" +
       "<p>Diffusion is the share of companies that discussed a topic and said it was improving, minus the share that said it was weakening, in points. Net tone for a release is its improving topics minus its weakening ones. Quarters are calendar quarters: each release is placed by the end of the fiscal period it reports.</p>" +
-      '<p class="label">Model ' + esc(D.model) + ", rubric " + esc(D.promptVersion) + ", built " + esc(D.built) + "</p></div>" +
+      '<p class="label">Model ' + esc(D.model) + ", rubric " + esc(D.promptVersion) + ", built " + esc(fmtDate(D.built)) + "</p></div>" +
       "<div><h2>Coverage</h2><dl class=\"num\">" +
       "<dt>Releases read</dt><dd>" + c.releasesRead + " of " + c.slots + " company-quarters</dd>" +
-      "<dt>No release on EDGAR</dt><dd>" + (c.slots - c.releasesFound) + "</dd>" +
+      "<dt>Not reported yet, or before listing</dt><dd>" + (c.slots - c.releasesFound) + "</dd>" +
       (c.unread ? "<dt>Found, not read yet</dt><dd>" + c.unread + "</dd>" : "") +
       "<dt>Cells with a tone</dt><dd>" + c.withTone + " of " + c.cells + "</dd>" +
       "<dt>Toned cells with a verified quote</dt><dd>" + c.quoted + "</dd>" +
       "<dt>Quotes dropped as unverified</dt><dd>" + c.unquoted + "</dd>" +
       "<dt>Tones inferred from figures</dt><dd>" + c.inferred + "</dd></dl>" +
-      '<div class="lead-lag"><h2>Does supplier tone lead the cycle?</h2><p>' + esc(ll.finding) + " Compared with the quarterly change in the cycle engine's " + esc(ll.cycle.replace(/ \(%\)$/, "")) + (ll.cycleThrough ? " (data through " + esc(ll.cycleThrough) + ")" : "") + ".</p>" +
+      '<div class="lead-lag"><h2>Does supplier tone lead the cycle?</h2><p>' + esc(ll.finding) + " Compared with the quarterly change in the cycle engine’s " + esc(ll.cycle.replace(/ \(%\)$/, "")) + (ll.cycleThrough ? " (data through " + esc(ll.cycleThrough) + ")" : "") + ".</p>" +
       "<table><thead><tr><th>Tone ahead by</th><th>Correlation</th><th>Quarters</th></tr></thead><tbody>" +
       ll.tests.map(function (t) { return "<tr><td>" + (t.lag === 0 ? "None" : t.lag + (t.lag === 1 ? " quarter" : " quarters")) + '</td><td class="num">' + (t.r === null ? "n/a" : t.r.toFixed(2)) + '</td><td class="num">' + t.n + "</td></tr>"; }).join("") +
       "</tbody></table><p>No cycle turns are marked on the tiles: the test does not support it.</p></div></div>";
@@ -628,7 +667,7 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
     var slug = btn.dataset.slug, q = btn.dataset.q;
     var rel = D.releases[key(slug, q)];
     var st = cellState(slug, q, state.view);
-    var html = '<div class="t"><i class="sw cell ' + st.cls + '" style="transition:none">' + (st.text || "") + "</i><b>" + esc(st.label) + "</b></div><div>" + esc(nameOf(slug)) + ", " + esc(qLabel(q)) + (rel ? ' <span class="m">filed ' + esc(rel.filed) + "</span>" : "") + "</div>";
+    var html = '<div class="t"><i class="sw cell ' + st.cls + '" style="transition:none">' + (st.text || "") + "</i><b>" + esc(st.label) + "</b></div><div>" + esc(nameOf(slug)) + ", " + esc(qLabel(q)) + (rel ? ' <span class="m">filed ' + esc(fmtDate(rel.filed)) + "</span>" : "") + "</div>";
     if (rel && state.view !== "net") {
       var c = rel.topics[state.view];
       if (c && c.tone) html += c.quote ? "<q>" + esc(c.quote) + "</q>" : '<div class="m" style="margin-top:6px">No verified quote. ' + esc(c.summary || "") + "</div>";
@@ -702,12 +741,12 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
 
   function openCell(slug, q, topic) {
     var rel = D.releases[key(slug, q)];
-    var head = "<h2>" + esc(nameOf(slug)) + '</h2><div class="meta">' + esc(groupLabel(D.companies[slug].group)) + ", " + esc(qLabel(q)) + "</div>";
+    var head = '<h2 translate="no">' + esc(nameOf(slug)) + '</h2><div class="meta">' + esc(groupLabel(D.companies[slug].group)) + ", " + esc(qLabel(q)) + "</div>";
     if (!rel) {
-      openDrawer(head + '<p class="lead">No release in this grid for ' + esc(qLabel(q)) + ".</p><p>" + esc(D.gaps[key(slug, q)] || "No results release found") + '.</p><p><button class="btn" data-open="company" data-slug="' + slug + '">See ' + esc(nameOf(slug)) + "'s two years</button></p>", false);
+      openDrawer(head + '<p class="lead">No release in this grid for ' + esc(qLabel(q)) + ".</p><p>" + esc(D.gaps[key(slug, q)] || "No results release found") + '.</p><p><button class="btn" data-open="company" data-slug="' + slug + '">See ' + esc(nameOf(slug)) + "’s two years</button></p>", false);
       return;
     }
-    var html = head.replace("</div>", ", filed " + esc(rel.filed) + ", period ended " + esc(rel.periodEnd) + "</div>") +
+    var html = head.replace("</div>", ", filed " + esc(fmtDate(rel.filed)) + ", period ended " + esc(fmtDate(rel.periodEnd)) + "</div>") +
       '<p class="lead">' + esc(rel.headline) + '</p><a class="src" href="' + esc(rel.url) + '" target="_blank" rel="noopener">Read the release on sec.gov <span aria-hidden="true">&#8599;</span></a>' +
       '<ul class="topics">' + D.topics.map(function (t) {
         var c = rel.topics[t.key];
@@ -718,8 +757,8 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
       }).join("") + "</ul>" +
       '<dl class="kv"><dt>Guidance, as stated</dt><dd>' + esc(GUIDANCE_WORD[rel.guidance] || rel.guidance) + "</dd><dt>Net tone</dt><dd>" + (rel.net === null ? "n/a" : signed(rel.net)) + "</dd></dl>" +
       (rel.mentions.length ? "<h3 class=\"label\" style=\"margin:0 0 6px\">Distribution mentions</h3>" + rel.mentions.map(function (m) { return (m.quote ? "<blockquote>" + esc(m.quote) + "</blockquote>" : "<p>" + esc(m.summary) + "</p>") + ((m.avnet || m.arrow) ? '<div style="margin-top:4px">' + (m.avnet ? '<span class="chip avnet">Avnet</span> ' : "") + (m.arrow ? '<span class="chip arrow">Arrow</span>' : "") + "</div>" : ""); }).join("") : "") +
-      '<p style="margin-top:16px"><button class="btn" data-open="company" data-slug="' + slug + '">See ' + esc(nameOf(slug)) + "'s two years</button></p>" +
-      '<p class="note">Tone is Claude\'s reading of the release. Check the release before quoting it.</p>';
+      '<p style="margin-top:16px"><button class="btn" data-open="company" data-slug="' + slug + '">See ' + esc(nameOf(slug)) + "’s two years</button></p>" +
+      '<p class="note">Tone is Claude’s reading of the release. Check the release before quoting it.</p>';
     openDrawer(html, false, topic ? 'li[data-topic="' + topic + '"]' : null);
   }
 
@@ -735,11 +774,11 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
     var list = D.quarters.slice().reverse().map(function (q) {
       var r = D.releases[key(slug, q.key)];
       if (!r) return '<li><div class="qh"><b>' + esc(q.label) + "</b></div><span class=\"note\">" + esc(D.gaps[key(slug, q.key)] || "No results release found") + "</span></li>";
-      return '<li><div class="qh"><b>' + esc(q.label) + "</b><span>filed " + esc(r.filed) + '</span><a href="' + esc(r.url) + '" target="_blank" rel="noopener">sec.gov <span aria-hidden="true">&#8599;</span></a></div><button class="open" data-open="cell" data-slug="' + slug + '" data-q="' + q.key + '">' + esc(r.headline) + "</button></li>";
+      return '<li><div class="qh"><b>' + esc(q.label) + "</b><span>filed " + esc(fmtDate(r.filed)) + '</span><a href="' + esc(r.url) + '" target="_blank" rel="noopener">sec.gov <span aria-hidden="true">&#8599;</span></a></div><button class="open" data-open="cell" data-slug="' + slug + '" data-q="' + q.key + '">' + esc(r.headline) + "</button></li>";
     }).join("");
-    openDrawer("<h2>" + esc(nameOf(slug)) + '</h2><div class="meta">' + esc(groupLabel(D.companies[slug].group)) + ", " + read + " of " + D.quarters.length + ' releases read</div><h3 class="label" style="margin:16px 0 0">How its story changed</h3>' +
+    openDrawer('<h2 translate="no">' + esc(nameOf(slug)) + '</h2><div class="meta">' + esc(groupLabel(D.companies[slug].group)) + ", " + read + " of " + D.quarters.length + ' releases read</div><h3 class="label" style="margin:16px 0 0">How its story changed</h3>' +
       '<table class="ribbon"><thead><tr><th class="rh"></th>' + D.quarters.map(function (q) { return "<th>" + shortQ(q.key) + "</th>"; }).join("") + "</tr></thead><tbody>" + rows + net + "</tbody></table>" +
-      '<ul class="qlist">' + list + '</ul><p class="note">Tone is Claude\'s reading of each release. Check the release before quoting it.</p>', true);
+      '<ul class="qlist">' + list + '</ul><p class="note">Tone is Claude’s reading of each release. Check the release before quoting it.</p>', true);
   }
 
   // ---------- Search ----------
@@ -913,10 +952,32 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
       if (e.key === "Escape") hideTip();
     });
     narrow.addEventListener("change", function () { applyNarrow(); buildRows(); });
-    window.addEventListener("scroll", hideTip, { passive: true });
+    // Arrowing to a cell can scroll the page: keep the tooltip on a keyboard-focused cell, hide it otherwise.
+    window.addEventListener("scroll", function () {
+      var a = document.activeElement;
+      if (a && a.matches && a.matches("#gbody .cell:focus-visible")) showTip(a); else hideTip();
+    }, { passive: true });
     var saved = null;
-    window.addEventListener("beforeprint", function () { saved = state.view; if (state.view !== "net") setView("net"); });
-    window.addEventListener("afterprint", function () { if (saved && saved !== state.view) setView(saved); saved = null; });
+    // The printed page is always every company, by group, in net tone, whatever was on screen.
+    var apply = function (v) {
+      state.view = v.view;
+      state.group = v.group;
+      state.sort = v.sort;
+      $("#legend").innerHTML = legendHtml();
+      buildRows();
+      renderTiles();
+    };
+    window.addEventListener("beforeprint", function () {
+      stopIfPlaying();
+      hideTip();
+      if (!saved) saved = { view: state.view, group: state.group, sort: state.sort };
+      apply({ view: "net", group: "all", sort: "group" });
+    });
+    window.addEventListener("afterprint", function () {
+      if (saved) apply(saved);
+      saved = null;
+      applyNarrow();
+    });
     var hdr = $("#hdr");
     var setH = function () { document.documentElement.style.setProperty("--hdr-h", hdr.offsetHeight + "px"); };
     setH();
@@ -943,9 +1004,9 @@ blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(-
 
   var raw = document.getElementById("heat-grid-data").textContent.trim();
   if (raw.charAt(0) === "{") {
-    try { start(JSON.parse(raw)); } catch (e) { fail("The grid's data could not be read: " + e.message); }
+    try { start(JSON.parse(raw)); } catch (e) { fail("The grid’s data could not be read: " + e.message); }
   } else {
-    fetch("data.json").then(function (r) { if (!r.ok) throw new Error("data.json returned " + r.status); return r.json(); }).then(start).catch(function (e) { fail("The grid's data could not be loaded (" + e.message + "). Rebuild it with scripts/build-heat-grid-data.ts."); });
+    fetch("data.json").then(function (r) { if (!r.ok) throw new Error("data.json returned " + r.status); return r.json(); }).then(start).catch(function (e) { fail("The grid’s data could not be loaded (" + e.message + "). Rebuild it with scripts/build-heat-grid-data.ts."); });
   }
 })();
 </script>

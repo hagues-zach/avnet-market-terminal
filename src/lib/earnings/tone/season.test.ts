@@ -4,7 +4,7 @@ import { indexRecords, type Member } from "./analysis";
 import type { ToneRecord } from "./digest";
 import type { QuarterKey } from "./quarters";
 import { TOPICS, type Tone } from "./rubric";
-import { allowedNumbers, checkSeason, factsHeadline, numbersIn, seasonInput, seasonKey } from "./season";
+import { allowedNumbers, applyCheck, checkSeason, factsHeadline, figuresIn, guardHeadline, headlineProblem, numbersIn, seasonInput, seasonKey } from "./season";
 
 const rec = (slug: string, quarter: QuarterKey, tones: Partial<Record<(typeof TOPICS)[number], Tone>>): ToneRecord =>
   ({
@@ -52,20 +52,63 @@ assert.ok(allowedNumbers({ ...input, facts: input.facts.map((f) => ({ ...f, of: 
 const good = checkSeason(input, {
   headline: "Inventory talk turned positive at 3 of 4 suppliers in CQ2 2026.",
   themes: [
-    { title: "Inventory corrections end", body: "Acme and Bolt said inventory improved.", cells: ["a:inventory", "b:inventory"] },
-    { title: "Made up", body: "Something.", cells: ["a:pricing", "b:inventory"] },
-    { title: "Thin", body: "Only one cell.", cells: ["c:inventory"] },
+    {
+      title: "Inventory corrections end",
+      claims: [
+        { text: "Acme and Bolt said inventory improved.", cells: ["a:inventory", "b:inventory"] },
+        { text: "Cog said inventory improved.", cells: ["c:inventory"] },
+        { text: "Cog cut inventory by 12 days.", cells: ["c:inventory"] },
+        { text: "Everyone agreed.", cells: [] },
+      ],
+    },
+    { title: "Made up", claims: [{ text: "Something.", cells: ["a:pricing", "b:inventory"] }] },
+    { title: "Thin", claims: [{ text: "Only one cell.", cells: ["c:inventory"] }] },
   ],
 });
 assert.equal(good.headlineSource, "claude");
-assert.equal(good.themes.length, 1, "themes citing a missing cell, or a single cell, are dropped");
-assert.equal(good.rejected.length, 2);
-assert.match(good.rejected[0], /a:pricing/);
+assert.equal(good.checked, false, "nothing is checked until the second call");
+assert.equal(good.themes.length, 1, "themes left with fewer than two cells are dropped");
+assert.deepEqual(good.themes[0].claims.map((c) => c.text), ["Acme and Bolt said inventory improved.", "Cog said inventory improved."]);
+assert.equal(good.themes[0].body, "Acme and Bolt said inventory improved. Cog said inventory improved.");
+assert.deepEqual(good.themes[0].cells, ["a:inventory", "b:inventory", "c:inventory"]);
+assert.ok(good.rejected.some((r) => /figures its cells don't contain: 12/.test(r)), "a figure the cells don't have");
+assert.ok(good.rejected.some((r) => /cites no cell/.test(r)));
+assert.ok(good.rejected.some((r) => /a:pricing/.test(r)), "a cell that doesn't exist");
+assert.deepEqual(figuresIn("Backlog was $1,234.50 million, up 1.19 times, in CQ3 2026."), ["1234.5", "1.19"]);
+
+// The second call's verdicts: only what it confirms is kept.
+const yes = { supported: true, reason: "ok" };
+const no = { supported: false, reason: "evidence says otherwise" };
+const kept = applyCheck(input, good, { headline: yes, themes: [{ title: yes, claims: [yes, no] }] });
+assert.equal(kept.checked, true);
+assert.equal(kept.headline, good.headline);
+assert.equal(kept.themes[0].body, "Acme and Bolt said inventory improved.");
+assert.deepEqual(kept.themes[0].cells, ["a:inventory", "b:inventory"], "a dropped claim takes its citations with it");
+assert.ok(kept.rejected.some((r) => /Cog said inventory improved.*evidence says otherwise/.test(r)));
+assert.equal(applyCheck(input, good, { headline: yes, themes: [{ title: no, claims: [yes, yes] }] }).themes.length, 0, "an unconfirmed title drops its theme");
+assert.equal(applyCheck(input, good, { headline: yes, themes: [{ title: yes, claims: [no, yes] }] }).themes.length, 0, "one cell left is too thin");
+const silent = applyCheck(input, good, { headline: no, themes: [] });
+assert.equal(silent.themes.length, 0, "a missing verdict counts as a no");
+assert.equal(silent.headlineSource, "facts", "an unconfirmed headline is rebuilt from the facts");
+assert.equal(silent.headline, factsHeadline(input));
 
 const invented = checkSeason(input, { headline: "Inventory talk turned positive at 31 of 54 suppliers.", themes: [] });
 assert.equal(invented.headlineSource, "facts");
 assert.equal(invented.headline, factsHeadline(input));
-assert.match(invented.headline, /^Inventory talk improved in CQ2 2026: 3 of 4 that discussed it said it was improving/);
+assert.equal(
+  invented.headline,
+  "Inventory diffusion rose to 50 from -66.7 in CQ2 2026: it improved at 3 of the 4 companies that discussed it and weakened at 1.",
+);
+
+// Right numbers with wrong wording are caught in code, in new and stored reads.
+assert.equal(headlineProblem(input, "Guidance improved at 3 of 4 reporting companies."), null, "4 did report");
+assert.match(headlineProblem(input, "Guidance improved at 2 of 3 reporting companies.")!, /not the number that reported \(4\)/);
+assert.match(headlineProblem(input, "Diffusion fell as 1 of 4 companies weakened.")!, /says the companies moved/);
+assert.equal(headlineProblem(input, "Guidance improved at 2 of 3 companies that discussed it."), null);
+const stored = guardHeadline(input, { ...kept, headline: "Diffusion fell as 1 of 4 companies weakened." });
+assert.equal(stored.headlineSource, "facts");
+assert.equal(stored.headline, factsHeadline(input));
+assert.equal(guardHeadline(input, kept).headline, kept.headline, "a sound headline is left alone");
 
 // The cache key changes when a cell changes, and only then.
 const again = seasonInput(index, members, "2026-Q2", quarters, names, groups);
