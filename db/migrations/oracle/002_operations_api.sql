@@ -53,6 +53,8 @@ CREATE OR REPLACE PACKAGE BODY mi_api AS
     RETURN '1';
   END api_version;
 
+  -- Oracle doesn't allow private functions inside SQL, so save the result in a
+  -- variable first. Do that after taking any lock, so the time isn't out of date.
   FUNCTION utc_now RETURN TIMESTAMP WITH TIME ZONE IS
   BEGIN
     RETURN SYSTIMESTAMP AT TIME ZONE '+00:00';
@@ -177,16 +179,18 @@ CREATE OR REPLACE PACKAGE BODY mi_api AS
     p_run_id IN VARCHAR2, p_job_name IN VARCHAR2, p_owner_id IN VARCHAR2,
     p_claim_number IN NUMBER, p_repository IN VARCHAR2, p_commit_sha IN VARCHAR2
   ) IS
+    l_now TIMESTAMP(6) WITH TIME ZONE;
   BEGIN
     need(is_uuid(p_run_id));
     need(LENGTHB(p_repository) <= 200
       AND REGEXP_LIKE(p_repository, '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$', 'c'));
     need(REGEXP_LIKE(p_commit_sha, '^[0-9a-f]{40}$', 'c'));
     assert_lease(p_job_name, p_owner_id, p_claim_number);
+    l_now := utc_now;
     INSERT INTO ingest_run (
       run_id, job_name, lease_owner_id, claim_number, repository, commit_sha, result, started_at
     ) VALUES (
-      p_run_id, p_job_name, p_owner_id, p_claim_number, p_repository, p_commit_sha, 'running', utc_now
+      p_run_id, p_job_name, p_owner_id, p_claim_number, p_repository, p_commit_sha, 'running', l_now
     );
   EXCEPTION
     WHEN DUP_VAL_ON_INDEX THEN
@@ -229,6 +233,7 @@ CREATE OR REPLACE PACKAGE BODY mi_api AS
     l_returned NUMBER;
     l_accepted NUMBER;
     l_dropped  NUMBER;
+    l_now      TIMESTAMP(6) WITH TIME ZONE;
   BEGIN
     need((p_result = 'succeeded' AND p_error_type IS NULL)
       OR (p_result = 'failed' AND REGEXP_LIKE(p_error_type, '^[a-z][a-z0-9_]{0,39}$', 'c')));
@@ -237,13 +242,14 @@ CREATE OR REPLACE PACKAGE BODY mi_api AS
       INTO l_returned, l_accepted, l_dropped
       FROM source_check
      WHERE run_id = p_run_id;
+    l_now := utc_now;
     UPDATE ingest_run
        SET result = p_result,
            error_type = p_error_type,
            items_returned = l_returned,
            items_accepted = l_accepted,
            items_dropped = l_dropped,
-           finished_at = utc_now
+           finished_at = l_now
      WHERE run_id = p_run_id;
   END finish_run;
 
@@ -308,6 +314,7 @@ CREATE OR REPLACE PACKAGE BODY mi_api AS
     l_ai     data_source.ai_use%TYPE;
     l_newest TIMESTAMP(6) WITH TIME ZONE;
     l_oldest TIMESTAMP(6) WITH TIME ZONE;
+    l_now    TIMESTAMP(6) WITH TIME ZONE;
   BEGIN
     need(p_responded IN ('Y', 'N'));
     need(is_count(p_returned) AND is_count(p_accepted) AND is_count(p_dropped));
@@ -319,12 +326,13 @@ CREATE OR REPLACE PACKAGE BODY mi_api AS
     check_drop_reasons(p_drop_reasons, p_dropped);
     lock_open_run(p_run_id, p_owner_id, p_claim_number);
     require_source(p_source_code, l_rule, l_ai);
+    l_now := utc_now;
     INSERT INTO source_check (
       run_id, source_code, responded, items_returned, items_accepted, items_dropped,
       drop_reasons, newest_item_at, oldest_item_at, checked_at
     ) VALUES (
       p_run_id, p_source_code, p_responded, p_returned, p_accepted, p_dropped,
-      p_drop_reasons, l_newest, l_oldest, utc_now
+      p_drop_reasons, l_newest, l_oldest, l_now
     );
   EXCEPTION
     WHEN DUP_VAL_ON_INDEX THEN

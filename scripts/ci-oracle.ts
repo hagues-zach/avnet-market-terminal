@@ -74,6 +74,21 @@ runMain(async () => {
       await assert.rejects(applyScripts(dbs.jobs, scripts), ScriptError, "only MI_OWNER should run scripts");
     });
 
+    await test("a package that doesn't compile isn't recorded, and Oracle's message isn't shown", async () => {
+      const broken = parseScript("999_broken.sql", "CREATE OR REPLACE PACKAGE zz_broken AS\n  x private_text;\nEND;\n/\n");
+      try {
+        await assert.rejects(
+          applyScripts(dbs.owner, [...scripts, broken], { report: () => undefined }),
+          (e) => e instanceof ScriptError && /ZZ_BROKEN PACKAGE line 2: PLS-00201/.test(e.message) && !/private_text/i.test(e.message),
+          "the error should show the line and code, but not Oracle's message",
+        );
+      } finally {
+        await run(dbs.owner, "DROP PACKAGE zz_broken");
+      }
+      const rows = await run(dbs.owner, "SELECT script_name FROM schema_version WHERE script_name = '999_broken.sql'");
+      assert.equal(rows.length, 0, "a broken package was recorded");
+    });
+
     await test("table rules", async () => {
       const refuse = (sql: string, what: string) =>
         assert.rejects(

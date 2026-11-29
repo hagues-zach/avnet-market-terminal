@@ -158,7 +158,8 @@ session. If only some logins exist, use the script's `CREATE USER` block with ju
 the missing names. Keep every login locked until its password has changed. **Don't drop `MI_OWNER` if it has any tables.** Check with
 `SELECT COUNT(*) FROM dba_objects WHERE owner = 'MI_OWNER';` first.
 
-If a package doesn't compile, `history:apply` doesn't record the script. Look at
+If a package doesn't compile, `history:apply` doesn't record the script. It shows
+the package, line numbers and error codes, but not Oracle's message. Look at
 `user_errors`, then follow the steps above. The package scripts use
 `CREATE OR REPLACE`, so they can safely run again from statement 1 before they're
 recorded.

@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { HISTORY_OWNER, HistoryDbError, type HistoryDb } from "./db";
+import { HISTORY_OWNER, HistoryDbError, type HistoryDb, type Row } from "./db";
 
 export const SCRIPT_DIR = path.join("db", "migrations", "oracle");
 
@@ -82,6 +82,18 @@ export interface ResumePoint {
   statement: number;
 }
 
+/**
+ * Where a package didn't compile, such as "MI_API PACKAGE BODY line 12: PLS-00231".
+ * It keeps only the codes from Oracle's messages, because logs can be public.
+ */
+export function compileErrors(rows: Row[]): string[] {
+  const found = rows.flatMap((row) => {
+    const codes = String(row.text ?? "").match(/\b(?:PLS|ORA)-\d{5}\b/g) ?? [];
+    return codes.map((code) => `${row.name} ${row.type} line ${Number(row.line)}: ${code}`);
+  });
+  return [...new Set(found)].slice(0, 20);
+}
+
 /** Runs every script that hasn't run yet. Stops if one that has run was changed. */
 export async function applyScripts(
   owner: HistoryDb,
@@ -144,8 +156,13 @@ export async function applyScripts(
     await owner.transaction(async (tx) => {
       const broken = await tx.query("SELECT object_name FROM user_objects WHERE status <> 'VALID'");
       if (broken.length) {
+        const where = compileErrors(
+          await tx.query("SELECT name, type, line, text FROM user_errors WHERE attribute = 'ERROR' ORDER BY name, type, sequence"),
+        );
         throw new ScriptError(
-          `${script.name} ran, but these aren't valid: ${broken.map((r) => r.object_name).join(", ")}. The script isn't recorded.`,
+          `${script.name} ran, but these aren't valid: ${broken.map((r) => r.object_name).join(", ")}. The script isn't recorded.${
+            where.length ? ` Errors: ${where.join("; ")}.` : ""
+          }`,
         );
       }
       await tx.query(

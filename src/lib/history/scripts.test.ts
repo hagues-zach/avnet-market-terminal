@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { EXPECTED_GRANTS, TABLES, VIEWS } from "./check";
-import { HISTORY_SCRIPTS, loadScripts, parseScript, SCRIPT_DIR, splitStatements } from "./scripts";
+import { compileErrors, HISTORY_SCRIPTS, loadScripts, parseScript, SCRIPT_DIR, splitStatements } from "./scripts";
 
 const ROOT = path.resolve(__dirname, "../../..");
 const scripts = loadScripts(ROOT);
@@ -65,6 +65,27 @@ for (const name of HISTORY_SCRIPTS) {
 
 // The packages never commit, roll back, or build SQL.
 assert.doesNotMatch(read("002_operations_api.sql"), /\b(COMMIT|ROLLBACK|AUTONOMOUS_TRANSACTION|EXECUTE\s+IMMEDIATE|DBMS_SQL|OPEN\s+\w+\s+FOR)\b/i);
+
+// Compile errors show where and which codes, but none of Oracle's message.
+assert.deepEqual(
+  compileErrors([
+    { name: "MI_API", type: "PACKAGE BODY", line: 12, text: "PLS-00231: function 'PRIVATE_TEXT' may not be used in SQL" },
+    { name: "MI_API", type: "PACKAGE BODY", line: 12, text: 'PL/SQL: ORA-00904: "PRIVATE_TEXT": invalid identifier' },
+    { name: "MI_API", type: "PACKAGE BODY", line: 12, text: "PL/SQL: SQL Statement ignored" },
+  ]),
+  ["MI_API PACKAGE BODY line 12: PLS-00231", "MI_API PACKAGE BODY line 12: ORA-00904"],
+);
+
+// Oracle doesn't allow a package's private functions inside SQL (PLS-00231). Save the result in a variable first.
+const functions = (text: string) => [...text.matchAll(/^ {2}FUNCTION (\w+)/gm)].map((m) => m[1]);
+const [specText, bodyText] = read("002_operations_api.sql").split("CREATE OR REPLACE PACKAGE BODY mi_api AS");
+const privateFunctions = functions(bodyText).filter((name) => !functions(specText).includes(name));
+assert.ok(privateFunctions.includes("utc_now"), "the test no longer finds the private functions");
+for (const [sql] of bodyText.matchAll(/\b(?:SELECT|INSERT INTO|UPDATE|DELETE FROM|MERGE INTO)\b[^;]*;/g)) {
+  for (const name of privateFunctions) {
+    assert.ok(!new RegExp(`\\b${name}\\b`).test(sql), `${name} is used inside SQL: ${sql.slice(0, 40)}`);
+  }
+}
 
 // The access script has no passwords and leaves every login locked. The limited logins get only a connection.
 const access = read("010_access.sql");
