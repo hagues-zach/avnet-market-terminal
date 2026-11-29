@@ -68,11 +68,33 @@ export async function getStoredAngle(id: string): Promise<Angle | undefined> {
   return angle && { ...angle, angle: plainDashes(angle.angle) };
 }
 
+/** The angles already stored for these stories, by id. */
+function fromCache(eligible: LiveArticle[], cached: Record<string, Angle>): Record<string, Angle> {
+  const byId: Record<string, Angle> = {};
+  for (const a of eligible) if (cached[a.id]) byId[a.id] = { ...cached[a.id], angle: plainDashes(cached[a.id].angle) };
+  return byId;
+}
+
+/**
+ * Stored angles only: never calls Claude, so a page can show them at once while
+ * getNewsAngles rates what's new. Empty when the store can't be read.
+ */
+export async function getStoredAngles(articles: LiveArticle[]): Promise<Record<string, Angle>> {
+  try {
+    return fromCache(
+      articles.filter((a) => KINDS.has(a.kind)),
+      await store.getAll<Angle>(CACHE),
+    );
+  } catch (error) {
+    console.warn("Stored news angles could not be read.", error);
+    return {};
+  }
+}
+
 export async function getNewsAngles(articles: LiveArticle[]): Promise<Angles> {
   const cached = await store.getAll<Angle>(CACHE);
   const eligible = articles.filter((a) => KINDS.has(a.kind));
-  const byId: Record<string, Angle> = {};
-  for (const a of eligible) if (cached[a.id]) byId[a.id] = { ...cached[a.id], angle: plainDashes(cached[a.id].angle) };
+  const byId = fromCache(eligible, cached);
 
   if (!aiConfigured()) return { byId, status: "off", message: "AI synthesis is off. Set ANTHROPIC_API_KEY to turn it on." };
   const todo = eligible.filter((a) => !cached[a.id]).slice(0, MAX_PER_CALL);

@@ -63,41 +63,55 @@ export function matches(a: LiveArticle, f: Filters, angles: Angles | null, watch
   return !q || `${a.title} ${a.summary} ${a.outlet}`.toLowerCase().includes(q);
 }
 
-/** The full feed: one filter bar, removable filter chips, stories grouped by day. */
-export function AllNews({
+const toggleIn = (f: Filters, facet: FeedFacet, value: string): Filters => ({
+  ...f,
+  facets: {
+    ...f.facets,
+    [facet]: f.facets[facet].includes(value) ? f.facets[facet].filter((v) => v !== value) : [...f.facets[facet], value],
+  },
+});
+
+type SetFilters = (update: (f: Filters) => Filters) => void;
+
+/** The applied filters in words, each with what removes it. The story type shows in its own control. */
+function appliedFilters(filters: Filters): { key: string; label: string; remove: (f: Filters) => Filters }[] {
+  const query = filters.query.trim();
+  return [
+    ...(query ? [{ key: "q", label: `Search: ${query}`, remove: (f: Filters) => ({ ...f, query: "" }) }] : []),
+    ...(filters.relevance !== "all"
+      ? [{ key: "rel", label: `Relevance: ${RELEVANCE_LABEL[filters.relevance]}`, remove: (f: Filters) => ({ ...f, relevance: "all" as const }) }]
+      : []),
+    ...FEED_FACETS.flatMap((facet) =>
+      filters.facets[facet].map((v) => ({
+        key: `${facet}-${v}`,
+        label: `${FACET_LABELS[facet]}: ${v}`,
+        remove: (f: Filters) => toggleIn(f, facet, v),
+      })),
+    ),
+    ...(filters.watchOnly ? [{ key: "watch", label: "Watchlist only", remove: (f: Filters) => ({ ...f, watchOnly: false }) }] : []),
+  ];
+}
+
+/** One filter bar with removable chips. It controls the skyline and the list. */
+export function NewsFilters({
   articles,
-  fetchedAt,
-  angles,
+  rated,
   filters,
   setFilters,
   watchlist,
   toggleWatch,
+  topics,
 }: {
   articles: LiveArticle[];
-  fetchedAt: string;
-  angles: Angles | null;
+  /** Any story has a rating to filter by. */
+  rated: boolean;
   filters: Filters;
-  setFilters: (update: (f: Filters) => Filters) => void;
+  setFilters: SetFilters;
   watchlist: string[];
   toggleWatch: (supplier: string) => void;
+  /** This week's topics. Above the chips, so applying one doesn't move its button. */
+  topics: React.ReactNode;
 }) {
-  const [shown, setShown] = useState(PAGE);
-  // A new filter starts the list from the top again.
-  useEffect(() => setShown(PAGE), [filters]);
-
-  const visible = useMemo(() => articles.filter((a) => matches(a, filters, angles, watchlist)), [articles, filters, angles, watchlist]);
-  const groups = useMemo(() => {
-    const by = new Map<DayGroup, LiveArticle[]>();
-    for (const a of visible.slice(0, shown)) {
-      const g = dayGroup(a.publishedAt, fetchedAt);
-      by.set(g, [...(by.get(g) ?? []), a]);
-    }
-    return DAY_GROUPS.filter((g) => by.has(g)).map((g) => ({
-      group: g,
-      items: by.get(g)!,
-    }));
-  }, [visible, shown, fetchedAt]);
-
   const kindCounts = useMemo(() => {
     const c: Record<ArticleKind, number> = {
       news: 0,
@@ -107,73 +121,11 @@ export function AllNews({
     for (const a of articles) c[a.kind] += 1;
     return c;
   }, [articles]);
-
-  const toggleFacet = (facet: FeedFacet, value: string) =>
-    setFilters((f) => ({
-      ...f,
-      facets: {
-        ...f.facets,
-        [facet]: f.facets[facet].includes(value) ? f.facets[facet].filter((v) => v !== value) : [...f.facets[facet], value],
-      },
-    }));
-
-  const rated = angles !== null && Object.keys(angles.byId).length > 0;
-  const chips: { key: string; label: string; remove: () => void }[] = [
-    ...(filters.query.trim()
-      ? [
-          {
-            key: "q",
-            label: `Search: ${filters.query.trim()}`,
-            remove: () => setFilters((f) => ({ ...f, query: "" })),
-          },
-        ]
-      : []),
-    ...(filters.relevance !== "all"
-      ? [
-          {
-            key: "rel",
-            label: `Relevance: ${RELEVANCE_LABEL[filters.relevance]}`,
-            remove: () => setFilters((f) => ({ ...f, relevance: "all" as const })),
-          },
-        ]
-      : []),
-    ...FEED_FACETS.flatMap((facet) =>
-      filters.facets[facet].map((v) => ({
-        key: `${facet}-${v}`,
-        label: `${FACET_LABELS[facet]}: ${v}`,
-        remove: () => toggleFacet(facet, v),
-      })),
-    ),
-    ...(filters.watchOnly
-      ? [
-          {
-            key: "watch",
-            label: "Watchlist only",
-            remove: () => setFilters((f) => ({ ...f, watchOnly: false })),
-          },
-        ]
-      : []),
-  ];
+  const chips = appliedFilters(filters);
 
   return (
-    <Panel
-      title="All news"
-      subtitle={`${visible.length} of ${articles.length} stories from the last two weeks`}
-      bodyClassName="space-y-3"
-      deck={
-        visible.length
-          ? linesSlide({
-              key: "news:feed",
-              title: "In the news",
-              trayTitle: "All news, as filtered",
-              text: `The latest of ${visible.length} stories from the last two weeks${chips.length ? `, filtered to ${chips.map((c) => c.label).join(", ")}` : ""}.`,
-              lines: visible.slice(0, 10).map((a) => `${a.title} (${a.outlet})`),
-              source: "Market News feeds",
-            })
-          : null
-      }
-    >
-      <div role="group" aria-label="Filter the feed" className="flex flex-wrap items-center gap-2">
+    <div className="space-y-2">
+      <div role="group" aria-label="Filter the news" className="flex flex-wrap items-center gap-2">
         <label className="relative min-w-[10rem] flex-1">
           <span className="sr-only">Search headlines</span>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" strokeWidth={1.5} aria-hidden />
@@ -219,7 +171,13 @@ export function AllNews({
           />
         </span>
 
-        <FiltersMenu articles={articles} filters={filters} toggleFacet={toggleFacet} watchlist={watchlist} toggleWatch={toggleWatch} />
+        <FiltersMenu
+          articles={articles}
+          filters={filters}
+          toggleFacet={(facet, value) => setFilters((f) => toggleIn(f, facet, value))}
+          watchlist={watchlist}
+          toggleWatch={toggleWatch}
+        />
 
         <button
           type="button"
@@ -238,10 +196,12 @@ export function AllNews({
         </button>
       </div>
 
+      {topics}
+
       {chips.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {chips.map((c) => (
-            <FilterChip key={c.key} label={c.label} onRemove={c.remove} />
+            <FilterChip key={c.key} label={c.label} onRemove={() => setFilters(c.remove)} />
           ))}
           <button
             type="button"
@@ -252,7 +212,62 @@ export function AllNews({
           </button>
         </div>
       )}
+    </div>
+  );
+}
 
+/** The full list, as filtered: stories grouped by day. */
+export function AllNews({
+  articles,
+  visible,
+  fetchedAt,
+  angles,
+  filters,
+  setFilters,
+}: {
+  articles: LiveArticle[];
+  /** The stories that match the filters. */
+  visible: LiveArticle[];
+  fetchedAt: string;
+  angles: Angles | null;
+  filters: Filters;
+  setFilters: SetFilters;
+}) {
+  const [shown, setShown] = useState(PAGE);
+  // A new filter starts the list from the top again.
+  useEffect(() => setShown(PAGE), [filters]);
+
+  const groups = useMemo(() => {
+    const by = new Map<DayGroup, LiveArticle[]>();
+    for (const a of visible.slice(0, shown)) {
+      const g = dayGroup(a.publishedAt, fetchedAt);
+      by.set(g, [...(by.get(g) ?? []), a]);
+    }
+    return DAY_GROUPS.filter((g) => by.has(g)).map((g) => ({
+      group: g,
+      items: by.get(g)!,
+    }));
+  }, [visible, shown, fetchedAt]);
+  const chips = appliedFilters(filters);
+
+  return (
+    <Panel
+      title="All news"
+      subtitle={`${visible.length} of ${articles.length} items: news from the last two weeks, filings and notices from the last 45 days`}
+      bodyClassName="space-y-3"
+      deck={
+        visible.length
+          ? linesSlide({
+              key: "news:feed",
+              title: "In the news",
+              trayTitle: "All news, as filtered",
+              text: `The latest of ${visible.length} items from the last 45 days${chips.length ? `, filtered to ${chips.map((c) => c.label).join(", ")}` : ""}.`,
+              lines: visible.slice(0, 10).map((a) => `${a.title} (${a.outlet})`),
+              source: "Market News feeds",
+            })
+          : null
+      }
+    >
       {visible.length === 0 ? (
         <EmptyState
           title={articles.length ? "No stories match these filters" : "No stories could be loaded from the open feeds right now"}

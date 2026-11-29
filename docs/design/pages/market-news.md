@@ -1,5 +1,7 @@
 # Market News: design brief (step 2.8)
 
+**Replaced by the story timeline (`market-news-timeline.md`, 2026-11-29).** The users, data and company links below still apply; the layout doesn't.
+
 ## Who and why
 
 `/news`, the first page under Knowledge. Three groups open it, most of them daily:

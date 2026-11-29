@@ -61,6 +61,13 @@ export function topStories(articles: LiveArticle[], fetchedAt: string, byId: Rec
   };
 }
 
+/** Every news story and notice rated high, newest first: what the stage's buttons step through. */
+export function highStories(articles: LiveArticle[], byId: Record<string, Angle>): LiveArticle[] {
+  return articles
+    .filter((a) => a.kind !== "filing" && byId[a.id]?.relevance === "high")
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+}
+
 /* ---------- Topics this week ---------- */
 
 export type TopicFacet = "segments" | "endMarkets";

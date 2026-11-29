@@ -1,4 +1,4 @@
-import { getNewsAngles } from "@/lib/ai/news-angles";
+import { getNewsAngles, getStoredAngles } from "@/lib/ai/news-angles";
 import { getLiveNews } from "@/lib/data/live/news";
 import { PageBody } from "@/components/layout/page-body";
 import { PageTitle } from "@/components/ui/page-title";
@@ -11,13 +11,13 @@ export const dynamic = "force-dynamic";
 
 export default async function MarketNewsPage() {
   const data = await getLiveNews();
+  const storedAngles = await getStoredAngles(data.articles);
   const live = data.sources.filter((s) => s.ok).length;
 
   return (
     <PageBody>
       <PageTitle
         title="Market News"
-        subtitle="What matters to Avnet in semiconductor and components news today"
         actions={
           <DataChip
             status="live"
@@ -29,8 +29,8 @@ export default async function MarketNewsPage() {
           />
         }
       />
-      {/* Not awaited: the feed shows straight away and Claude's angles stream in behind it. */}
-      <NewsPage data={data} anglesPromise={getNewsAngles(data.articles)} />
+      {/* Not awaited: stored ratings show straight away and Claude's new ones stream in behind them. */}
+      <NewsPage data={data} storedAngles={storedAngles} anglesPromise={getNewsAngles(data.articles)} />
     </PageBody>
   );
 }

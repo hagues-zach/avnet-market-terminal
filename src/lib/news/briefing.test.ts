@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import type { Angle } from "@/lib/ai/news-angles";
 import type { ArticleKind, LiveArticle } from "@/lib/data/live/shared";
-import { dayGroup, entityOf, profiledCompanies, qbrHref, stamp, summarize, topics, topStories } from "./briefing";
+import { dayGroup, entityOf, highStories, profiledCompanies, qbrHref, stamp, summarize, topics, topStories } from "./briefing";
 
 const FETCHED = "2026-10-21T12:00:00Z";
 const hoursAgo = (h: number) => new Date(Date.parse(FETCHED) - h * 3_600_000).toISOString();
@@ -88,6 +88,24 @@ const rate = (pairs: [LiveArticle, Angle["relevance"]][]): Record<string, Angle>
     [a.id, b.id],
   );
   assert.equal(topStories([a], FETCHED, rate([[a, "low"]])).basis, "recent");
+}
+
+// The stage's buttons: every high story and notice, newest first, past the 48 hour window too. Never a filing.
+{
+  const old = story(200);
+  const notice = story(60, {}, "regulatory");
+  const fresh = story(3);
+  const useful = story(1);
+  const filing = story(2, {}, "filing");
+  const byId = rate([
+    [old, "high"],
+    [notice, "high"],
+    [fresh, "high"],
+    [useful, "medium"],
+    [filing, "high"],
+  ]);
+  assert.deepEqual(highStories([old, filing, notice, useful, fresh], byId), [fresh, notice, old]);
+  assert.deepEqual(highStories([old], {}), []);
 }
 
 // Topics: the last 7 days only.
