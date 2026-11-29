@@ -55,7 +55,7 @@ The estimate for the backfill was $16 to $21. The cap is enforced in code (`budg
 
 Press releases rarely say which way inventory, lead times, pricing or the channel moved. Those views are mostly blank, and net tone is mostly guidance, end markets and demand. A tile where fewer than 8 companies gave a direction is greyed and says "only N gave a direction". Earnings call transcripts would fill this gap, but they are not on EDGAR.
 
-**Corrected after publishing:** in another 133 cells, a release discusses a topic without saying which way it is moving. The first version of the page, and six of its eight headlines, counted those companies as not discussing it (CQ3 2026 inventory said "only 3 discussed" when 6 did). Counts are now worded as companies that **gave a direction**, and those cells have their own mark. The diffusion figures were right, and haven't changed, because they only ever counted companies that gave a direction.
+**Corrected after publishing:** in another 133 cells, a release discusses a topic without saying which way it is moving. The first version of the page, and six of its eight headlines, counted those companies as not discussing it (CQ3 2026 inventory said "only 3 discussed" when 6 did). Counts are now worded as companies that **gave a direction**, and those cells have their own mark. The diffusion figures were right, and haven't changed, because they only ever counted companies that gave a direction. The published page was updated the same day (version 2). Its live files were then run through a check of all 3,024 topic cells against the data, and they passed; version 1 failed that check.
 
 ## Lead/lag finding
 
