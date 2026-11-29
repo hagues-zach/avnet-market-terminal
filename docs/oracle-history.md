@@ -66,7 +66,13 @@ You create accounts, accept terms and choose passwords yourself. Never paste the
 9. **Check when passwords expire.** As the administrator, run `SELECT username, expiry_date FROM dba_users WHERE username LIKE 'MI\_%' ESCAPE '\';`. If there are dates, set reminders, because an expired `MI_JOBS` password stops collection.
 10. **Run the manual GitHub test** below. Report both results. Step 2 needs separate approval.
 
-The client refuses connections without TLS, or with the server name check off, unless the database is on the same computer.
+The client accepts only these connection strings:
+
+- `tcps://host:port/service`, with no parameters.
+- A full description with one `tcps` address (host and port) and a service name. It can also include `retry_count`, `retry_delay` and `ssl_server_dn_match`, which must be `yes`, `on` or `true`. This is the format Autonomous Database shows.
+- A database on the same computer, which doesn't need TLS.
+
+Everything else is refused, including quotes, repeated settings and more than one address. The driver turns the server name check off for any value it doesn't know, so **don't loosen this rule to make a connection work**. If Avnet's connection string needs something else, review it first.
 
 ## Manual GitHub test
 
@@ -83,10 +89,10 @@ This uses `MI_JOBS`, saves nothing and runs only when someone starts it.
 `pnpm check:history` checks:
 
 - All three logins, the Oracle version (12.2 or later), each script's number, name and checksum, and that the tables, views and packages are valid.
-- That `MI_JOBS` and `MI_READ` have exactly the permissions listed in `src/lib/history/check.ts`. Any extra permission fails, even one that came with the database. **If that happens, find out why before changing the check.**
+- That `MI_JOBS` and `MI_READ` have exactly the permissions listed in `src/lib/history/check.ts`. Any extra permission fails, even one that came with the database. Your private check shows its name. The GitHub test shows only a count, because its log is public. **If that happens, find out why before changing the check.**
 - That adding, changing, deleting and locking rows, locking tables, creating tables, and running blocked packages all fail because of permissions. `MI_JOBS` can't read tables either.
 - Real commits and rollbacks, as seen from another login. Also source rules, bad input, and a failed save that must leave nothing behind.
-- Two claims at once, a takeover during a save, and an old job that wakes up after a takeover.
+- Two claims at once, a takeover during a save, an old job that wakes up after a takeover, and a session with an older snapshot that tries to add to a finished run.
 
 Blocked actions are rolled back. Most are written to match no rows, and the one that tries to add a row uses a missing value the table refuses, so they change nothing even if wrongly allowed. Oracle saves `CREATE TABLE` immediately, so if that's wrongly allowed, the check fails and removes the test table, or names it if it can't. Tests that must save data use one random `zz_check_` name. An `MI_OWNER`-only procedure removes those rows, and the check reports anything left behind.
 

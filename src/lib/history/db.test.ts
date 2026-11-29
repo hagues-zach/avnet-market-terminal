@@ -139,6 +139,7 @@ async function main() {
   for (const n of [942, 1031, 41900]) assert.equal(oracle(n).kind, "denied");
   assert.equal(oracle(6550, "PLS-00201: identifier must be declared").kind, "denied");
   assert.equal(oracle(6550, "PLS-00306: wrong number of arguments").kind, "database", "a bad call isn't a block");
+  assert.equal(oracle(8177).kind, "conflict");
   assert.equal(oracle(2290).kind, "constraint");
   assert.equal(oracle(20002).message, "history database: lease_lost (ORA-20002)");
   assert.equal(safeError({ code: SECRET, message: SECRET }).message, "history database: database");
@@ -149,6 +150,8 @@ async function main() {
     "localhost:1521/FREEPDB1",
     "127.0.0.1:15210/FREEPDB1",
     "tcps://db.example.com:1522/service",
+    // The format Autonomous Database shows, including its spaces.
+    "(description= (retry_count=20)(retry_delay=3)(address=(protocol=tcps)(port=1522)(host=db.example.com))(connect_data=(service_name=x_low.example.com))(security=(ssl_server_dn_match=yes)))",
     "(description=(address=(protocol=tcps)(port=1522)(host=db.example.com))(connect_data=(service_name=s))(security=(ssl_server_dn_match=yes)))",
   ]) assert.ok(isSafeConnectString(ok), ok);
   for (const no of [
@@ -161,6 +164,21 @@ async function main() {
     "(description=(address=(protocol=tcps)(host=a))(address=(host=b)))",
     "(description=(address=(protocol=tcps)(host=a))(security=(SSL_SERVER_DN_MATCH = no)))",
     "my_alias",
+    // The driver turns the name check or TLS off for each of these, even though
+    // none of them uses a plain "no" or "off".
+    "tcps://db.example.com:1522/service?ssl_server_dn_match=n",
+    "tcps://db.example.com:1522/service?ssl_server_dn_match=disabled",
+    'tcps://db.example.com:1522/service?"ssl_server_dn_match"=off',
+    ...["n", "disabled", '"yes"'].map((v) =>
+      `(description=(address=(protocol=tcps)(host=a)(port=1))(connect_data=(service_name=s))(security=(ssl_server_dn_match=${v})))`),
+    "(description=(address=(protocol=tcps)(host=a)(port=1))(connect_data=(service_name=s))(security=(ssl_allow_weak_dn_match=yes)))",
+    "(description=(address=(protocol=tcps)(host=a)(port=1))(connect_data=(service_name=s))(security=(ssl_server_dn_match=yes)(ssl_allow_weak_dn_match=yes)))",
+    '(description=(address=(protocol="tcp")(host=h)(port=1))(connect_data=(service_name=s)(protocol=tcps)))',
+    "(description=(address=(protocol=tcps)(host=a)(port=1))(address=(protocol=tcps)(host=b)(port=1))(connect_data=(service_name=s)))",
+    "(description=(address=(protocol=tcps)(protocol=tcp)(host=a)(port=1))(connect_data=(service_name=s)))",
+    "(description=(address=(protocol=tcps)(host=a)(port=1))(connect_data=(service_name=s))) extra",
+    "(description=(address=(protocol=tcps)(host=a)(port=1))(connect_data=(service_name=s))",
+    "(description=(constructor=x)(address=(protocol=tcps)(host=a)(port=1))(connect_data=(service_name=s)))",
   ]) assert.ok(!isSafeConnectString(no), no);
 
   // Settings.

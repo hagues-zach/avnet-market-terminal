@@ -66,11 +66,12 @@ for (const name of HISTORY_SCRIPTS) {
 // The packages never commit, roll back, or build SQL.
 assert.doesNotMatch(read("002_operations_api.sql"), /\b(COMMIT|ROLLBACK|AUTONOMOUS_TRANSACTION|EXECUTE\s+IMMEDIATE|DBMS_SQL|OPEN\s+\w+\s+FOR)\b/i);
 
-// The access script asks for passwords and hides them. The limited logins get only a connection.
+// The access script has no passwords and leaves every login locked. The limited logins get only a connection.
 const access = read("010_access.sql");
-assert.equal((access.match(/^ACCEPT \w+_password CHAR PROMPT '.*' HIDE$/gm) ?? []).length, 3);
-assert.match(access, /^SET VERIFY OFF$/m, "without this, SQL*Plus would print the passwords");
-assert.deepEqual(access.match(/IDENTIFIED BY .*/g), ["owner", "jobs", "read"].map((l) => `IDENTIFIED BY "&${l}_password";`));
+assert.doesNotMatch(access, /&|\bACCEPT\b/i, "a password in the SQL could be shown if a statement fails");
+assert.equal((access.match(/IDENTIFIED BY/g) ?? []).length, 1);
+assert.match(access, /DBMS_RANDOM\.STRING\('X', 24\) \|\| '" ACCOUNT LOCK'/);
+assert.doesNotMatch(access, /UNLOCK/i);
 assert.deepEqual(access.match(/^GRANT .* TO mi_(jobs|read);$/gm), ["GRANT CREATE SESSION TO mi_jobs;", "GRANT CREATE SESSION TO mi_read;"]);
 
 console.log("history scripts: ok");

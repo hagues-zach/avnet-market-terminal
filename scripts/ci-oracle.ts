@@ -41,8 +41,11 @@ runMain(async () => {
   }
 
   try {
-    await test("010_access.sql creates the three logins", async () => {
+    await test("010_access.sql creates three locked logins", async () => {
       for (const sql of accessStatements()) await run(admin, sql);
+      const locked = await run(admin, "SELECT username FROM dba_users WHERE username IN ('MI_OWNER', 'MI_JOBS', 'MI_READ') AND account_status LIKE '%LOCKED%'");
+      assert.equal(locked.length, 3, "every new login should be locked");
+      for (const login of ["owner", "jobs", "read"] as const) await run(admin, unlockStatement(login));
     });
 
     const scripts = loadScripts(ROOT);
@@ -134,6 +137,21 @@ runMain(async () => {
       });
     }
 
+    await test("the public check doesn't print names from the database", async () => {
+      const lines: string[] = [];
+      await run(admin, "CREATE ROLE zz_private_name");
+      await run(admin, "GRANT zz_private_name TO mi_jobs");
+      const fresh = openHistory(historySettings("jobs")); // roles apply only to new connections
+      try {
+        assert.equal(await checkJobsConnection(fresh, scripts, (l) => lines.push(l)), false, "an extra role should fail the check");
+      } finally {
+        await fresh.close().catch(() => undefined);
+        await run(admin, "DROP ROLE zz_private_name");
+      }
+      assert.ok(lines.some((l) => l.includes("unexpected roles: 1 found")), "the extra role wasn't counted");
+      assert.ok(!lines.some((l) => /zz_private_name/i.test(l)), "the role's name was printed");
+    });
+
     await test("the check passes again and leaves nothing behind", async () => {
       assert.ok(await checkHistory(dbs, scripts), "the check should pass again");
     });
@@ -144,17 +162,15 @@ runMain(async () => {
   }
 });
 
-/** 010_access.sql without its SQL*Plus commands, using this run's throwaway passwords. */
+/** 010_access.sql without its one SQL*Plus command. */
 function accessStatements(): string[] {
-  const text = readFileSync(path.join(ROOT, SCRIPT_DIR, "010_access.sql"), "utf8")
-    .split("\n")
-    .filter((line) => !/^(SET|WHENEVER|ACCEPT|UNDEFINE)\b/.test(line))
-    .join("\n");
-  return splitStatements(text).map((sql) =>
-    sql.replace(/&(owner|jobs|read)_password/g, (_, login: string) => {
-      const password = process.env[`HISTORY_${login.toUpperCase()}_PASSWORD`] ?? "";
-      assert.match(password, /^[A-Za-z0-9_]+$/, "a throwaway password is missing or has unsafe characters");
-      return password;
-    }),
-  );
+  const text = readFileSync(path.join(ROOT, SCRIPT_DIR, "010_access.sql"), "utf8");
+  return splitStatements(text.replace(/^WHENEVER .*$/m, ""));
+}
+
+/** Does what the PASSWORD prompt and unlock do on a real database. Errors never include the SQL. */
+function unlockStatement(login: "owner" | "jobs" | "read"): string {
+  const password = process.env[`HISTORY_${login.toUpperCase()}_PASSWORD`] ?? "";
+  assert.match(password, /^[A-Za-z0-9_]+$/, "a throwaway password is missing or has unsafe characters");
+  return `ALTER USER mi_${login} IDENTIFIED BY "${password}" ACCOUNT UNLOCK`;
 }

@@ -67,7 +67,7 @@ Read `docs/oracle-history.md` first. CI runs these scripts on Oracle Database Fr
 
 | Order | Script | Run as | Creates |
 |---|---|---|---|
-| 1 | `010_access.sql` | The database administrator, by hand | The `MI_OWNER`, `MI_JOBS` and `MI_READ` logins |
+| 1 | `010_access.sql` | The database administrator, by hand | The `MI_OWNER`, `MI_JOBS` and `MI_READ` logins, locked |
 | 2 | `002_operations.sql` | `MI_OWNER`, with `pnpm history:apply` | Five tables, two indexes and two views |
 | 3 | `002_operations_api.sql` | same | The `MI_API` and `MI_ADMIN` packages |
 | 4 | `002_operations_grants.sql` | same | Permissions for `MI_JOBS` and `MI_READ` |
@@ -83,8 +83,26 @@ Yes, `010` runs first. Permissions can only be granted to logins that already ex
    @db/migrations/oracle/010_access.sql
    ```
 
-   It asks for the three passwords and doesn't show them. Don't turn on `ECHO`,
-   `VERIFY` or `SPOOL`, which can show or save them.
+   It creates three locked logins. It doesn't ask for passwords, because SQL*Plus can
+   show a failed line, including any password in it. In the same session, set your
+   passwords one at a time. Each prompt hides what you type:
+
+   ```sql
+   PASSWORD mi_owner
+   PASSWORD mi_jobs
+   PASSWORD mi_read
+   ```
+
+   **Never type a password into an `ALTER USER` statement.** These prompts haven't been
+   tested on Always Free. If one doesn't work or shows your password, stop. Leave the
+   logins locked, and change any password that was shown. Once all three have changed,
+   unlock them:
+
+   ```sql
+   ALTER USER mi_owner ACCOUNT UNLOCK;
+   ALTER USER mi_jobs ACCOUNT UNLOCK;
+   ALTER USER mi_read ACCOUNT UNLOCK;
+   ```
 3. Add your settings to `.env.history.local` (see `docs/oracle-history.md`).
 4. Run the other scripts, then the check:
 
@@ -136,7 +154,8 @@ drop anything to start over, and don't edit the script until you know what ran.
 
 If `010_access.sql` stops partway, check `dba_users`, `dba_sys_privs` and
 `dba_ts_quotas` for the three logins. Run only the missing statements in a private
-session. **Don't drop `MI_OWNER` if it has any tables.** Check with
+session. If only some logins exist, use the script's `CREATE USER` block with just
+the missing names. Keep every login locked until its password has changed. **Don't drop `MI_OWNER` if it has any tables.** Check with
 `SELECT COUNT(*) FROM dba_objects WHERE owner = 'MI_OWNER';` first.
 
 If a package doesn't compile, `history:apply` doesn't record the script. Look at

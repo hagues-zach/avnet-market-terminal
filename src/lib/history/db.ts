@@ -39,7 +39,7 @@ export function historySettings(login: HistoryLogin, env: Env = process.env): Hi
   const connectString = env.HISTORY_DB_CONNECT_STRING!.trim();
   if (!isSafeConnectString(connectString)) {
     throw new HistorySettingsError(
-      "HISTORY_DB_CONNECT_STRING must use TLS (tcps) with the server name check on. Only a database on this computer can skip TLS.",
+      "HISTORY_DB_CONNECT_STRING must be one of the TLS (tcps) formats in docs/oracle-history.md. Only a database on this computer can skip TLS.",
     );
   }
 
@@ -72,14 +72,77 @@ export function historySettings(login: HistoryLogin, env: Env = process.env): Hi
   };
 }
 
-/** TLS with the server name check on, or a database on this computer. */
+type Node = { key: string; value: string | Node[] };
+
+/** Reads "(key=value)" or "(key=(...)(...))". Anything else, including quotes, gives null. */
+function parseDescriptor(text: string): Node | null {
+  let at = 0;
+  const take = (pattern: RegExp): string | null => {
+    const found = new RegExp(pattern.source, "y");
+    found.lastIndex = at;
+    const match = found.exec(text);
+    if (!match) return null;
+    at = found.lastIndex;
+    return match[1] ?? match[0];
+  };
+  const node = (depth: number): Node | null => {
+    const key = take(/\(\s*([A-Za-z_]+)\s*=\s*/);
+    if (!key || depth > 4) return null;
+    if (text[at] !== "(") {
+      const value = take(/([A-Za-z0-9_.-]+)\s*\)\s*/);
+      return value ? { key: key.toLowerCase(), value } : null;
+    }
+    const children: Node[] = [];
+    while (text[at] === "(") {
+      const child = node(depth + 1);
+      if (!child) return null;
+      children.push(child);
+    }
+    return take(/(\))\s*/) ? { key: key.toLowerCase(), value: children } : null;
+  };
+  const root = node(1);
+  return root && at === text.length ? root : null;
+}
+
+type Rule = RegExp | { required: string[]; parts: Record<string, Rule> };
+
+const NUMBER = /^\d{1,5}$/;
+const NAME = /^[A-Za-z0-9_.-]+$/;
+
+// The only settings allowed, each at most once. The driver turns the server name
+// check off for any value it doesn't know, and lets connection string settings
+// override the pool's. That's why this lists what's allowed, not what's blocked.
+const DESCRIPTOR: Rule = {
+  required: ["address", "connect_data"],
+  parts: {
+    retry_count: NUMBER,
+    retry_delay: NUMBER,
+    address: { required: ["protocol", "host", "port"], parts: { protocol: /^tcps$/i, host: NAME, port: NUMBER } },
+    connect_data: { required: ["service_name"], parts: { service_name: NAME } },
+    security: { required: ["ssl_server_dn_match"], parts: { ssl_server_dn_match: /^(yes|on|true)$/i } },
+  },
+};
+
+function follows(value: Node["value"], rule: Rule): boolean {
+  if (rule instanceof RegExp) return typeof value === "string" && rule.test(value);
+  if (typeof value === "string") return false;
+  const keys = value.map((n) => n.key);
+  return (
+    new Set(keys).size === keys.length &&
+    rule.required.every((key) => keys.includes(key)) &&
+    value.every((n) => Object.hasOwn(rule.parts, n.key) && follows(n.value, rule.parts[n.key]))
+  );
+}
+
+/**
+ * Accepts three forms: a database on this computer, tcps://host:port/service with
+ * no parameters, or a full description that uses only the settings above.
+ */
 export function isSafeConnectString(value: string): boolean {
-  if (/^(tcp:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?\/[\w.]+$/i.test(value)) return true;
-  if (/ssl_server_dn_match\s*=\s*["']?(no|off|false|0)\b/i.test(value)) return false;
-  if (/^tcps:\/\/[^\s]+$/i.test(value)) return true;
-  const protocols = [...value.matchAll(/\(\s*protocol\s*=\s*(\w+)\s*\)/gi)].map((m) => m[1].toLowerCase());
-  const addresses = [...value.matchAll(/\(\s*address\s*=/gi)].length;
-  return value.startsWith("(") && addresses > 0 && protocols.length === addresses && protocols.every((p) => p === "tcps");
+  if (/^(tcp:\/\/)?(localhost|127\.0\.0\.1)(:\d{1,5})?\/[\w.]+$/i.test(value)) return true;
+  if (/^tcps:\/\/[A-Za-z0-9.-]+:\d{1,5}\/[A-Za-z0-9_.-]+$/i.test(value)) return true;
+  const root = parseDescriptor(value);
+  return root?.key === "description" && follows(root.value, DESCRIPTOR);
 }
 
 // MI_API's error numbers (db/migrations/oracle/002_operations_api.sql).
@@ -106,6 +169,7 @@ export type HistoryErrorKind =
   | "denied" // the login isn't allowed to do this
   | "connect_failed"
   | "timeout"
+  | "conflict" // the data changed after this transaction took its snapshot
   | "constraint" // the data broke a table rule
   | "commit_unknown" // the commit failed, so it may or may not have saved
   | "transaction_closed" // code used a transaction after it ended
@@ -140,6 +204,7 @@ export function safeError(e: unknown, fallback: HistoryErrorKind = "database"): 
   if (number === 6550 && /PLS-00201|PLS-00904|ORA-00942|ORA-01031|ORA-41900/.test(message)) {
     return new HistoryDbError("denied", code);
   }
+  if (number === 8177) return new HistoryDbError("conflict", code);
   if ([1, 1400, 2290, 2291, 2292].includes(number)) return new HistoryDbError("constraint", code);
   if (code === "NJS-040" || code === "NJS-123" || code === "DPI-1067") return new HistoryDbError("timeout", code);
   return new HistoryDbError(fallback, code);

@@ -5,7 +5,7 @@
 # environment first, limited to main (docs/oracle-history.md). GitHub environments,
 # secrets, variables, schedules and alerts don't move with the code.
 # This repo's logs are public, so the script prints only pass or fail lines, the
-# Oracle version, names already in this code, and error codes.
+# Oracle version, counts, names already in this code, and error codes.
 name: history-connect
 
 on:

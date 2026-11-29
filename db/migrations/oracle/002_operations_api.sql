@@ -194,12 +194,14 @@ CREATE OR REPLACE PACKAGE BODY mi_api AS
   END start_run;
 
   -- Locks the lease for this run's job, then checks that the run is still open and
-  -- was started under this same claim.
+  -- was started under this same claim. It locks the run row too. Without that, a
+  -- SERIALIZABLE session could see a finished run as still open, because finish_run
+  -- changes the run row but not the lease row. With it, Oracle raises ORA-08177.
   PROCEDURE lock_open_run(
     p_run_id IN VARCHAR2, p_owner_id IN VARCHAR2, p_claim_number IN NUMBER
   ) IS
     l_job ingest_run.job_name%TYPE;
-    l_open NUMBER;
+    l_run ingest_run%ROWTYPE;
   BEGIN
     BEGIN
       SELECT job_name INTO l_job FROM ingest_run WHERE run_id = p_run_id;
@@ -208,15 +210,16 @@ CREATE OR REPLACE PACKAGE BODY mi_api AS
         RAISE_APPLICATION_ERROR(-20008, 'run_not_open');
     END;
     assert_lease(l_job, p_owner_id, p_claim_number);
-    SELECT COUNT(*) INTO l_open
-      FROM ingest_run
-     WHERE run_id = p_run_id
-       AND result = 'running'
-       AND lease_owner_id = p_owner_id
-       AND claim_number = p_claim_number;
-    IF l_open <> 1 THEN
-      RAISE_APPLICATION_ERROR(-20008, 'run_not_open');
+    SELECT * INTO l_run FROM ingest_run WHERE run_id = p_run_id FOR UPDATE WAIT 5;
+    IF l_run.result = 'running' AND l_run.lease_owner_id = p_owner_id
+      AND l_run.claim_number = p_claim_number
+    THEN
+      RETURN;
     END IF;
+    RAISE_APPLICATION_ERROR(-20008, 'run_not_open');
+  EXCEPTION
+    WHEN e_lock_timeout OR e_lock_nowait THEN
+      RAISE_APPLICATION_ERROR(-20003, 'lease_busy');
   END lock_open_run;
 
   PROCEDURE finish_run(

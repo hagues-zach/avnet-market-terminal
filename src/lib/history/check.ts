@@ -92,18 +92,20 @@ async function scriptsMatch(tx: Transaction, source: string, scripts: Script[]):
   ensure(found.join("\n") === expected.join("\n"), "the scripts run on this database don't match this copy of the code");
 }
 
-async function exactAccess(db: HistoryDb, login: "jobs" | "read"): Promise<void> {
+/** `showNames` is off for public logs, which get only a count. */
+async function exactAccess(db: HistoryDb, login: "jobs" | "read", showNames: boolean): Promise<void> {
+  const list = (names: unknown[]) => (showNames ? names.join(", ") || "none" : `${names.length} found`);
   await db.rollback(async (tx) => {
     const system = (await tx.query("SELECT privilege FROM session_privs ORDER BY privilege")).map((r) => r.privilege);
-    ensure(system.join() === "CREATE SESSION", `unexpected system privileges: ${system.join(", ") || "none"}`);
+    ensure(system.join() === "CREATE SESSION", `unexpected system privileges: ${list(system)}`);
     const roles = (await tx.query("SELECT role FROM session_roles")).map((r) => r.role);
-    ensure(!roles.length, `unexpected roles: ${roles.join(", ")}`);
+    ensure(!roles.length, `unexpected roles: ${list(roles)}`);
     const columns = await tx.query("SELECT privilege FROM user_col_privs_recd");
     ensure(!columns.length, "unexpected column privileges");
     const grants = await tx.query("SELECT owner, table_name, privilege, grantable FROM user_tab_privs_recd");
     ensure(grants.every((g) => g.owner === HISTORY_OWNER && g.grantable === "NO"), "a grant has the wrong owner or can be passed on");
     const found = grants.map((g) => `${g.privilege} ${String(g.table_name).toLowerCase()}`).sort();
-    ensure(found.join() === EXPECTED_GRANTS[login].join(), `its grants don't match. Found: ${found.join(", ") || "none"}`);
+    ensure(found.join() === EXPECTED_GRANTS[login].join(), `its grants don't match: ${list(found)}`);
   });
 }
 
@@ -196,7 +198,7 @@ export async function checkHistory(
   };
 
   for (const login of ["jobs", "read"] as const) {
-    await also(`${HISTORY_LOGINS[login]} has exactly its own access`, () => exactAccess(dbs[login], login));
+    await also(`${HISTORY_LOGINS[login]} has exactly its own access`, () => exactAccess(dbs[login], login, true));
     await also(`${HISTORY_LOGINS[login]} is blocked from everything else`, () => blockedActions(dbs[login], login, name));
   }
   await also("allowed reads and package calls", async () => {
@@ -391,6 +393,22 @@ async function leaseChecks(
       );
       ensure(times?.newest === "2026-11-29T12:00:00.123000 +00:00", "the saved time isn't exact UTC");
       await refused(jobs.transaction((tx) => finishRun(tx, lease, runId, null)), ["run_not_open"], "finishing a run twice");
+
+      // A session that took its snapshot before the run finished can't add to it.
+      const another = randomUUID();
+      await jobs.transaction((tx) => startRun(tx, lease, { runId: another, repository, commit: COMMIT }));
+      await refused(
+        jobs.transaction(async (tx) => {
+          await tx.query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE");
+          await tx.query(`SELECT COUNT(*) AS n FROM ${HISTORY_OWNER}.data_source_v`);
+          await jobs.transaction((other) => finishRun(other, lease, another, null));
+          await recordSourceCheck(tx, lease, another, { source: job, responded: true, returned: 1, accepted: 1, dropped: {} });
+        }),
+        ["conflict"],
+        "adding to a finished run from an old snapshot",
+      );
+      ensure((await runRow(another))?.result === "succeeded" && (await checkCount(another)) === 0, "a finished run changed");
+
       await releaseLease(jobs, lease);
       const after = await leaseRow();
       ensure(after.owner === null && after.claim === lease.claim, "the release changed the claim number");
@@ -415,6 +433,6 @@ export async function checkJobsConnection(
         await scriptsMatch(tx, "schema_version_v", scripts);
       }),
     )) &&
-    (await step("MI_JOBS has exactly its own access", () => exactAccess(jobs, "jobs")))
+    (await step("MI_JOBS has exactly its own access", () => exactAccess(jobs, "jobs", false)))
   );
 }
