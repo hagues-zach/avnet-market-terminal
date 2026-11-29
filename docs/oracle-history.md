@@ -38,7 +38,7 @@ Claims, renewals and releases each commit on their own. Renew between saves, nev
 
 ### Errors
 
-The client never retries. If a commit fails, it reports `commit_unknown`, because the data may or may not have been saved. Check the database before running that work again. Errors contain only a type and a code, such as `lease_lost (ORA-20002)`. They never include Oracle's message, SQL, values or addresses, because this repo's GitHub logs are public.
+The client never retries. If a commit fails, it reports `commit_unknown`, because the data may or may not have been saved. Check the database before running that work again. If a connection can't be returned to the pool, finished work keeps its result, but the next call stops with `release_failed`. Errors contain only a type and a code, such as `lease_lost (ORA-20002)`. They never include Oracle's message, SQL, values or addresses, because this repo's GitHub logs are public.
 
 ## Set it up
 

@@ -18,7 +18,7 @@ import {
 
 const SECRET = "do-not-print-this";
 
-function fake(fail: { connect?: boolean; execute?: boolean; commit?: boolean; rollback?: boolean } = {}) {
+function fake(fail: { connect?: boolean; execute?: boolean; commit?: boolean; rollback?: boolean; close?: boolean } = {}) {
   const log: string[] = [];
   const pools: Record<string, unknown>[] = [];
   const executed: { sql: string; binds: Record<string, unknown>; options: Record<string, unknown> }[] = [];
@@ -30,9 +30,13 @@ function fake(fail: { connect?: boolean; execute?: boolean; commit?: boolean; ro
     OUT_FORMAT_OBJECT: "object",
     async createPool(config) {
       pools.push(config as Record<string, unknown>);
+      let inUse = 0;
       return {
         async getConnection() {
           if (fail.connect) throw error("NJS-511");
+          // Like a full pool, but without the wait.
+          if (inUse >= Number((config as { poolMax: number }).poolMax)) throw error("NJS-040");
+          inUse++;
           log.push("get");
           return {
             callTimeout: 0,
@@ -49,7 +53,12 @@ function fake(fail: { connect?: boolean; execute?: boolean; commit?: boolean; ro
               log.push("rollback");
               if (fail.rollback) throw error("NJS-500");
             },
-            async close(options) {
+            async close(...args: unknown[]) {
+              // The real driver rejects close(undefined) with NJS-005.
+              const options = args[0] as { drop?: unknown } | undefined;
+              if (args.length && (typeof options !== "object" || typeof options.drop !== "boolean")) throw error("NJS-005");
+              if (fail.close) throw error("NJS-500");
+              inUse--;
               log.push(options?.drop ? "drop" : "release");
             },
           };
@@ -127,6 +136,23 @@ async function main() {
   await assert.rejects(stuck.db.transaction((tx) => tx.query("SELECT 1")), isSafe("database"));
   assert.deepEqual(stuck.log, ["get", "rollback", "drop"]);
   await assert.rejects(fake({ rollback: true }).db.rollback((tx) => tx.query("SELECT 1")), isSafe("database"));
+
+  // Every connection goes back to the pool, even after errors, so more calls than
+  // the pool's limit still work.
+  const many = fake();
+  for (let i = 0; i < 5; i++) {
+    await many.db.transaction((tx) => tx.query("SELECT 1"));
+    await many.db.rollback((tx) => tx.query("SELECT 1"));
+    await assert.rejects(many.db.transaction(async () => { throw new Error("mine"); }), /mine/);
+  }
+  assert.equal(many.log.filter((l) => l === "get").length, 15);
+  assert.equal(many.log.filter((l) => l === "release").length, 15);
+
+  // If a connection can't be returned, saved work still counts, but the next call stops.
+  const lost = fake({ close: true });
+  assert.equal(await lost.db.transaction(async () => "saved"), "saved");
+  await assert.rejects(lost.db.transaction(async () => 1), isSafe("release_failed"));
+  assert.deepEqual(lost.log, ["get", "commit"]);
 
   await assert.rejects(fake({ connect: true }).db.transaction(async () => 1), isSafe("connect_failed"));
 

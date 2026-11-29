@@ -169,6 +169,7 @@ export type HistoryErrorKind =
   | "denied" // the login isn't allowed to do this
   | "connect_failed"
   | "timeout"
+  | "release_failed" // an earlier connection couldn't be returned, so this pool stops
   | "conflict" // the data changed after this transaction took its snapshot
   | "constraint" // the data broke a table rule
   | "commit_unknown" // the commit failed, so it may or may not have saved
@@ -238,7 +239,7 @@ interface Connection {
   execute(sql: string, binds: Record<string, unknown>, options: object): Promise<{ rows?: Row[]; outBinds?: Row }>;
   commit(): Promise<void>;
   rollback(): Promise<void>;
-  close(options?: { drop: boolean }): Promise<void>;
+  close(options: { drop: boolean }): Promise<void>;
 }
 
 interface Pool {
@@ -273,14 +274,18 @@ export function openHistory(settings: HistorySettings, load: () => Promise<Histo
         poolMin: 0,
         poolMax: MAX_CONNECTIONS,
         poolIncrement: 1,
-        queueTimeout: 15_000,
+        // Longer than connectTimeout, so a slow connection reports its own error.
+        queueTimeout: 30_000,
         connectTimeout: 20,
         transportConnectTimeout: 20,
       });
       return { driver, pool };
     })());
 
+  let releaseError: HistoryDbError | undefined;
+
   async function run<T>(work: (tx: Transaction) => Promise<T>, save: boolean): Promise<T> {
+    if (releaseError) throw releaseError;
     let driver: HistoryDriver;
     let connection: Connection;
     try {
@@ -353,8 +358,14 @@ export function openHistory(settings: HistorySettings, load: () => Promise<Histo
       return result;
     } finally {
       active = false;
-      // The result is already decided, so a close error doesn't change it.
-      await connection.close(drop ? { drop: true } : undefined).catch(() => undefined);
+      // The result is already decided, so a close error doesn't change it. Instead,
+      // the next call fails, because lost connections would use up the pool. Always
+      // pass an object: the driver rejects close(undefined).
+      try {
+        await connection.close({ drop });
+      } catch (e) {
+        releaseError = new HistoryDbError("release_failed", safeError(e).code);
+      }
     }
   }
 
