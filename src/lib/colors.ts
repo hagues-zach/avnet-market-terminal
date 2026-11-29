@@ -69,6 +69,22 @@ export function entityColor(name: string, index: number): string {
   return SERIES_ORDER[index + 1] ?? VIZ.other;
 }
 
+/**
+ * What management says is changing: orange weakening, warm grey steady, plum
+ * improving, strongest at the ends. Only for the Earnings commentary grid, and
+ * always with a glyph, a number or a word. Plum awaits brand sign-off (DESIGN.md,
+ * "Tone scale"). Tailwind exposes the same values as `tone-*`.
+ */
+export const TONE = {
+  w3: "#9A4704",
+  w2: "#D36D12",
+  w1: "#EC9A4C",
+  steady: "#E2E1DC",
+  i1: "#C98BC0",
+  i2: "#9C3F8F",
+  i3: "#68205F",
+} as const;
+
 // Ordered severity, low to high. It starts at grey, never at Avnet Green, and is
 // reserved for severity: always shown with a label, never as categorical series.
 export const RISK_COLOR = {

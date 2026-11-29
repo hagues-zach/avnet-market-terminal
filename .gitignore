@@ -39,7 +39,7 @@ data/cycle/licensed/
 # Internal lists kept out of the public repo (top customers for the morning brief).
 /data/private/
 
-# Earnings heat grid build output: short quotes from public SEC releases; committed only if the owner agrees.
+# Earnings heat grid's built standalone page; its data is committed in data/earnings-tone/.
 /artifacts/earnings-heat-grid/data.json
 /artifacts/earnings-heat-grid/index.html
 

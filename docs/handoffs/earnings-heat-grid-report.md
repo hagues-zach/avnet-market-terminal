@@ -145,4 +145,10 @@ Fourteen match the rubric. Each was read with about 350 characters of release te
 3. **Refresh each season** with a scheduled job, or keep this as a one-off?
 4. **Bring it into the app?** It isn't in the app's navigation yet, and merging this PR doesn't add it. Recommended place: **Companies > Earnings, as a third view** beside Season and Leaderboard. Earnings already covers all companies at once, while Tools is for things people use to make something (QBR Prep, Pitch Deck Builder, Lead Finder). It would be rebuilt with the app's own components, and it needs its data somewhere the deployed app can read. Today that is only this machine's `.cache` and the uncommitted `data.json`, so question 2 comes first unless the data goes into a database.
 
-**Answered:** the owner said yes to publishing, and the page was published as a private Artifact on 2026-11-28.
+**Answered on 2026-11-28:**
+- **Publishing:** yes. The page was published as a private Artifact.
+- **Question 1, plum:** yes, in the Earnings view, pending brand sign-off. It is listed in DESIGN.md's open questions for the brand team.
+- **Question 2, the data:** yes, in the public repo, so the deployed app can read it. The build now writes `data/earnings-tone/heat-grid.json`, with one release per line so a refresh can be reviewed. The built `index.html` stays out.
+- **Question 4, the app:** yes, as a third Earnings view, "What they're saying" (`/earnings?view=commentary`).
+
+Still open: question 3.

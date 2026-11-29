@@ -50,6 +50,17 @@ const config: Config = {
           benchmark: "#919191",
         },
 
+        // Commentary tone, Earnings only (mirrors TONE in src/lib/colors.ts): always with a glyph, number or word
+        tone: {
+          w3: "#9A4704",
+          w2: "#D36D12",
+          w1: "#EC9A4C",
+          steady: "#E2E1DC",
+          i1: "#C98BC0",
+          i2: "#9C3F8F", // plum, awaiting brand sign-off
+          i3: "#68205F",
+        },
+
         // Brand palette by name
         avnet: {
           green: "#41C363",
