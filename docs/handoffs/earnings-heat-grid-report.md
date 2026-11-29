@@ -143,5 +143,6 @@ Fourteen match the rubric. Each was read with about 350 characters of release te
 1. **Brand sign-off on plum** (`#9C3F8F`, with a lighter and a darker step) for "improving".
 2. **Commit `data.json`** and the built `index.html`? They hold paraphrases and short quotes from public SEC releases, and the repo is public.
 3. **Refresh each season** with a scheduled job, or keep this as a one-off?
-4. **Bring it into the app** as the third Earnings view?
-5. **Publish the page as an Artifact?** It stays unpublished until the owner says yes. An Artifact starts private.
+4. **Bring it into the app?** It isn't in the app's navigation yet, and merging this PR doesn't add it. Recommended place: **Companies > Earnings, as a third view** beside Season and Leaderboard. Earnings already covers all companies at once, while Tools is for things people use to make something (QBR Prep, Pitch Deck Builder, Lead Finder). It would be rebuilt with the app's own components, and it needs its data somewhere the deployed app can read. Today that is only this machine's `.cache` and the uncommitted `data.json`, so question 2 comes first unless the data goes into a database.
+
+**Answered:** the owner said yes to publishing, and the page was published as a private Artifact on 2026-11-28.
