@@ -35,6 +35,8 @@ The PowerPoint export test (`src/lib/deck/pptx.test.ts`) calls the `unzip` comma
 ./scripts/ci.sh
 ```
 
+The Oracle history tests are a separate CI job because they need Docker. [scripts/ci-oracle.sh](scripts/ci-oracle.sh) runs them on a throwaway Oracle database, in CI only. See [docs/oracle-history.md](docs/oracle-history.md).
+
 - **GitHub (including GitHub Enterprise):** [.github/workflows/terminal-ci.yml](.github/workflows/terminal-ci.yml) runs `ci.sh` and builds the container image on every pull request and on pushes to `main`.
 - **Azure Pipelines:** add an `azure-pipelines.yml` that installs Node and pnpm, then runs the script:
 

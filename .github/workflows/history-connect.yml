@@ -1,0 +1,43 @@
+# A manual test that GitHub can reach the history database as MI_JOBS. It reads,
+# then rolls back, so it saves nothing. It has no schedule and never runs on pull
+# requests. It's skipped unless it runs on main and the HISTORY_OWNER_REPO
+# repository variable exactly matches this repo. Set up the history-news
+# environment first, limited to main (docs/oracle-history.md). GitHub environments,
+# secrets, variables, schedules and alerts don't move with the code.
+# This repo's logs are public, so the script prints only pass or fail lines, the
+# Oracle version, names already in this code, and error codes.
+name: history-connect
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: history-connect
+  cancel-in-progress: false
+
+jobs:
+  connect:
+    name: Connect as MI_JOBS and save nothing
+    if: ${{ github.ref == 'refs/heads/main' && vars.HISTORY_OWNER_REPO == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: history-news
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm install -g --ignore-scripts pnpm@10.33.2
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # Only this step gets the secrets.
+      - run: node_modules/.bin/tsx scripts/check-history.ts --jobs-only
+        env:
+          HISTORY_DB_CONNECT_STRING: ${{ secrets.HISTORY_DB_CONNECT_STRING }}
+          HISTORY_DB_WALLET: ${{ secrets.HISTORY_DB_WALLET }}
+          HISTORY_DB_WALLET_PASSWORD: ${{ secrets.HISTORY_DB_WALLET_PASSWORD }}
+          HISTORY_JOBS_PASSWORD: ${{ secrets.HISTORY_JOBS_PASSWORD }}

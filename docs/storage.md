@@ -9,6 +9,10 @@ data lives.
 against a real Databricks workspace or Oracle database yet.** `pnpm check:store`
 runs the same checks against a real one (see below).
 
+The saved history of news, ratings and earnings doesn't use this store. It has its
+own Oracle tables, client and rules in `docs/oracle-history.md`. `STORE_ADAPTER`
+doesn't affect it.
+
 ## The interface
 
 `src/lib/store/types.ts`:

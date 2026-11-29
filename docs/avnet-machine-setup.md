@@ -50,6 +50,7 @@ Every variable is optional and documented in `.env.example`. Copy it to `.env.lo
 | `STORE_ADAPTER` | Where saved results live: `file` (default), `databricks` or `oracle`. Per the MVP plan, Oracle. | Set to `oracle` once Oracle exists |
 | `DATABRICKS_CATALOG`, `DATABRICKS_SCHEMA` | Where `store_kv` and `store_snapshots` live when `STORE_ADAPTER=databricks`. | **Avnet side** |
 | `ORACLE_USER`, `ORACLE_PASSWORD`, `ORACLE_CONNECT_STRING` | Oracle login for the store tables (thin mode, no Instant Client). | **Avnet side**: the app's Oracle schema |
+| `HISTORY_DB_*`, `HISTORY_*_PASSWORD` | The saved history's three database logins and wallet. They go in `.env.history.local`, never `.env` or `.env.local`. The app doesn't use them. See `docs/oracle-history.md`. | **Avnet side** after the move: new logins and a new wallet |
 | `DATABRICKS_HOST`, `DATABRICKS_TOKEN`, `DATABRICKS_WAREHOUSE_ID` | The Databricks SQL connection, shared by the store adapter and the Avnet data layer. | **Avnet side**: workspace, service principal token, SQL warehouse |
 | `AVNET_DATA` | Source of Avnet's own figures: `mock` (default) or `databricks`. | Set to `databricks` once the views exist |
 | `AVNET_MOCK_DATASETS` | Datasets kept on mock while `AVNET_DATA=databricks`, e.g. `markets,supply`. | Owner's choice |
@@ -66,7 +67,8 @@ All live in `.github/workflows/`. Scheduled workflows run only from `main`, and 
 
 | Workflow | When | What it does |
 |---|---|---|
-| `terminal-ci.yml` | Every pull request and push to `main` | `scripts/ci.sh` (typecheck, tests, build) and a Docker image build. No secrets. |
+| `terminal-ci.yml` | Every pull request and push to `main` | `scripts/ci.sh` (typecheck, tests, build), a Docker image build, and the Oracle history tests (`scripts/ci-oracle.sh`). No secrets. The runner must be able to reach `container-registry.oracle.com`. |
+| `history-connect.yml` | By hand only | Checks that GitHub can connect to the history database as `MI_JOBS`, and saves nothing. It needs the `history-news` environment, its secrets and the `HISTORY_OWNER_REPO` variable. Recreate these after the move. |
 | `refresh-filings.yml` | Every 6 hours | `scripts/refresh-filings.sh`: reloads cached company filings so visitors never wait. |
 | `brief-corpus.yml` | By hand only; the weekday 07:00 UTC schedule is paused while the brief is off Market News (the file says how to restore it) | `scripts/brief-corpus.sh`: builds the morning brief's shared corpus for the day via `/api/cron/brief-corpus`. Needs `ANTHROPIC_API_KEY` on the site for relevance ratings. |
 
@@ -84,6 +86,11 @@ Nothing below has been run against a real Avnet system. Each needs its live chec
 - [ ] **Databricks adapter** (`src/lib/store/databricks.ts`). Same status. Create the tables with `db/migrations/databricks/001_store.sql`, set the `DATABRICKS_*` variables, then run `pnpm check:store databricks`. Statements wait up to five minutes so a stopped warehouse can start.
 
 `pnpm check:store` exits 0 when every step passes, 1 when one fails and 2 for a missing setting. See `docs/storage.md`.
+
+### Saved history (step 1)
+
+- [ ] **Logins, permissions and leases** (`src/lib/history`). CI runs these on a throwaway Oracle Database Free. They haven't run on Always Free Autonomous Database, with a wallet, or on Avnet's Oracle. Set them up with `db/migrations/README.md`, then run `pnpm check:history` with all three logins.
+- [ ] **GitHub connection.** Run `history-connect` by hand from `main`. It must run and pass, not be skipped.
 
 ### Avnet data layer
 
@@ -107,3 +114,47 @@ The brief's UI was removed from Market News on 2026-11-19 (PR 59); its pipeline 
 ### Not built yet
 
 Avnet SSO, roles and row-level security (Step 3 of `docs/mvp-plan.md`) and brief onboarding (Step 4) don't exist in the code yet, so there is nothing to verify.
+
+## 5. Moving the saved history to Avnet
+
+**GitHub schedules, secrets, variables, environments, branch rules and alerts don't move with the code. Recreate and test every one in Avnet's repo.** Both repos must never save data or pay for ratings at the same time.
+
+Only step 1 is built today, so some tools below don't exist yet: export (step 2), restore (step 3), ratings (step 4), earnings (step 5), and the move log, replay and lease reset. Each must be built and rehearsed before the move. **Don't start the move until every tool it needs exists and has been tested.** If the move happens earlier, get the owner's approval for a smaller plan first.
+
+### Before the move
+
+- [ ] Get Avnet's approval for the data, source terms, how long it's kept, Claude use, the database owner and network access. Ask legal to review the FRED files already in the public repo. Removing them wouldn't remove them from Git history.
+- [ ] Check Avnet's Oracle version and region. Run the scripts with Avnet's DBA, then run `pnpm check:history` with all three logins. The client needs TLS. If Avnet's database doesn't use it, stop and agree on a secure option.
+- [ ] Check whether GitHub can reach the database. If it can't, run the same scripts on an Avnet-hosted runner or Azure Pipelines.
+- [ ] Recreate the protected environments, secrets, variables, `main` branch rules, approvals and outside monitor. Use new passwords and a new wallet, not copies. Never save the `MI_OWNER` login in GitHub. Keep `HISTORY_OWNER_REPO` off for now.
+- [ ] **Recreate every schedule:** news, ratings and earnings once they exist, plus the filing refresh (`refresh-filings.yml`) and article briefs (`news-briefs.yml`). Check that each workflow is on Avnet's main branch, and that Actions and schedules are allowed. Keep the brief corpus job (`brief-corpus.yml`) manual unless the owner turns it back on. Check costs too: hourly jobs may use paid minutes in a private repo.
+- [ ] **Rehearse while the old jobs keep running.** Copy a full export to a clean Avnet test database, compare every table and time it. Test the runner, site access, monitor and alerts. Then clear only that test database. Also rehearse the move log, replay, going back to the old system, and losing the network.
+
+### Claude ratings
+
+- [ ] Let open batches finish and save their results. Don't continue with any unknown calls until each one is settled and recorded. Pause new ratings.
+- [ ] Add up this month's spending and open amounts. The calls and monthly total move with the data, so the limit doesn't start over. Import the budget paused. Reset leases with a separate, logged `MI_OWNER` procedure that doesn't start any jobs.
+
+### Move the data
+
+- [ ] Choose a quiet time just after a successful news run. Record each source's newest and oldest items.
+- [ ] **Start the move log first** (see below), with at least one successful run. Then pause every old history schedule and confirm no history job is running. **Lock the old `MI_JOBS` login**, and check that an old job can't save.
+- [ ] Do the final export, import and full comparison. Compare script numbers, names and checksums separately. Aim to finish before the next hourly run. Keep the new jobs off until everything matches.
+- [ ] **If it isn't verified in 45 minutes, stop.** Keep the new jobs off and unlock the old login. Run the old collector right away, then turn its schedule back on. Replay the move log into the old database. Keep the log running until the old collector has had a healthy run.
+- [ ] If everything matches, set `HISTORY_OWNER_REPO` to Avnet's repo. Replay the move log **before the first new news run if possible**. Run the collector right away, replay anything left, compare the log with the new rows and source times, and run the collector again.
+- [ ] Keep the log running until the new collector has had two healthy runs in a row and every log entry is accounted for. The move isn't finished before then.
+- [ ] Run each remaining job by hand, then **wait for the first automatic run of every schedule**. Test a real alert from each alert or monitor.
+- [ ] Before turning ratings on, check that the old Claude key is disabled, the new workspace limit is set, the remaining budget is right, and website ratings are off on every site with a Claude key.
+
+### The move log
+
+- [ ] Run `collect-news --journal <private folder>` every 10 minutes on an always-on computer Avnet has approved. It can't sleep during the move. It uses the same source readers, terms checks and privacy rules, but not Oracle or Claude. Alert after 15 minutes without a healthy run.
+- [ ] Each run adds one private file outside every repo and makes sure it's written to disk. Files are never edited. Each has a sequence number, the previous file's checksum, its own checksum, source counts, exact times and only the headlines the source allows. Never save previews or article text. A missing, broken or out-of-order file stops the replay.
+- [ ] Replay with a procedure only `MI_OWNER` can run. It keeps the original times, labels replay runs, and uses file and entry IDs to prevent duplicates. Replay in time order, before the new collector's first run if possible. If it has already run, save older versions in `news_replay_observation` instead of changing the order.
+- [ ] Each entry must be `saved`, `already_saved` or `kept_separately`, and the totals must match. The log can't recover items a source never showed, or removed between checks. Review every source failure as a possible gap.
+
+### After the move
+
+- [ ] **Once Avnet's database has saved anything, don't just switch back.** Pause the new jobs, then export and check their data. Copy the new rows back only with a separately tested process. If that isn't ready, fix the new system and keep the old database read-only.
+- [ ] Switch the site if it uses this history by then. Then remove the old repo's secrets and turn off its wallet, logins and Claude key.
+- [ ] Keep the old database read-only, and keep the final export, for at least 30 days. Delete the old database only with the owner's explicit approval.
