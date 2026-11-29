@@ -138,7 +138,7 @@ Fourteen match the rubric. Each was read with about 350 characters of release te
 - **Image-to-Code** was not run; the page was built by hand from the mockups. **UI UX Pro Max** was run only as a review at the end. During design, DESIGN.md, the dataviz validator and the artifact guidance were used instead. 21st.dev was connected, and gave two interaction patterns that were rebuilt without its code.
 - **Tooling:** the owner chose the `implement-plan` skill over Superpowers.
 - **Labelling sheets** hold the full text of 19 press releases, so they are kept out of git.
-- **The mockups contain invented figures and quotes next to real company names.** The README says so, as the plan asked, but the images can be shared without it.
+- **The mockups were removed after they were merged.** The plan asked for them to be saved with a README saying their figures are invented. They put invented figures, some with invented quotes, beside real company names, and an image can be shared without its README. The owner asked for them to be removed on 2026-11-28, but PR 81 merged with them before that was done. The PR that adds the in-app view (PR 82) deletes them from the current files. **Earlier commits, and PR 81 itself, still have them.** The design README describes each one.
 
 ## Open questions for the owner
 

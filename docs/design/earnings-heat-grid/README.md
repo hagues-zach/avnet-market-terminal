@@ -2,9 +2,9 @@
 
 Mockups for the earnings commentary heat grid (plan: `docs/handoffs/earnings-heat-grid.md`, Phase 3). Made in Google Stitch, project `18036872963696779556`, design system "Avnet Market Intelligence v2", on 2026-11-28.
 
-**Every figure, company reading and quote in these mockups is invented.** They show layout only. The page itself (`artifacts/earnings-heat-grid/`) draws everything from the stored readings of SEC releases.
+**The images were removed from this folder on 2026-11-28, and shouldn't be added back.** They show invented figures, some with invented quotes, beside real company names, and the repo is public: an image shared without this page could be taken for real. Earlier commits still have them. They were made in the Stitch project above, and git ignores any copies in this folder. They were only ever about layout. The page itself (`artifacts/earnings-heat-grid/`) draws everything from the stored readings of SEC releases.
 
-| File | What it shows |
+| Mockup | What it shows |
 |---|---|
 | `1-direction-a-grid-first.png` | Direction A: one diffusion chart with a line per topic, tabs, the grid and a side rail. Not chosen. |
 | `2-direction-b-small-multiples.png` | Direction B: the season headline and three themes, eight topic tiles that are both the diffusion lines and the topic switcher, the grid at full width, and a three-column band below. **Chosen.** |

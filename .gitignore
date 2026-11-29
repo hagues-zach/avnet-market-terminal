@@ -45,3 +45,6 @@ data/cycle/licensed/
 
 # Tone labelling sheets carry the full text of press releases.
 /docs/handoffs/earnings-heat-grid-eval-sheet*.html
+
+# Mockups with invented figures and quotes beside real company names.
+/docs/design/earnings-heat-grid/*.png
