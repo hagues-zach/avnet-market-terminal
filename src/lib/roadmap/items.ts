@@ -19,7 +19,7 @@ export interface RoadmapQuarter {
 }
 
 /** When this file last changed in substance; shown on the page. */
-export const ROADMAP_UPDATED = "2026-11-05";
+export const ROADMAP_UPDATED = "2026-11-29";
 
 /** The launch the page leads with. */
 export const LAUNCH = { date: "2027-02-01", line: "The MVP launches February 1, 2027 for the pilot group." };
@@ -66,7 +66,7 @@ export const ROADMAP: RoadmapQuarter[] = [
     items: [
       { title: "Open to about 500 users", why: "Self-serve onboarding across Avnet Americas.", status: "Planned" },
       { title: "Premium voices", why: "More natural audio for the morning brief.", status: "Planned" },
-      { title: "Customizable Start Here", why: "Add, remove and resize sections.", status: "Planned" },
+      { title: "My dashboard", why: "Add, remove, move and resize panels, saved to your account.", status: "Planned" },
       { title: "Brief by email or podcast", why: "Listen without opening the app.", status: "Planned" },
     ],
   },
