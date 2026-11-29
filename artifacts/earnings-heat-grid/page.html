@@ -1,0 +1,1012 @@
+<title>Earnings Commentary Heat Grid</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oswald:wght@300;400;500&display=swap">
+<style>
+/* Layout: a sticky header, the season read, eight topic tiles that switch the grid, the grid at full width, then a three-column band and the method. Light only, per DESIGN.md. */
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --sunken: #f4f5f6;
+  --ink: #000000;
+  --muted: #6b7075;
+  --subtle: #919191;
+  --hairline: #e3e5e8;
+  --hairline-soft: #eef0f2;
+  --avnet: #41c363;   /* Avnet's row rule only */
+  --arrow: #4273b8;   /* Arrow's row rule only */
+  /* Tone scale: orange weakening, warm grey steady, plum improving (validated, see docs/design/earnings-heat-grid). */
+  --w3: #9a4704; --w2: #d36d12; --w1: #ec9a4c;
+  --st: #e2e1dc;
+  --i1: #c98bc0; --i2: #9c3f8f; --i3: #68205f;
+  --mixed: repeating-linear-gradient(135deg, var(--w1) 0 4px, var(--i1) 4px 8px);
+  --font-display: "Oswald", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --hdr: 56px;
+  --max: 1360px;
+}
+* { box-sizing: border-box; }
+body { background: var(--surface); color: var(--ink); font: 400 14px/1.45 var(--font-body); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3 { text-wrap: balance; }
+.skip { position: absolute; left: 16px; top: -48px; z-index: 70; background: var(--ink); color: var(--surface); padding: 8px 12px; font-size: 13px; }
+.skip:focus { top: calc(env(safe-area-inset-top, 0px) + 8px); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+a { color: var(--ink); text-underline-offset: 3px; }
+.wrap { max-width: var(--max); margin: 0 auto; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
+.num { font-variant-numeric: tabular-nums; }
+.label { font: 400 11px/1.3 var(--font-display); letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Header */
+.hdr { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--surface); border-bottom: 1px solid var(--hairline); }
+.hdr .wrap { min-height: var(--hdr); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding-block: 8px; }
+.brand { display: flex; align-items: baseline; gap: 12px; margin-right: auto; min-width: 0; }
+.brand h1 { margin: 0; font: 300 22px/1.2 var(--font-display); letter-spacing: 0.5px; text-transform: uppercase; white-space: nowrap; }
+.brand span { white-space: nowrap; }
+.ctrls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn { height: 32px; padding: 0 12px; border: 1px solid var(--hairline); display: inline-flex; align-items: center; gap: 8px; font-size: 13px; background: var(--surface); }
+.btn:hover { background: var(--sunken); }
+.btn.icon { width: 32px; padding: 0; justify-content: center; }
+.btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.btn.primary:hover { background: #222; }
+.btn kbd { font: 500 11px/1 var(--font-body); border: 1px solid var(--hairline); padding: 2px 5px; color: var(--muted); }
+.qlabel { min-width: 76px; text-align: center; font: 400 15px/1 var(--font-display); letter-spacing: 0.3px; }
+.scrub { display: flex; gap: 3px; align-items: center; }
+.scrub button { width: 14px; height: 14px; display: grid; place-items: center; }
+.scrub button::before { content: ""; width: 8px; height: 8px; border: 1px solid var(--muted); }
+.scrub button[aria-current="true"]::before { background: var(--ink); border-color: var(--ink); }
+
+/* Season read */
+.season { padding-block: 28px 20px; border-bottom: 1px solid var(--hairline); }
+.season .meta { display: flex; gap: 16px; flex-wrap: wrap; align-items: baseline; margin-bottom: 10px; }
+.headline { margin: 0; font: 400 34px/1.15 var(--font-display); letter-spacing: 0.2px; max-width: 30em; text-wrap: balance; }
+.themes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 20px; }
+.theme { padding: 0 20px; border-left: 1px solid var(--hairline); min-width: 0; }
+.theme:first-child { padding-left: 0; border-left: 0; }
+.theme h3 { margin: 0 0 4px; font: 600 14px/1.35 var(--font-body); }
+.theme p { margin: 0 0 8px; color: #2b2e31; font-size: 13px; line-height: 1.45; }
+.cites { display: flex; flex-wrap: wrap; gap: 4px; }
+.cite { font-size: 11px; line-height: 1.3; padding: 2px 6px; border: 1px solid var(--hairline); color: var(--muted); }
+.cite:hover { color: var(--ink); border-color: var(--ink); }
+.nothemes { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+
+/* Topic tiles */
+.tiles { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-bottom: 1px solid var(--hairline); }
+.tile { text-align: left; padding: 12px 12px 10px; border-left: 1px solid var(--hairline); border-top: 2px solid transparent; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-width: 0; }
+.tile:first-child { border-left: 0; }
+.tile:hover { background: var(--sunken); }
+.tile[aria-selected="true"] { border-top-color: var(--ink); background: var(--surface); }
+.tile .label { grid-column: 1 / -1; color: var(--ink); }
+.tile .val { font: 400 26px/1.1 var(--font-display); margin-top: 4px; }
+.tile .val small { font-size: 13px; margin-left: 2px; vertical-align: 3px; }
+.tile svg { width: 100%; height: 34px; margin-top: 6px; overflow: visible; }
+.tile .chg { font-size: 11px; color: var(--muted); }
+
+/* Toolbar */
+.toolbar { display: flex; gap: 16px 24px; align-items: center; flex-wrap: wrap; padding-block: 14px 10px; }
+.seg { display: inline-flex; border: 1px solid var(--hairline); max-width: 100%; overflow-x: auto; }
+.btn .short { display: none; }
+.seg button { padding: 5px 10px; font-size: 12px; border-left: 1px solid var(--hairline); white-space: nowrap; }
+.seg button:first-child { border-left: 0; }
+.seg button:hover, .groups button:hover { background: var(--sunken); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.groups { display: flex; gap: 4px; flex-wrap: wrap; }
+.groups button { padding: 4px 9px; font-size: 12px; border: 1px solid var(--hairline); white-space: nowrap; }
+.groups button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-left: auto; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.sw { width: 22px; height: 14px; display: inline-grid; place-items: center; font-size: 8px; line-height: 1; color: var(--ink); }
+.showing { font-size: 12px; color: var(--muted); }
+
+/* Grid */
+.gridwrap { padding-bottom: 28px; }
+table.grid { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; margin-left: -2px; }
+.grid col.name { width: 232px; }
+.grid col.chg { width: 52px; }
+.grid thead th { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--hdr-h, var(--hdr))); z-index: 5; background: var(--surface); font: 400 12px/1.2 var(--font-display); letter-spacing: 0.4px; text-transform: uppercase; color: var(--muted); padding: 8px 0 6px; text-align: center; border-bottom: 1px solid var(--ink); }
+.grid thead th:first-child { text-align: left; }
+.grid thead th button { width: 100%; padding: 2px 0; text-transform: uppercase; letter-spacing: 0.4px; }
+.grid thead th[aria-current="true"] { color: var(--ink); font-weight: 500; }
+.grid th.grp { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--hdr-h, var(--hdr)) + 31px); z-index: 4; background: var(--surface); text-align: left; padding: 12px 0 4px; font: 500 12px/1.2 var(--font-display); letter-spacing: 0.6px; text-transform: uppercase; border-bottom: 1px solid var(--hairline); }
+.grid th.grp .label { margin-left: 8px; text-transform: none; letter-spacing: 0; font: 400 11px var(--font-body); }
+.grid th.co { text-align: left; font-weight: 400; padding: 0 8px 0 10px; height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid th.co button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-align: left; font-size: 13px; }
+.grid th.co button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.grid th.co .tag { font-size: 11px; color: var(--muted); margin-left: 6px; }
+.grid tr.avnet th.co { box-shadow: inset 3px 0 0 var(--avnet); }
+.grid tr.arrow th.co { box-shadow: inset 3px 0 0 var(--arrow); }
+.grid tr:hover th.co { background: var(--sunken); }
+.grid td { padding: 0; height: 24px; }
+.grid td.chg { text-align: right; font-size: 12px; padding-right: 4px; color: var(--muted); }
+.grid td.chg.up, .grid td.chg.down { color: var(--ink); }
+.cell { display: grid; place-items: center; width: 100%; height: 22px; font: 500 11px/1 var(--font-body); font-variant-numeric: tabular-nums; background: var(--surface); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink); transition: background-color 240ms ease calc(var(--col, 0) * 45ms), color 240ms ease calc(var(--col, 0) * 45ms), opacity 300ms ease; }
+.cell.gap { background: repeating-linear-gradient(135deg, var(--sunken) 0 3px, #dfe1e4 3px 4px); box-shadow: none; }
+.cell.nd { background: var(--surface); }
+.cell.w3 { background: var(--w3); color: #fff; box-shadow: none; }
+.cell.w2 { background: var(--w2); color: var(--ink); box-shadow: none; }
+.cell.w1 { background: var(--w1); color: var(--ink); box-shadow: none; }
+.cell.st { background: var(--st); color: #3d4043; box-shadow: none; }
+.cell.i1 { background: var(--i1); color: var(--ink); box-shadow: none; }
+.cell.i2 { background: var(--i2); color: #fff; box-shadow: none; }
+.cell.i3 { background: var(--i3); color: #fff; box-shadow: none; }
+.cell.mx { background: var(--mixed); color: var(--ink); box-shadow: none; }
+.cell.sel { outline: 2px solid var(--ink); outline-offset: -1px; }
+.cell:hover { outline: 2px solid var(--muted); outline-offset: -1px; }
+.grid .cell { scroll-margin-top: calc(var(--hdr-h, var(--hdr)) + 80px); scroll-margin-bottom: 24px; }
+.cell.future { opacity: 0.08; }
+.cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 1; position: relative; }
+.cell .g { font-size: 9px; }
+.sw.cell { width: 22px; height: 14px; display: inline-grid; flex: none; font-size: 8px; }
+.tip .t .sw.cell { width: 18px; height: 12px; }
+.tile.thin .val { color: var(--muted); }
+.empty-state { padding: 40px 0; color: var(--muted); }
+
+/* Band */
+.band { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); }
+.band section { padding: 20px; border-left: 1px solid var(--hairline); min-width: 0; }
+.band section:first-child { border-left: 0; padding-left: 0; }
+.band h2 { margin: 0 0 12px; font: 400 16px/1.25 var(--font-display); letter-spacing: 0.4px; text-transform: uppercase; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.band h2 .label { text-transform: none; letter-spacing: 0; font: 400 12px var(--font-body); }
+.oos { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.oos li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.oos .who { font-weight: 600; text-align: left; }
+.oos .who:hover { text-decoration: underline; text-underline-offset: 3px; }
+.oos .gapv { font-size: 12px; text-align: right; white-space: nowrap; }
+.oos p { grid-column: 1 / -1; margin: 0; font-size: 12px; color: #3d4043; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bars { display: grid; grid-template-columns: max-content 1fr max-content; gap: 6px 10px; align-items: center; font-size: 13px; }
+.bars .bar { height: 8px; background: var(--muted); min-width: 1px; }
+.bars .bar.i2 { background: var(--i2); } .bars .bar.w2 { background: var(--w2); } .bars .bar.st { background: #b9b7b0; } .bars .bar.mx { background: var(--mixed); }
+.bars .n { text-align: right; }
+.sub { margin: 16px 0 8px; font: 400 12px/1.3 var(--font-body); color: var(--muted); }
+.mentions { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.mentions li { font-size: 13px; }
+.mentions .top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.chip { font: 500 11px/1.2 var(--font-body); padding: 2px 6px 2px 8px; border: 1px solid var(--hairline); }
+.chip.avnet { box-shadow: inset 3px 0 0 var(--avnet); }
+.chip.arrow { box-shadow: inset 3px 0 0 var(--arrow); }
+.mentions q, .mentions .sum { display: block; color: #3d4043; font-size: 12px; margin-top: 2px; }
+.more { margin-top: 10px; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Method */
+.method { padding-block: 24px 48px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; font-size: 13px; color: #2b2e31; }
+.method h2 { margin: 0 0 8px; font: 400 14px/1.3 var(--font-display); letter-spacing: 0.4px; text-transform: uppercase; color: var(--ink); }
+.method p { margin: 0 0 8px; max-width: 68ch; }
+.method > div { min-width: 0; }
+.method dl { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, max-content); gap: 2px 16px; margin: 0 0 12px; }
+.method dt { color: var(--muted); }
+.method dd { margin: 0; text-align: right; }
+.method table { border-collapse: collapse; font-size: 12px; margin: 6px 0 8px; }
+.method td, .method th { padding: 3px 12px 3px 0; text-align: left; border-bottom: 1px solid var(--hairline-soft); font-weight: 400; }
+.method .warn { font-weight: 600; color: var(--ink); }
+
+/* Tooltip */
+.tip { position: fixed; z-index: 40; max-width: 340px; background: var(--ink); color: var(--surface); padding: 10px 12px; font-size: 12px; line-height: 1.4; pointer-events: none; }
+.tip b { font-weight: 600; }
+.tip .t { display: inline-flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+.tip .t .sw { width: 18px; height: 12px; }
+.tip q { display: block; margin-top: 6px; }
+.tip .m { color: #c9ccd0; }
+
+/* Drawer */
+.scrim { position: fixed; inset: 0; background: rgba(255, 255, 255, 0.6); z-index: 50; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100%); background: var(--surface); border-left: 1px solid var(--hairline); z-index: 51; overflow-y: auto; overscroll-behavior: contain; padding: calc(env(safe-area-inset-top, 0px) + 20px) max(24px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 32px) 24px; transform: translateX(0); transition: transform 220ms ease; }
+.drawer.wide { width: min(600px, 100%); }
+.drawer .x { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); right: max(16px, env(safe-area-inset-right, 0px)); }
+.drawer h2 { margin: 0 40px 4px 0; font: 400 24px/1.2 var(--font-display); letter-spacing: 0.3px; }
+.drawer .meta { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.drawer .lead { font-size: 15px; line-height: 1.45; margin: 0 0 10px; }
+.drawer .src { display: inline-flex; gap: 4px; font-weight: 500; font-size: 13px; }
+.topics { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--hairline); }
+.topics li { padding: 14px 0; border-bottom: 1px solid var(--hairline); scroll-margin-top: 20px; }
+.topics li.hl { background: linear-gradient(var(--sunken), var(--sunken)) no-repeat; background-size: 100% 100%; }
+.topics .th { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.topics .th b { font-weight: 600; }
+.topics .th .tw { margin-left: auto; font: 400 11px/1 var(--font-display); letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }
+.topics p { margin: 0; font-size: 13px; color: #2b2e31; }
+blockquote { margin: 8px 0 0; padding: 0 0 0 10px; border-left: 2px solid var(--ink); font-size: 13px; }
+blockquote .how { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 16px 0; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; }
+.note { font-size: 12px; color: var(--muted); margin-top: 20px; }
+.ribbon { border-collapse: separate; border-spacing: 2px; table-layout: fixed; width: 100%; margin: 8px 0 4px -2px; }
+.ribbon th { font: 400 10px/1.2 var(--font-display); letter-spacing: 0.4px; text-transform: uppercase; color: var(--muted); text-align: center; padding-bottom: 4px; }
+.ribbon th.rh { text-align: left; font: 400 12px var(--font-body); text-transform: none; letter-spacing: 0; color: var(--ink); width: 92px; white-space: nowrap; }
+.ribbon td { padding: 0; }
+.ribbon .cell { height: 18px; }
+.ribbon tr.net td { font: 500 12px/1 var(--font-body); text-align: center; padding-top: 6px; }
+.qlist { list-style: none; padding: 0; margin: 16px 0 0; border-top: 1px solid var(--hairline); }
+.qlist li { padding: 12px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; }
+.qlist .qh { display: flex; gap: 12px; align-items: baseline; margin-bottom: 2px; }
+.qlist .qh b { font: 400 14px/1.2 var(--font-display); letter-spacing: 0.3px; }
+.qlist .qh span { color: var(--muted); font-size: 12px; }
+.qlist .qh a { margin-left: auto; font-size: 12px; }
+.qlist button.open { text-align: left; }
+.qlist button.open:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Search */
+.search { position: fixed; z-index: 60; top: calc(env(safe-area-inset-top, 0px) + 72px); left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); background: var(--surface); border: 1px solid var(--ink); }
+.search input { width: 100%; height: 44px; border: 0; border-bottom: 1px solid var(--hairline); padding: 0 14px; font: 400 15px var(--font-body); }
+.search input:focus { outline: none; }
+.search ul { list-style: none; margin: 0; padding: 4px 0; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
+.search li { padding: 8px 14px; display: flex; justify-content: space-between; gap: 12px; cursor: pointer; font-size: 14px; }
+.search li span { color: var(--muted); font-size: 12px; }
+.search li[aria-selected="true"] { background: var(--sunken); box-shadow: inset 2px 0 0 var(--ink); }
+.search li u { text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.search .none { color: var(--muted); cursor: default; }
+
+.loading { padding: 80px 0; color: var(--muted); }
+
+/* Narrow: one group at a time, tiles scroll sideways */
+@media screen and (max-width: 1100px) {
+  .tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 150px; overflow-x: auto; scroll-snap-type: x mandatory; }
+  .tile { scroll-snap-align: start; }
+  .legend { margin-left: 0; }
+}
+@media screen and (max-width: 760px) {
+  .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .brand { flex-direction: column; gap: 0; }
+  .brand h1 { font-size: 18px; }
+  .brand span { display: none; }
+  .scrub, .btn .lbl, .btn kbd { display: none; }
+  .btn .short { display: inline; }
+  .headline { font-size: 24px; }
+  .themes { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .theme { padding: 0; border-left: 0; }
+  .grid col.name { width: 112px; }
+  .grid col.chg, .grid .chg { display: none; }
+  /* Touch: 44px-tall rows and controls. Eight quarters can't each be 44px wide on a phone, so cells are as wide as they can be. */
+  .btn, .seg button, .groups button { min-height: 44px; }
+  .btn.icon { width: 44px; }
+  .btn.primary { min-width: 44px; justify-content: center; }
+  .cite { min-height: 32px; }
+  .grid td, .grid th.co { height: 44px; }
+  .grid .cell { height: 44px; }
+  .grid th.co { padding: 0 4px 0 6px; }
+  .grid th.co button { display: block; width: 100%; height: 44px; font-size: 12px; }
+  .grid th.co .tag { display: none; }
+  .grid thead th { font-size: 10px; }
+  .grid thead th .yr { display: block; }
+  .cell { font-size: 10px; }
+  .band { grid-template-columns: 1fr; }
+  .band section { border-left: 0; padding: 18px 0; border-top: 1px solid var(--hairline); }
+  .band section:first-child { border-top: 0; }
+  .method { grid-template-columns: minmax(0, 1fr); }
+  .method dl { grid-template-columns: minmax(0, 1fr) minmax(0, max-content); }
+  .groups { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .groups button[data-g="all"] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell, .drawer { transition: none; }
+}
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  :root { --hdr: 0px; }
+  body { font-size: 10px; }
+  /* One page: headline, tiles, the whole grid in net tone (set in beforeprint), and a short method line. */
+  .skip, .hdr .ctrls, .toolbar .seg, .groups, .showing, .band, .scrim, .drawer, .tip, .search, .themes, #season-src { display: none !important; }
+  .wrap { max-width: none; padding-left: 0; padding-right: 0; }
+  .hdr { position: static; border: 0; }
+  .hdr .wrap { min-height: 0; padding-block: 0 2px; }
+  .brand h1 { font-size: 16px; }
+  .season { padding: 2px 0 6px; }
+  .season .meta { margin-bottom: 2px; }
+  .headline { font-size: 18px; max-width: none; }
+  .tiles { grid-template-columns: repeat(8, minmax(0, 1fr)); overflow: visible; }
+  .tile { padding: 3px 5px; }
+  .tile .label { font-size: 8px; }
+  .tile .val { font-size: 14px; margin-top: 0; }
+  .tile .val small { font-size: 8px; }
+  .tile .chg { font-size: 7px; line-height: 1.2; }
+  .tile svg { height: 18px; margin-top: 2px; }
+  .toolbar { padding-block: 4px 2px; }
+  .legend { font-size: 8px; gap: 6px; margin-left: 0; }
+  .sw.cell { width: 18px; height: 9px; font-size: 6px; }
+  .gridwrap { padding-bottom: 4px; }
+  table.grid { border-spacing: 1px; margin-left: -1px; }
+  .grid col.name { width: 150px; }
+  .grid col.chg { width: 30px; }
+  .grid thead { display: table-row-group; }
+  .grid thead th, .grid th.grp { position: static; }
+  .grid thead th { font-size: 8px; padding: 1px 0; }
+  .grid thead th button { padding: 0; }
+  .grid th.grp { padding: 3px 0 0; font-size: 8px; line-height: 1.1; }
+  .grid th.grp .label { font-size: 7px; }
+  .grid td, .grid th.co { height: 10px; line-height: 1; }
+  .grid th.co { font-size: 8px; padding: 0 4px 0 6px; }
+  .grid th.co button { display: block; font-size: 8px; line-height: 1; }
+  .grid td.chg { font-size: 7px; line-height: 1; }
+  .cell { height: 10px; font-size: 7px; transition: none; }
+  .cell.sel { outline-width: 1px; outline-offset: -1px; }
+  .grid tr { break-inside: avoid; }
+  .method { grid-template-columns: 1fr; padding: 4px 0 0; font-size: 7px; gap: 2px; line-height: 1.25; }
+  .method h2, .method .lead-lag, .method p:not(.warn):not(.label) { display: none; }
+  .method p { margin: 0 0 2px; max-width: none; }
+  .method .label { font-size: 7px; }
+  .method dl { grid-template-columns: repeat(6, max-content); gap: 0 8px; margin: 0; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+
+<a class="skip" href="#grid-start">Skip to the grid</a>
+<header class="hdr" id="hdr">
+  <div class="wrap">
+    <div class="brand">
+      <h1>What suppliers are saying</h1>
+      <span class="label">Earnings commentary heat grid</span>
+    </div>
+    <div class="ctrls" aria-label="Season controls">
+      <button class="btn icon" id="prev" aria-label="Previous quarter">&#8249;</button>
+      <span class="qlabel num" id="qlabel" aria-live="off">&nbsp;</span>
+      <button class="btn icon" id="next" aria-label="Next quarter">&#8250;</button>
+      <div class="scrub" id="scrub" aria-label="Quarters"></div>
+      <button class="btn primary" id="play" aria-pressed="false" aria-label="Play the seasons"><span aria-hidden="true" id="playicon">&#9654;</span> <span class="lbl" id="playlbl" aria-hidden="true">Play the seasons</span></button>
+      <button class="btn" id="find" aria-haspopup="dialog" aria-label="Find a company"><span class="lbl" aria-hidden="true">Find a company</span><span class="short" aria-hidden="true">Find</span> <kbd aria-hidden="true">/</kbd></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap loading" id="loading">Loading the readings of each release&hellip;</div>
+</main>
+
+<div class="sr" aria-live="polite" id="live"></div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<script type="application/json" id="heat-grid-data">__HEAT_GRID_DATA__</script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  var signed = function (n) { return n > 0 ? "+" + n : n < 0 ? "−" + Math.abs(n) : "0"; };
+  var DATE = new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+  var fmtDate = function (iso) { var d = new Date(iso + "T00:00:00Z"); return isNaN(d) ? iso : DATE.format(d); };
+  var GLYPH = { improving: "▲", steady: "▬", weakening: "▼", mixed: "◆" };
+  var WORD = { improving: "Improving", steady: "Steady", weakening: "Weakening", mixed: "Mixed" };
+  var TONE_CLASS = { improving: "i2", steady: "st", weakening: "w2", mixed: "mx" };
+  var GUIDANCE_WORD = { raised: "Raised", held: "Held or reaffirmed", lowered: "Lowered", initiated: "Gave an outlook", withdrawn: "Withdrawn", none: "No outlook" };
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var narrow = window.matchMedia("screen and (max-width: 760px)");
+
+  var D = null;
+  var state = { view: "net", q: null, sort: "group", group: "all", playing: false, playIdx: -1, focus: null };
+  var cells = []; // [row][col] buttons in display order
+  var timer = null;
+
+  function netClass(n) {
+    if (n === null || n === undefined) return "nd";
+    if (n <= -3) return "w3";
+    if (n === -2) return "w2";
+    if (n === -1) return "w1";
+    if (n === 0) return "st";
+    if (n === 1) return "i1";
+    if (n === 2) return "i2";
+    return "i3";
+  }
+  var key = function (slug, q) { return slug + "|" + q; };
+  var qLabel = function (q) { var x = D.quarters.find(function (y) { return y.key === q; }); return x ? x.label : q; };
+  var shortQ = function (q) { return "Q" + q.slice(-1) + " <span class=\"yr\">" + q.slice(2, 4) + "</span>"; };
+  var topicLabel = function (t) { if (t === "net") return "Net tone"; var x = D.topics.find(function (y) { return y.key === t; }); return x ? x.label : t; };
+  var nameOf = function (slug) { return (D.companies[slug] || {}).name || slug; };
+  var groupLabel = function (g) { var x = D.groups.find(function (y) { return y.key === g; }); return x ? x.label : g; };
+  var qIndex = function (q) { return D.quarters.findIndex(function (x) { return x.key === q; }); };
+  var diff = function (view, q) { return (D.index[view] || []).find(function (x) { return x.quarter === q; }) || null; };
+
+  function counts(rel) {
+    var c = { improving: 0, steady: 0, weakening: 0, mixed: 0 };
+    D.topics.forEach(function (t) { var tone = rel.topics[t.key].tone; if (tone) c[tone]++; });
+    return c;
+  }
+
+  /** What one cell shows in the current view. */
+  function cellState(slug, q, view) {
+    var rel = D.releases[key(slug, q)];
+    if (!rel) return { cls: "gap", text: "", label: (D.gaps[key(slug, q)] || "No results release found") };
+    if (view === "net") {
+      if (rel.net === null || rel.net === undefined) return { cls: "nd", text: "", label: "No topic discussed with a direction" };
+      var c = counts(rel);
+      return { cls: netClass(rel.net), text: signed(rel.net), label: "Net tone " + signed(rel.net) + ": " + c.improving + " improving, " + c.weakening + " weakening, " + c.steady + " steady, " + c.mixed + " mixed" };
+    }
+    var cell = rel.topics[view];
+    if (!cell || !cell.tone) return { cls: "nd", text: "", label: "Not discussed" };
+    return { cls: TONE_CLASS[cell.tone], text: "<span class=\"g\" aria-hidden=\"true\">" + GLYPH[cell.tone] + "</span>", label: WORD[cell.tone] };
+  }
+
+  function valueOf(slug, q, view) {
+    var rel = D.releases[key(slug, q)];
+    if (!rel) return null;
+    if (view === "net") return rel.net;
+    var t = rel.topics[view] && rel.topics[view].tone;
+    return t ? { improving: 1, steady: 0, weakening: -1, mixed: 0 }[t] : null;
+  }
+  function changeOf(slug, q, view) {
+    var m = D.changes[q] || {};
+    var v = m[slug + "|" + view];
+    return v === undefined ? null : v;
+  }
+
+  // ---------- Page skeleton ----------
+  function render() {
+    var main = $("#main");
+    main.innerHTML =
+      '<section class="season"><div class="wrap">' +
+      '<div class="meta"><span class="label" id="season-meta"></span><span class="label" id="season-src"></span></div>' +
+      '<h2 class="headline" id="headline"></h2>' +
+      '<div class="themes" id="themes"></div>' +
+      "</div></section>" +
+      '<div class="wrap"><div class="tiles" role="tablist" aria-label="Colour the grid by" id="tiles"></div></div>' +
+      '<div class="wrap" id="grid-start" tabindex="-1"><div class="toolbar">' +
+      '<div class="seg" role="group" aria-label="Sort companies" id="sort">' +
+      '<button data-s="group" aria-pressed="true">By group</button><button data-s="now" aria-pressed="false">Most positive this quarter</button><button data-s="change" aria-pressed="false">Biggest change</button></div>' +
+      '<div class="groups" role="group" aria-label="Show group" id="groups"></div>' +
+      '<div class="legend" id="legend" aria-label="Legend"></div>' +
+      "</div>" +
+      '<p class="showing" id="showing"></p>' +
+      '<div class="gridwrap"><table class="grid" id="grid"><colgroup><col class="name">' + D.quarters.map(function () { return "<col>"; }).join("") + '<col class="chg"></colgroup>' +
+      '<caption class="sr" id="grid-cap"></caption><thead><tr><th scope="col">Company</th>' +
+      D.quarters.map(function (q, i) { return '<th scope="col" data-q="' + q.key + '"><button data-q="' + q.key + '" aria-label="Show ' + q.label + '">' + shortQ(q.key) + "</button></th>"; }).join("") +
+      '<th scope="col" class="chg" title="Change since the quarter before">Chg</th></tr></thead><tbody id="gbody"></tbody></table></div></div>' +
+      '<div class="wrap"><div class="band">' +
+      '<section aria-labelledby="oos-h"><h2 id="oos-h">Out of step <span class="label" id="oos-n"></span></h2><ul class="oos" id="oos"></ul></section>' +
+      '<section aria-labelledby="gd-h"><h2 id="gd-h">Guidance this season <span class="label" id="gd-n"></span></h2><div id="guidance"></div></section>' +
+      '<section aria-labelledby="dm-h"><h2 id="dm-h">Who named distributors <span class="label" id="dm-n"></span></h2><div id="mentions"></div></section>' +
+      "</div></div>" +
+      '<footer class="wrap method" id="method"></footer>';
+
+    $("#scrub").innerHTML = D.quarters.map(function (q) { return '<button data-q="' + q.key + '" aria-label="' + q.label + '" title="' + q.label + '"></button>'; }).join("");
+    $("#tiles").innerHTML = ["net"].concat(D.topics.map(function (t) { return t.key; })).map(function (v) {
+      return '<button class="tile" role="tab" id="tile-' + v + '" data-v="' + v + '" aria-selected="false"><span class="label">' + esc(topicLabel(v)) + '</span><span class="val num"></span><span class="chg num"></span><svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true"></svg></button>';
+    }).join("");
+    $("#groups").innerHTML = '<button data-g="all" aria-pressed="true">All groups</button>' + D.groups.map(function (g) { return '<button data-g="' + g.key + '" aria-pressed="false">' + esc(g.label) + "</button>"; }).join("");
+    $("#legend").innerHTML = legendHtml();
+    renderMethod();
+    bind();
+  }
+
+  function legendHtml() {
+    if (state.view === "net") {
+      return '<span>Net tone (topics improving minus weakening):</span>' +
+        [["w3", "−" + "3"], ["w2", "−" + "2"], ["w1", "−" + "1"], ["st", "0"], ["i1", "+1"], ["i2", "+2"], ["i3", "+3"]].map(function (x) { return '<span><i class="sw cell ' + x[0] + '" style="transition:none">' + x[1] + "</i></span>"; }).join("") +
+        '<span><i class="sw cell gap" style="transition:none"></i>No release</span>';
+    }
+    return ["improving", "steady", "weakening", "mixed"].map(function (t) { return '<span><i class="sw cell ' + TONE_CLASS[t] + '" style="transition:none">' + GLYPH[t] + "</i>" + WORD[t] + "</span>"; }).join("") +
+      '<span><i class="sw cell nd" style="transition:none"></i>Not discussed</span><span><i class="sw cell gap" style="transition:none"></i>No release</span>';
+  }
+
+  // ---------- Rows ----------
+  function visibleSlugs() {
+    var groups = D.groups.filter(function (g) { return state.group === "all" || g.key === state.group; });
+    if (state.sort === "group") return groups.map(function (g) { return { group: g, slugs: g.companies }; });
+    var all = [].concat.apply([], groups.map(function (g) { return g.companies; }));
+    var q = state.q;
+    var score = function (s) {
+      if (state.sort === "now") return valueOf(s, q, state.view);
+      var c = changeOf(s, q, state.view);
+      return c === null ? null : Math.abs(c);
+    };
+    all.sort(function (a, b) {
+      var x = score(a), y = score(b);
+      if (x === null && y === null) return nameOf(a).localeCompare(nameOf(b));
+      if (x === null) return 1;
+      if (y === null) return -1;
+      if (state.sort === "change") return y - x || (changeOf(b, q, state.view) - changeOf(a, q, state.view)) || nameOf(a).localeCompare(nameOf(b));
+      return y - x || nameOf(a).localeCompare(nameOf(b));
+    });
+    return [{ group: null, slugs: all }];
+  }
+
+  function buildRows() {
+    var html = "";
+    var blocks = visibleSlugs();
+    blocks.forEach(function (b) {
+      if (b.group) html += '<tr><th class="grp" colspan="' + (D.quarters.length + (narrow.matches ? 1 : 2)) + '" scope="colgroup">' + esc(b.group.label) + '<span class="label">' + b.group.companies.length + " companies</span></th></tr>";
+      b.slugs.forEach(function (slug) {
+        var cls = slug === "avnet" ? "avnet" : slug === "arrow" ? "arrow" : "";
+        html += '<tr class="' + cls + '" data-slug="' + slug + '"><th class="co" scope="row"><button class="coname" translate="no" data-slug="' + slug + '">' + esc(nameOf(slug)) + "</button>" +
+          (b.group ? "" : '<span class="tag">' + esc(groupLabel(D.companies[slug].group)) + "</span>") + "</th>" +
+          D.quarters.map(function (q, i) { return '<td><button class="cell" tabindex="-1" style="--col:' + i + '" data-slug="' + slug + '" data-q="' + q.key + '"></button></td>'; }).join("") +
+          '<td class="chg num"></td></tr>';
+      });
+    });
+    $("#gbody").innerHTML = html;
+    cells = Array.prototype.map.call(document.querySelectorAll("#gbody tr[data-slug]"), function (tr) { return Array.prototype.slice.call(tr.querySelectorAll(".cell")); });
+    var first = cells[0] && cells[0][qIndex(state.q)];
+    if (first) first.tabIndex = 0;
+    paint();
+  }
+
+  // ---------- Paint ----------
+  function paint() {
+    var qi = qIndex(state.q);
+    cells.forEach(function (row) {
+      row.forEach(function (btn, i) {
+        var st = cellState(btn.dataset.slug, btn.dataset.q, state.view);
+        btn.className = "cell " + st.cls + (i === qi ? " sel" : "") + (state.playing && i > state.playIdx ? " future" : "");
+        btn.innerHTML = st.text;
+        btn.setAttribute("aria-label", nameOf(btn.dataset.slug) + ", " + qLabel(btn.dataset.q) + ", " + topicLabel(state.view) + ": " + st.label);
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#gbody tr[data-slug]"), function (tr) {
+      var c = changeOf(tr.dataset.slug, state.q, state.view);
+      var td = tr.querySelector("td.chg");
+      td.textContent = c === null ? "" : signed(c);
+      td.className = "chg num" + (c > 0 ? " up" : c < 0 ? " down" : "");
+      td.title = c === null ? "" : "Change since " + qLabel(D.quarters[Math.max(0, qi - 1)].key);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".grid thead th[data-q]"), function (th) { th.setAttribute("aria-current", th.dataset.q === state.q ? "true" : "false"); });
+    var d = diff(state.view, state.q);
+    var shown = cells.length;
+    $("#showing").textContent = "Coloured by " + topicLabel(state.view).toLowerCase() + ". " + (d ? d.addressed + " of " + D.coverage.companies + " companies discussed it in " + qLabel(state.q) + ". " : "") + "Click a cell for the release, or a name for the company’s two years." + (shown < D.coverage.companies ? " Showing " + shown + " companies." : "");
+    $("#grid-cap").textContent = "Tone by company and quarter, coloured by " + topicLabel(state.view).toLowerCase();
+  }
+
+  // ---------- Season, tiles, band ----------
+  function renderSeason() {
+    var q = state.q;
+    var s = D.season[q] || {};
+    var reported = Object.keys(D.releases).filter(function (k) { return k.split("|")[1] === q; }).length;
+    $("#qlabel").textContent = qLabel(q);
+    $("#season-meta").textContent = qLabel(q) + " season, " + reported + " of " + D.coverage.companies + " reported";
+    var hasThemes = (s.themes || []).length > 0;
+    $("#season-src").textContent = s.headlineSource === "claude" ? "Headline and themes written and checked by Claude" : hasThemes ? "Headline built from the counts, themes written and checked by Claude" : "Headline built from the counts";
+    $("#headline").textContent = s.headline || "";
+    var themes = s.themes || [];
+    $("#themes").innerHTML = themes.length ? themes.map(function (t) {
+      return '<div class="theme"><h3>' + esc(t.title) + "</h3><p>" + esc(t.body) + '</p><div class="cites">' + t.cells.map(function (id) {
+        var parts = id.split(":");
+        return '<button class="cite" data-slug="' + parts[0] + '" data-q="' + q + '" data-topic="' + parts[1] + '">' + esc(nameOf(parts[0])) + ", " + esc(topicLabel(parts[1]).toLowerCase()) + "</button>";
+      }).join("") + "</div></div>";
+    }).join("") : '<p class="nothemes">No theme passed the evidence check for this quarter.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll("#scrub button"), function (b) { b.setAttribute("aria-current", b.dataset.q === q ? "true" : "false"); });
+    $("#prev").disabled = qIndex(q) === 0;
+    $("#next").disabled = qIndex(q) === D.quarters.length - 1;
+  }
+
+  function spark(view) {
+    var pts = D.quarters.map(function (q, i) { var d = diff(view, q.key); return { i: i, v: d ? d.value : null }; });
+    var x = function (i) { return 4 + (i * 92) / (D.quarters.length - 1); };
+    var y = function (v) { return 22 - (v / 100) * 20; };
+    var path = "";
+    var pen = false;
+    pts.forEach(function (p) { if (p.v === null) { pen = false; return; } path += (pen ? "L" : "M") + x(p.i).toFixed(1) + " " + y(p.v).toFixed(1) + " "; pen = true; });
+    var qi = qIndex(state.q);
+    var cur = pts[qi];
+    var sel = view === state.view;
+    return '<line x1="0" x2="100" y1="22" y2="22" stroke="#e3e5e8" stroke-width="1" vector-effect="non-scaling-stroke"></line>' +
+      '<path d="' + path + '" fill="none" stroke="' + (sel ? "#000" : "#6b7075") + '" stroke-width="' + (sel ? 2 : 1.25) + '" vector-effect="non-scaling-stroke" stroke-linejoin="round"></path>' +
+      (cur && cur.v !== null ? '<circle cx="' + x(qi).toFixed(1) + '" cy="' + y(cur.v).toFixed(1) + '" r="2.5" fill="#000" stroke="#fff" stroke-width="1" vector-effect="non-scaling-stroke"></circle>' : "");
+  }
+
+  function renderTiles() {
+    var qi = qIndex(state.q);
+    var prevQ = qi > 0 ? D.quarters[qi - 1].key : null;
+    Array.prototype.forEach.call(document.querySelectorAll(".tile"), function (t) {
+      var v = t.dataset.v;
+      var d = diff(v, state.q);
+      var p = prevQ ? diff(v, prevQ) : null;
+      var val = d && d.value !== null ? Math.round(d.value) : null;
+      var glyph = val === null ? "" : val > 0 ? GLYPH.improving : val < 0 ? GLYPH.weakening : GLYPH.steady;
+      t.querySelector(".val").innerHTML = val === null ? "n/a" : signed(val) + '<small aria-hidden="true">' + glyph + "</small>";
+      var ch = d && p && d.value !== null && p.value !== null ? Math.round(d.value - p.value) : null;
+      var thin = d && d.addressed < 8;
+      t.classList.toggle("thin", Boolean(thin));
+      t.querySelector(".chg").textContent = (ch === null ? "" : signed(ch) + " pts, ") + (d ? (thin ? "only " : "") + d.addressed + " discussed" : "");
+      t.querySelector("svg").innerHTML = spark(v);
+      t.setAttribute("aria-selected", v === state.view ? "true" : "false");
+      t.tabIndex = v === state.view ? 0 : -1;
+      t.setAttribute("aria-label", topicLabel(v) + ": diffusion " + (val === null ? "not available" : signed(val)) + " in " + qLabel(state.q) + (ch === null ? "" : ", " + signed(ch) + " points on the quarter before"));
+    });
+  }
+
+  function renderBand() {
+    var q = state.q;
+    var oos = D.outOfStep[q] || [];
+    $("#oos-n").textContent = oos.length ? "net tone against the group median" : "";
+    $("#oos").innerHTML = oos.length ? oos.map(function (o) {
+      return '<li><button class="who" data-slug="' + o.slug + '">' + esc(nameOf(o.slug)) + '</button><span class="gapv num">' + signed(o.net) + " against " + signed(o.groupMedian) + " for " + esc(groupLabel(o.cohort).toLowerCase()) + "</span>" + (o.headline ? "<p>" + esc(o.headline) + "</p>" : "") + "</li>";
+    }).join("") : '<li class="sum">No company is a full point away from its group this quarter.</li>';
+
+    var g = D.guidance[q];
+    var dirs = ["raised", "held", "lowered", "initiated", "withdrawn"];
+    var max = Math.max.apply(null, dirs.map(function (k) { return g.direction[k]; }).concat([1]));
+    var tones = ["improving", "steady", "weakening", "mixed"];
+    var tmax = Math.max.apply(null, tones.map(function (k) { return g.tone[k]; }).concat([1]));
+    var given = dirs.reduce(function (a, k) { return a + g.direction[k]; }, 0);
+    $("#gd-n").textContent = given + " gave an outlook";
+    $("#guidance").innerHTML = '<div class="bars">' + dirs.map(function (k) {
+      return "<span>" + GUIDANCE_WORD[k] + '</span><span class="bar" style="width:' + (g.direction[k] / max) * 100 + '%"></span><span class="n num">' + g.direction[k] + "</span>";
+    }).join("") + '</div><p class="sub">The outlook against the quarter just reported, and any beat or miss:</p><div class="bars">' + tones.map(function (k) {
+      return "<span>" + GLYPH[k] + " " + WORD[k] + '</span><span class="bar ' + TONE_CLASS[k] + '" style="width:' + (g.tone[k] / tmax) * 100 + '%"></span><span class="n num">' + g.tone[k] + "</span>";
+    }).join("") + "</div>";
+
+    var ms = D.distributors[q] || [];
+    var named = ms.filter(function (m) { return m.avnet || m.arrow; }).length;
+    $("#dm-n").textContent = ms.length ? ms.length + " mentions, " + named + " naming Avnet or Arrow" : "";
+    var list = function (n) {
+      return '<ul class="mentions">' + ms.slice(0, n).map(function (m) {
+        return '<li><div class="top"><button class="who" data-slug="' + m.slug + '"><b>' + esc(nameOf(m.slug)) + "</b></button>" + (m.avnet ? '<span class="chip avnet">Avnet</span>' : "") + (m.arrow ? '<span class="chip arrow">Arrow</span>' : "") + "</div>" +
+          (m.quote ? "<q>" + esc(m.quote) + "</q>" : '<span class="sum">' + esc(m.summary) + "</span>") + "</li>";
+      }).join("") + "</ul>" + (ms.length > n ? '<button class="more" id="more-mentions">Show all ' + ms.length + "</button>" : "");
+    };
+    $("#mentions").innerHTML = ms.length ? list(6) : '<p class="sum">No release this quarter talked about distributors or the channel as part of its business.</p>';
+    var more = $("#more-mentions");
+    if (more) more.addEventListener("click", function () { $("#mentions").innerHTML = list(ms.length); });
+  }
+
+  function renderMethod() {
+    var c = D.coverage;
+    var ll = D.leadLag;
+    $("#method").innerHTML =
+      "<div><h2>How this was made</h2>" +
+      "<p>Each cell is one company’s earnings press release for the quarter (Exhibit 99.1 of its Item 2.02 8-K on sec.gov), read by Claude against a written rubric. A topic’s tone is the direction of change management describes against the prior quarter, never the level, and a topic is coloured only when management’s own sentences give that direction, either outright or through figures they quote. Every quote shown was found in the release text by code, ignoring differences in spacing, capitals and quote marks; where it wasn’t found, the quote is dropped.</p>" +
+      '<p class="warn">Tone is Claude’s reading of each release; check the release before quoting it.</p>' +
+      "<p>Claude writes each season’s headline and themes from these cells. A second, separate Claude call checks every sentence against only the cells it cites, and the headline against the counts. Anything it can’t confirm is dropped.</p>" +
+      "<p>Diffusion is the share of companies that discussed a topic and said it was improving, minus the share that said it was weakening, in points. Net tone for a release is its improving topics minus its weakening ones. Quarters are calendar quarters: each release is placed by the end of the fiscal period it reports.</p>" +
+      '<p class="label">Model ' + esc(D.model) + ", rubric " + esc(D.promptVersion) + ", built " + esc(fmtDate(D.built)) + "</p></div>" +
+      "<div><h2>Coverage</h2><dl class=\"num\">" +
+      "<dt>Releases read</dt><dd>" + c.releasesRead + " of " + c.slots + " company-quarters</dd>" +
+      "<dt>Not reported yet, or before listing</dt><dd>" + (c.slots - c.releasesFound) + "</dd>" +
+      (c.unread ? "<dt>Found, not read yet</dt><dd>" + c.unread + "</dd>" : "") +
+      "<dt>Cells with a tone</dt><dd>" + c.withTone + " of " + c.cells + "</dd>" +
+      "<dt>Toned cells with a verified quote</dt><dd>" + c.quoted + "</dd>" +
+      "<dt>Quotes dropped as unverified</dt><dd>" + c.unquoted + "</dd>" +
+      "<dt>Tones inferred from figures</dt><dd>" + c.inferred + "</dd></dl>" +
+      '<div class="lead-lag"><h2>Does supplier tone lead the cycle?</h2><p>' + esc(ll.finding) + " Compared with the quarterly change in the cycle engine’s " + esc(ll.cycle.replace(/ \(%\)$/, "")) + (ll.cycleThrough ? " (data through " + esc(ll.cycleThrough) + ")" : "") + ".</p>" +
+      "<table><thead><tr><th>Tone ahead by</th><th>Correlation</th><th>Quarters</th></tr></thead><tbody>" +
+      ll.tests.map(function (t) { return "<tr><td>" + (t.lag === 0 ? "None" : t.lag + (t.lag === 1 ? " quarter" : " quarters")) + '</td><td class="num">' + (t.r === null ? "n/a" : t.r.toFixed(2)) + '</td><td class="num">' + t.n + "</td></tr>"; }).join("") +
+      "</tbody></table><p>No cycle turns are marked on the tiles: the test does not support it.</p></div></div>";
+  }
+
+  // ---------- Tooltip ----------
+  var tip = null;
+  function showTip(btn) {
+    var slug = btn.dataset.slug, q = btn.dataset.q;
+    var rel = D.releases[key(slug, q)];
+    var st = cellState(slug, q, state.view);
+    var html = '<div class="t"><i class="sw cell ' + st.cls + '" style="transition:none">' + (st.text || "") + "</i><b>" + esc(st.label) + "</b></div><div>" + esc(nameOf(slug)) + ", " + esc(qLabel(q)) + (rel ? ' <span class="m">filed ' + esc(fmtDate(rel.filed)) + "</span>" : "") + "</div>";
+    if (rel && state.view !== "net") {
+      var c = rel.topics[state.view];
+      if (c && c.tone) html += c.quote ? "<q>" + esc(c.quote) + "</q>" : '<div class="m" style="margin-top:6px">No verified quote. ' + esc(c.summary || "") + "</div>";
+    } else if (rel) {
+      html += '<div class="m" style="margin-top:6px">' + esc(rel.headline) + "</div>";
+    }
+    tip.innerHTML = html;
+    tip.hidden = false;
+    var r = btn.getBoundingClientRect();
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var left = Math.min(Math.max(8, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - 8);
+    var top = r.top - th - 8;
+    if (top < 70) top = r.bottom + 8;
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  }
+  function hideTip() { if (tip) tip.hidden = true; }
+
+  // ---------- Drawers ----------
+  var lastFocus = null;
+  function openDrawer(html, wide, focusSel) {
+    closeDrawer(true);
+    hideTip();
+    lastFocus = document.activeElement;
+    var scrim = document.createElement("div");
+    scrim.className = "scrim";
+    scrim.addEventListener("click", function () { closeDrawer(); });
+    var d = document.createElement("aside");
+    d.className = "drawer" + (wide ? " wide" : "");
+    d.setAttribute("role", "dialog");
+    d.setAttribute("aria-modal", "true");
+    d.innerHTML = '<button class="btn icon x" aria-label="Close">&#10005;</button>' + html;
+    var h = d.querySelector("h2");
+    if (h) { h.id = "drawer-title"; d.setAttribute("aria-labelledby", "drawer-title"); }
+    document.body.append(scrim, d);
+    document.body.style.overflow = "hidden";
+    d.querySelector(".x").addEventListener("click", function () { closeDrawer(); });
+    d.addEventListener("keydown", trap);
+    d.addEventListener("click", drawerClick);
+    var target = focusSel && d.querySelector(focusSel);
+    if (target) { target.classList.add("hl"); target.scrollIntoView({ block: "center" }); }
+    d.querySelector(".x").focus();
+  }
+  function closeDrawer(silent) {
+    var d = $(".drawer"), s = $(".scrim");
+    if (d) d.remove();
+    if (s) s.remove();
+    document.body.style.overflow = "";
+    if (!silent && lastFocus && document.body.contains(lastFocus)) lastFocus.focus();
+  }
+  function trap(e) {
+    if (e.key === "Escape") { e.preventDefault(); closeDrawer(); return; }
+    if (e.key !== "Tab") return;
+    var f = Array.prototype.filter.call(e.currentTarget.querySelectorAll("a[href], button:not([disabled])"), function (x) { return x.offsetParent !== null; });
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  function drawerClick(e) {
+    var b = e.target.closest("button[data-open]");
+    if (!b) return;
+    if (b.dataset.open === "cell") openCell(b.dataset.slug, b.dataset.q);
+    if (b.dataset.open === "company") openCompany(b.dataset.slug);
+  }
+
+  function toneChip(tone) {
+    if (!tone) return '<i class="sw cell nd" style="transition:none"></i>';
+    return '<i class="sw cell ' + TONE_CLASS[tone] + '" style="transition:none">' + GLYPH[tone] + "</i>";
+  }
+
+  function openCell(slug, q, topic) {
+    var rel = D.releases[key(slug, q)];
+    var head = '<h2 translate="no">' + esc(nameOf(slug)) + '</h2><div class="meta">' + esc(groupLabel(D.companies[slug].group)) + ", " + esc(qLabel(q)) + "</div>";
+    if (!rel) {
+      openDrawer(head + '<p class="lead">No release in this grid for ' + esc(qLabel(q)) + ".</p><p>" + esc(D.gaps[key(slug, q)] || "No results release found") + '.</p><p><button class="btn" data-open="company" data-slug="' + slug + '">See ' + esc(nameOf(slug)) + "’s two years</button></p>", false);
+      return;
+    }
+    var html = head.replace("</div>", ", filed " + esc(fmtDate(rel.filed)) + ", period ended " + esc(fmtDate(rel.periodEnd)) + "</div>") +
+      '<p class="lead">' + esc(rel.headline) + '</p><a class="src" href="' + esc(rel.url) + '" target="_blank" rel="noopener">Read the release on sec.gov <span aria-hidden="true">&#8599;</span></a>' +
+      '<ul class="topics">' + D.topics.map(function (t) {
+        var c = rel.topics[t.key];
+        return '<li data-topic="' + t.key + '"><div class="th">' + toneChip(c.tone) + "<b>" + esc(t.label) + '</b><span class="tw">' + (c.tone ? WORD[c.tone] : "Not discussed") + "</span></div>" +
+          (c.summary ? "<p>" + esc(c.summary) + "</p>" : "") +
+          (c.quote ? "<blockquote>" + esc(c.quote) + '<span class="how">' + (c.confidence === "inferred" ? "Tone inferred from figures management gives" : "Management states the direction") + "</span></blockquote>" : c.tone ? '<p class="note" style="margin-top:6px">No quote could be verified in the release text, so none is shown.</p>' : "") +
+          "</li>";
+      }).join("") + "</ul>" +
+      '<dl class="kv"><dt>Guidance, as stated</dt><dd>' + esc(GUIDANCE_WORD[rel.guidance] || rel.guidance) + "</dd><dt>Net tone</dt><dd>" + (rel.net === null ? "n/a" : signed(rel.net)) + "</dd></dl>" +
+      (rel.mentions.length ? "<h3 class=\"label\" style=\"margin:0 0 6px\">Distribution mentions</h3>" + rel.mentions.map(function (m) { return (m.quote ? "<blockquote>" + esc(m.quote) + "</blockquote>" : "<p>" + esc(m.summary) + "</p>") + ((m.avnet || m.arrow) ? '<div style="margin-top:4px">' + (m.avnet ? '<span class="chip avnet">Avnet</span> ' : "") + (m.arrow ? '<span class="chip arrow">Arrow</span>' : "") + "</div>" : ""); }).join("") : "") +
+      '<p style="margin-top:16px"><button class="btn" data-open="company" data-slug="' + slug + '">See ' + esc(nameOf(slug)) + "’s two years</button></p>" +
+      '<p class="note">Tone is Claude’s reading of the release. Check the release before quoting it.</p>';
+    openDrawer(html, false, topic ? 'li[data-topic="' + topic + '"]' : null);
+  }
+
+  function openCompany(slug) {
+    var rows = D.topics.map(function (t) {
+      return '<tr><th class="rh" scope="row">' + esc(t.label) + "</th>" + D.quarters.map(function (q) {
+        var st = cellState(slug, q.key, t.key);
+        return '<td><button class="cell ' + st.cls + '" style="transition:none" data-open="cell" data-slug="' + slug + '" data-q="' + q.key + '" aria-label="' + esc(t.label + ", " + q.label + ": " + st.label) + '">' + st.text + "</button></td>";
+      }).join("") + "</tr>";
+    }).join("");
+    var net = '<tr class="net"><th class="rh" scope="row">Net tone</th>' + D.quarters.map(function (q) { var r = D.releases[key(slug, q.key)]; return '<td class="num">' + (r && r.net !== null ? signed(r.net) : "") + "</td>"; }).join("") + "</tr>";
+    var read = D.quarters.filter(function (q) { return D.releases[key(slug, q.key)]; }).length;
+    var list = D.quarters.slice().reverse().map(function (q) {
+      var r = D.releases[key(slug, q.key)];
+      if (!r) return '<li><div class="qh"><b>' + esc(q.label) + "</b></div><span class=\"note\">" + esc(D.gaps[key(slug, q.key)] || "No results release found") + "</span></li>";
+      return '<li><div class="qh"><b>' + esc(q.label) + "</b><span>filed " + esc(fmtDate(r.filed)) + '</span><a href="' + esc(r.url) + '" target="_blank" rel="noopener">sec.gov <span aria-hidden="true">&#8599;</span></a></div><button class="open" data-open="cell" data-slug="' + slug + '" data-q="' + q.key + '">' + esc(r.headline) + "</button></li>";
+    }).join("");
+    openDrawer('<h2 translate="no">' + esc(nameOf(slug)) + '</h2><div class="meta">' + esc(groupLabel(D.companies[slug].group)) + ", " + read + " of " + D.quarters.length + ' releases read</div><h3 class="label" style="margin:16px 0 0">How its story changed</h3>' +
+      '<table class="ribbon"><thead><tr><th class="rh"></th>' + D.quarters.map(function (q) { return "<th>" + shortQ(q.key) + "</th>"; }).join("") + "</tr></thead><tbody>" + rows + net + "</tbody></table>" +
+      '<ul class="qlist">' + list + '</ul><p class="note">Tone is Claude’s reading of each release. Check the release before quoting it.</p>', true);
+  }
+
+  // ---------- Search ----------
+  function openSearch() {
+    if ($(".search")) return;
+    hideTip();
+    lastFocus = document.activeElement;
+    var slugs = Object.keys(D.companies).sort(function (a, b) { return nameOf(a).localeCompare(nameOf(b)); });
+    var box = document.createElement("div");
+    box.className = "search";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "Find a company");
+    box.innerHTML = '<input id="search-input" name="company" type="text" role="combobox" aria-label="Company name" aria-expanded="true" aria-controls="search-list" aria-autocomplete="list" placeholder="Type a company name, e.g. Microchip…" autocomplete="off" spellcheck="false"><ul id="search-list" role="listbox" aria-label="Companies"></ul>';
+    var scrim = document.createElement("div");
+    scrim.className = "scrim";
+    scrim.style.zIndex = 59;
+    document.body.append(scrim, box);
+    var input = box.querySelector("input"), ul = box.querySelector("ul");
+    var active = 0, matches = [];
+    var close = function (restore) { box.remove(); scrim.remove(); if (restore && lastFocus) lastFocus.focus(); };
+    var choose = function (slug) { close(false); openCompany(slug); };
+    var draw = function () {
+      var term = input.value.trim().toLowerCase();
+      matches = slugs.filter(function (s) { return !term || nameOf(s).toLowerCase().indexOf(term) >= 0; }).slice(0, 10);
+      active = Math.min(active, Math.max(0, matches.length - 1));
+      ul.innerHTML = matches.length ? matches.map(function (s, i) {
+        var n = nameOf(s), at = term ? n.toLowerCase().indexOf(term) : -1;
+        var label = at >= 0 ? esc(n.slice(0, at)) + "<u>" + esc(n.slice(at, at + term.length)) + "</u>" + esc(n.slice(at + term.length)) : esc(n);
+        return '<li role="option" id="opt-' + i + '" data-slug="' + s + '" aria-selected="' + (i === active) + '">' + label + "<span>" + esc(groupLabel(D.companies[s].group)) + "</span></li>";
+      }).join("") : '<li class="none" role="option" aria-disabled="true">No company matches</li>';
+      input.setAttribute("aria-activedescendant", matches.length ? "opt-" + active : "");
+    };
+    input.addEventListener("input", function () { active = 0; draw(); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") { e.preventDefault(); active = Math.min(active + 1, matches.length - 1); draw(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); active = Math.max(active - 1, 0); draw(); }
+      else if (e.key === "Home") { e.preventDefault(); active = 0; draw(); }
+      else if (e.key === "End") { e.preventDefault(); active = matches.length - 1; draw(); }
+      else if (e.key === "Enter") { e.preventDefault(); if (matches[active]) choose(matches[active]); }
+      else if (e.key === "Escape") { e.preventDefault(); close(true); }
+      else if (e.key === "Tab") { e.preventDefault(); }
+    });
+    ul.addEventListener("mousedown", function (e) { var li = e.target.closest("li[data-slug]"); if (li) { e.preventDefault(); choose(li.dataset.slug); } });
+    scrim.addEventListener("click", function () { close(true); });
+    draw();
+    input.focus();
+  }
+
+  // ---------- State changes ----------
+  function setView(v, announce) {
+    if (v === state.view) return;
+    state.view = v;
+    $("#legend").innerHTML = legendHtml();
+    if (state.sort !== "group") buildRows(); else paint();
+    renderTiles();
+    if (announce) say("Grid coloured by " + topicLabel(v).toLowerCase());
+  }
+  function setQuarter(q, announce) {
+    state.q = q;
+    renderSeason();
+    renderTiles();
+    renderBand();
+    if (state.sort !== "group") buildRows(); else paint();
+    if (announce) say(qLabel(q) + ". " + ((D.season[q] || {}).headline || ""));
+  }
+  function say(t) { $("#live").textContent = t; }
+
+  function play() {
+    if (state.playing) return stop();
+    state.playing = true;
+    state.playIdx = 0;
+    $("#play").setAttribute("aria-pressed", "true");
+    $("#playicon").innerHTML = "&#10074;&#10074;";
+    $("#playlbl").textContent = "Pause";
+    $("#play").setAttribute("aria-label", "Pause");
+    setQuarter(D.quarters[0].key, true);
+    timer = setInterval(function () {
+      if (state.playIdx >= D.quarters.length - 1) return stop();
+      state.playIdx++;
+      setQuarter(D.quarters[state.playIdx].key, true);
+    }, reduceMotion.matches ? 2600 : 1800);
+  }
+  function stop() {
+    clearInterval(timer);
+    state.playing = false;
+    $("#play").setAttribute("aria-pressed", "false");
+    $("#playicon").innerHTML = "&#9654;";
+    $("#playlbl").textContent = "Play the seasons";
+    $("#play").setAttribute("aria-label", "Play the seasons");
+    paint();
+  }
+
+  function applyNarrow() {
+    if (narrow.matches && state.group === "all") state.group = D.groups[0].key;
+    Array.prototype.forEach.call(document.querySelectorAll("#groups button"), function (b) { b.setAttribute("aria-pressed", b.dataset.g === state.group ? "true" : "false"); });
+  }
+
+  // ---------- Events ----------
+  function bind() {
+    tip = $("#tip");
+    $("#prev").addEventListener("click", function () { stopIfPlaying(); var i = qIndex(state.q); if (i > 0) setQuarter(D.quarters[i - 1].key, true); });
+    $("#next").addEventListener("click", function () { stopIfPlaying(); var i = qIndex(state.q); if (i < D.quarters.length - 1) setQuarter(D.quarters[i + 1].key, true); });
+    $("#scrub").addEventListener("click", function (e) { var b = e.target.closest("button[data-q]"); if (b) { stopIfPlaying(); setQuarter(b.dataset.q, true); } });
+    $("#play").addEventListener("click", play);
+    $("#find").addEventListener("click", openSearch);
+    $("#tiles").addEventListener("click", function (e) { var t = e.target.closest(".tile"); if (t) setView(t.dataset.v, true); });
+    $("#tiles").addEventListener("keydown", function (e) {
+      if (["ArrowLeft", "ArrowRight", "Home", "End"].indexOf(e.key) < 0) return;
+      var ts = Array.prototype.slice.call(document.querySelectorAll(".tile"));
+      var i = ts.findIndex(function (t) { return t.dataset.v === state.view; });
+      i = e.key === "Home" ? 0 : e.key === "End" ? ts.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + ts.length) % ts.length;
+      e.preventDefault();
+      setView(ts[i].dataset.v, true);
+      ts[i].focus();
+    });
+    $("#sort").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-s]");
+      if (!b) return;
+      state.sort = b.dataset.s;
+      Array.prototype.forEach.call(document.querySelectorAll("#sort button"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      buildRows();
+    });
+    $("#groups").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-g]");
+      if (!b) return;
+      state.group = b.dataset.g;
+      applyNarrow();
+      buildRows();
+    });
+    var grid = $("#grid");
+    grid.addEventListener("click", function (e) {
+      var c = e.target.closest(".cell");
+      if (c) { setRoving(c); openCell(c.dataset.slug, c.dataset.q, state.view === "net" ? null : state.view); return; }
+      var n = e.target.closest(".coname");
+      if (n) { openCompany(n.dataset.slug); return; }
+      var h = e.target.closest("thead button[data-q]");
+      if (h) { stopIfPlaying(); setQuarter(h.dataset.q, true); }
+    });
+    grid.addEventListener("mouseover", function (e) { var c = e.target.closest(".cell"); if (c && window.matchMedia("(hover: hover)").matches) showTip(c); });
+    grid.addEventListener("mouseout", function (e) { if (e.target.closest(".cell")) hideTip(); });
+    grid.addEventListener("focusin", function (e) { var c = e.target.closest(".cell"); if (c) showTip(c); });
+    grid.addEventListener("focusout", hideTip);
+    grid.addEventListener("keydown", function (e) {
+      var c = e.target.closest(".cell");
+      if (!c) return;
+      var r = -1, col = -1;
+      cells.some(function (row, i) { var j = row.indexOf(c); if (j >= 0) { r = i; col = j; return true; } return false; });
+      if (r < 0) return;
+      var nr = r, nc = col;
+      if (e.key === "ArrowRight") nc = Math.min(col + 1, cells[r].length - 1);
+      else if (e.key === "ArrowLeft") nc = Math.max(col - 1, 0);
+      else if (e.key === "ArrowDown") nr = Math.min(r + 1, cells.length - 1);
+      else if (e.key === "ArrowUp") nr = Math.max(r - 1, 0);
+      else if (e.key === "Home") nc = 0;
+      else if (e.key === "End") nc = cells[r].length - 1;
+      else if (e.key === "Escape") { hideTip(); return; }
+      else return;
+      e.preventDefault();
+      var t = cells[nr][nc];
+      setRoving(t);
+      t.focus();
+    });
+    document.addEventListener("click", function (e) {
+      var w = e.target.closest(".band .who, .oos .who");
+      if (w) { openCompany(w.dataset.slug); return; }
+      var ci = e.target.closest(".cite");
+      if (ci) openCell(ci.dataset.slug, ci.dataset.q, ci.dataset.topic);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "/" && !$(".drawer") && !$(".search") && !/input|textarea/i.test(document.activeElement.tagName)) { e.preventDefault(); openSearch(); }
+      if (e.key === "Escape") hideTip();
+    });
+    narrow.addEventListener("change", function () { applyNarrow(); buildRows(); });
+    // Arrowing to a cell can scroll the page: keep the tooltip on a keyboard-focused cell, hide it otherwise.
+    window.addEventListener("scroll", function () {
+      var a = document.activeElement;
+      if (a && a.matches && a.matches("#gbody .cell:focus-visible")) showTip(a); else hideTip();
+    }, { passive: true });
+    var saved = null;
+    // The printed page is always every company, by group, in net tone, whatever was on screen.
+    var apply = function (v) {
+      state.view = v.view;
+      state.group = v.group;
+      state.sort = v.sort;
+      $("#legend").innerHTML = legendHtml();
+      buildRows();
+      renderTiles();
+    };
+    window.addEventListener("beforeprint", function () {
+      stopIfPlaying();
+      hideTip();
+      if (!saved) saved = { view: state.view, group: state.group, sort: state.sort };
+      apply({ view: "net", group: "all", sort: "group" });
+    });
+    window.addEventListener("afterprint", function () {
+      if (saved) apply(saved);
+      saved = null;
+      applyNarrow();
+    });
+    var hdr = $("#hdr");
+    var setH = function () { document.documentElement.style.setProperty("--hdr-h", hdr.offsetHeight + "px"); };
+    setH();
+    if (window.ResizeObserver) new ResizeObserver(setH).observe(hdr);
+  }
+  function stopIfPlaying() { if (state.playing) stop(); }
+  function setRoving(btn) {
+    Array.prototype.forEach.call(document.querySelectorAll('#gbody .cell[tabindex="0"]'), function (x) { x.tabIndex = -1; });
+    btn.tabIndex = 0;
+  }
+
+  // ---------- Start ----------
+  function start(data) {
+    D = data;
+    state.q = D.quarters[D.quarters.length - 1].key;
+    render();
+    applyNarrow();
+    buildRows();
+    renderSeason();
+    renderTiles();
+    renderBand();
+  }
+  function fail(msg) { $("#main").innerHTML = '<div class="wrap loading">' + esc(msg) + "</div>"; }
+
+  var raw = document.getElementById("heat-grid-data").textContent.trim();
+  if (raw.charAt(0) === "{") {
+    try { start(JSON.parse(raw)); } catch (e) { fail("The grid’s data could not be read: " + e.message); }
+  } else {
+    fetch("data.json").then(function (r) { if (!r.ok) throw new Error("data.json returned " + r.status); return r.json(); }).then(start).catch(function (e) { fail("The grid’s data could not be loaded (" + e.message + "). Rebuild it with scripts/build-heat-grid-data.ts."); });
+  }
+})();
+</script>
