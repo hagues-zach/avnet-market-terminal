@@ -11,6 +11,7 @@ Written 2026-11-19, when the repository moved from the owner's personal machine 
 | What to build next and the launch date (2027-02-01) | `docs/mvp-plan.md` (see its status note) |
 | Visual and copy rules | `DESIGN.md` |
 | Where saved results live, Oracle and Databricks tables | `docs/storage.md` |
+| Saved news, ratings and earnings history in Oracle (only the foundation is built) | `docs/oracle-history.md` |
 | Avnet's own data and the views it expects | `docs/data-contracts.md` |
 
 ## What the app is
@@ -33,6 +34,7 @@ An internal market intelligence tool for Avnet sellers, supplier managers and le
 Every item below is tested only against fakes or fixtures. The checklist with commands is section 4 of `docs/avnet-machine-setup.md`.
 
 - Oracle and Databricks store adapters (`pnpm check:store oracle`).
+- Saved history in Oracle (`pnpm check:history`). CI tests it on a real but throwaway Oracle Database Free. It hasn't run on Always Free or Avnet's Oracle.
 - Databricks views for Avnet's figures.
 - Claude article briefs and author lookups on Market News: the key on the old machine was rejected, so no real brief has been seen.
 - Morning brief summaries and stitched audio (paused with the brief).

@@ -9,7 +9,9 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "tsx scripts/test.ts",
-    "check:store": "tsx scripts/check-store.ts"
+    "check:store": "tsx scripts/check-store.ts",
+    "check:history": "tsx scripts/check-history.ts",
+    "history:apply": "tsx scripts/apply-history.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",
