@@ -46,6 +46,66 @@
   }
 }
 
+/* Market News story timeline (/news only, see "Page exceptions" in DESIGN.md). The
+   stage's text scales with the page's width and always has the same number of lines
+   to fill, so changing the story never moves the skyline under it. */
+@layer components {
+  .news-stage {
+    container-type: inline-size;
+  }
+  .news-stage-text {
+    --stage-size: clamp(1.75rem, 4.6cqi, 3.25rem);
+    --stage-lines: 6;
+    font-size: var(--stage-size);
+    line-height: 1.14;
+    /* The display text, then a gap and two lines of headline. */
+    min-height: calc(var(--stage-size) * 1.14 * var(--stage-lines) + 3.25rem);
+  }
+  @container (min-width: 600px) {
+    .news-stage-text {
+      --stage-lines: 3;
+    }
+  }
+  .news-stage-text > h2 {
+    font-size: 1em;
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+  .news-stage-text > .news-stage-l {
+    font-size: 0.85em;
+  }
+  .news-stage-text > .news-stage-m {
+    font-size: 0.75em;
+  }
+  .news-stage-text > .news-stage-s {
+    font-size: 0.55em;
+  }
+  .news-fade {
+    animation: news-fade 180ms ease-out;
+  }
+  .news-draw-x {
+    animation: news-draw-x 280ms ease-out;
+  }
+  .news-draw-y {
+    animation: news-draw-y 280ms ease-out;
+  }
+}
+@keyframes news-fade {
+  from {
+    opacity: 0.3;
+  }
+}
+@keyframes news-draw-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes news-draw-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -542,6 +542,12 @@ Picked up in steps 1.3, 1.5 and 1.6:
 | Motion | 2 of 10 | Hover and focus states, 150 ms colour and opacity transitions, skeleton loading. No entrance animations, no scroll effects, nothing moves on its own. Respect `prefers-reduced-motion`. |
 | Density | 7 of 10 | A lot on the page, held together by hairlines and type, not by boxes inside boxes. 32px table rows and controls. One card level only: no cards inside cards. |
 
+### Page exceptions
+
+These apply only to the page named. Don't copy them to other pages without asking.
+
+- **Market News (`/news`), agreed 2026-11-29.** The story's main text is Oswald Light at 28 to 52px, above `figure-xl`; it scales with the page and steps down for long text. Motion is 5 of 10 instead of 2: the text fades, the line to the story's square slides, company lines draw, and filtered squares fade, each in 180 to 300ms with transform and opacity. Nothing moves until the reader acts, ratings that arrive late appear without animation, and reduced motion makes it all instant. Light mode, colours, square corners and the chart colour rules are unchanged. See `docs/design/pages/market-news-timeline.md`.
+
 ### Tone
 
 - **Lead with the answer.** Every page opens with the one thing that changed or matters, then the evidence. Start Here is a briefing, not a wall of charts.

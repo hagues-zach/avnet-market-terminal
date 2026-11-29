@@ -2,16 +2,15 @@
 
 import { useState } from "react";
 import type { Topic, TopicFacet } from "@/lib/news/briefing";
-import { Panel } from "@/components/ui/panel";
 import { Segmented } from "@/components/ui/tabs";
-import { EmptyState } from "@/components/ui/states";
 import { cn } from "@/lib/utils";
 
-const LIMIT = 6;
+const LIMIT = 5;
 
 /**
- * What the news is about in the last 7 days, by segment or end market. Selecting
- * a topic filters the feed below. Avnet's billings by end market are on Customers.
+ * What the news is about in the last 7 days, by segment or end market, in one
+ * row. Selecting a topic filters the timeline and the list. Left out on phones,
+ * where the Filters menu has the same choices and the row would push the story down.
  */
 export function Topics({
   byFacet,
@@ -24,59 +23,44 @@ export function Topics({
 }) {
   const [facet, setFacet] = useState<TopicFacet>("segments");
   const list = byFacet[facet].slice(0, LIMIT);
-  const max = Math.max(1, ...list.map((t) => t.count));
 
   return (
-    <Panel
-      title="Topics this week"
-      subtitle="Stories in the last 7 days. Select one to filter the feed"
-      className="xl:col-span-4"
-      deck={null}
-      actions={
-        <Segmented
-          label="Group topics by"
-          value={facet}
-          onChange={setFacet}
-          options={[
-            { value: "segments", label: "Segment" },
-            { value: "endMarkets", label: "End market" },
-          ]}
-        />
-      }
-    >
-      {list.length === 0 ? (
-        <EmptyState title="No tagged stories this week" />
-      ) : (
-        <ul className="space-y-1">
-          {list.map((t) => {
-            const active = selected[facet].includes(t.name);
-            return (
-              <li key={t.name}>
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onSelect(facet, t.name)}
-                  className={cn(
-                    "w-full cursor-pointer px-2 py-1.5 text-left transition-colors",
-                    active ? "bg-surface-selected" : "hover:bg-surface-sunken",
-                  )}
-                >
-                  <span className="flex items-baseline gap-2 text-body-sm text-ink">
-                    <span className={cn("min-w-0 flex-1 truncate", active && "font-semibold")}>{t.name}</span>
-                    <span className="tabular-nums">
-                      {t.count}
-                      <span className="sr-only"> stories</span>
-                    </span>
-                  </span>
-                  <span className="mt-1 block h-2" aria-hidden>
-                    <span className="block h-full bg-viz-benchmark" style={{ width: `${(t.count / max) * 100}%` }} />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Panel>
+    <div role="group" aria-label="Topics in the last 7 days" className="hidden flex-wrap items-center gap-x-3 gap-y-2 sm:flex">
+      <span className="text-caption text-ink-muted">Topics this week</span>
+      <Segmented
+        label="Group topics by"
+        value={facet}
+        onChange={setFacet}
+        options={[
+          { value: "segments", label: "Segment" },
+          { value: "endMarkets", label: "End market" },
+        ]}
+      />
+      {list.length === 0 && <span className="text-caption text-ink-muted">No tagged stories this week</span>}
+      <ul className="flex flex-wrap gap-1.5">
+        {list.map((t) => {
+          const active = selected[facet].includes(t.name);
+          return (
+            <li key={t.name}>
+              <button
+                type="button"
+                aria-pressed={active}
+                onClick={() => onSelect(facet, t.name)}
+                className={cn(
+                  "inline-flex h-7 cursor-pointer items-center gap-1.5 whitespace-nowrap border px-2 text-caption text-ink transition-colors",
+                  active ? "border-ink bg-surface font-semibold" : "border-hairline bg-surface hover:bg-surface-sunken",
+                )}
+              >
+                {t.name}
+                <span className="font-normal tabular-nums text-ink-muted">
+                  {t.count}
+                  <span className="sr-only"> stories</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
