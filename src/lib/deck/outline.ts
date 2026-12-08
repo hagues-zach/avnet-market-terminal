@@ -508,6 +508,26 @@ export interface Panel {
   };
   /** A small bar chart along the foot, the last bar darker: the last eight quarters. */
   spark?: { label: string; values: number[]; color?: string };
+  /** Its share of the row's width against the other panels (1 when unset): a wide chart beside a narrower donut. */
+  width?: number;
+  /**
+   * Columns over periods, filling the rest of the panel as the page's column charts do: one series,
+   * stacked series or clustered series, in dollars. A value axis with gridlines on the left, the
+   * totals over the columns, and forecast periods dashed (outlined alone, lightly filled when
+   * stacked or clustered). The legend names the series; the forecast key shows whenever there is one.
+   */
+  columns?: {
+    labels: string[];
+    series: { name: string; color: string; values: (number | null)[] }[];
+    stacked?: boolean;
+    forecast?: boolean[];
+    totals?: boolean;
+    legend?: boolean;
+  };
+  /** A donut with its key beside it (each slice's colour, name and share), and a figure in its centre. */
+  donut?: { slices: { name: string; value: number; color: string }[]; center?: { value: string; label?: string } };
+  /** Figures in a row along the panel's foot, each with its label in capitals: the card's figures under its chart. */
+  tiles?: { label: string; value: string; change?: string; tone?: PanelTone; period?: string; note?: string }[];
 }
 
 /** What a slide shows: a headline, a sentence, its figures, and where they came from. */

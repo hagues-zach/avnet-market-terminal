@@ -115,6 +115,27 @@ export const PreviewSchema = z.object({
           })
           .optional(),
         spark: z.object({ label: text(60), values: z.array(z.number()).max(16), color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional() }).optional(),
+        width: z.number().min(0.25).max(4).optional(),
+        columns: z
+          .object({
+            labels: z.array(text(20)).max(12),
+            series: z.array(z.object({ name: text(80), color: Hex, values: z.array(z.number().nullable()).max(12) })).min(1).max(6),
+            stacked: z.boolean().optional(),
+            forecast: z.array(z.boolean()).max(12).optional(),
+            totals: z.boolean().optional(),
+            legend: z.boolean().optional(),
+          })
+          .optional(),
+        donut: z
+          .object({
+            slices: z.array(z.object({ name: text(80), value: z.number().min(0), color: Hex })).min(1).max(8),
+            center: z.object({ value: text(20), label: text(30).optional() }).optional(),
+          })
+          .optional(),
+        tiles: z
+          .array(z.object({ label: text(60), value: text(30), change: text(40).optional(), tone: Tone.optional(), period: text(30).optional(), note: text(80).optional() }))
+          .max(4)
+          .optional(),
       }),
     )
     .max(6)

@@ -5,7 +5,7 @@ import { dataProvider } from "@/lib/data/provider";
 import { PageBody } from "@/components/layout/page-body";
 import { PageTitle } from "@/components/ui/page-title";
 import { LoadingBlock } from "@/components/ui/states";
-import { ForecastCard, Lead, MarketYears, RegionsCard, SupplyFigure, WhatCarried } from "@/components/overview/sections";
+import { ForecastCard, Lead, MarketYears, MarketYearsWithSupply, RegionsCard, WhatCarried } from "@/components/overview/sections";
 
 // Market Overview: the chip market's size, direction and what drives it. WSTS
 // figures as published (with their vintage), live reads from SEC filings, and
@@ -29,22 +29,17 @@ export default async function OverviewPage() {
         <Lead tam={tam} marketPrior={marketPrior} />
       </Suspense>
 
-      <MarketYears
-        tam={tam}
-        vintage={vintage}
-        supply={
-          <Suspense fallback={<LoadingBlock label="Loading supply-chain revenue…" lines={2} />}>
-            <SupplyFigure />
-          </Suspense>
-        }
-      />
+      {/* The card at once; once the filings are read, again with the supply-chain figure (on the card and its slide). */}
+      <Suspense fallback={<MarketYears tam={tam} vintage={vintage} supply={<LoadingBlock label="Loading supply-chain revenue…" lines={2} />} />}>
+        <MarketYearsWithSupply tam={tam} vintage={vintage} />
+      </Suspense>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <div className="xl:col-span-7">
           <WhatCarried tam={tam} marketPrior={marketPrior} vintage={vintage} />
         </div>
         <div className="grid gap-4 lg:grid-cols-2 xl:col-span-5 xl:grid-cols-1">
-          <ForecastCard vintages={vintages} year={tam.latestYear + 1} />
+          <ForecastCard vintages={vintages} year={tam.latestYear + 1} actuals={tam.trend.filter((p) => !p.isForecast).map((p) => ({ year: p.year, usdM: p.tamUsdM }))} />
           <RegionsCard tam={tam} vintage={vintage} />
         </div>
       </div>

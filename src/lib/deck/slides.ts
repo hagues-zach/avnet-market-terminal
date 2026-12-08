@@ -307,6 +307,20 @@ export function panelsSlide(b: SlideBase & { panels: Panel[] }): CardSlide {
       metrics: x.metrics?.slice(0, 5),
       notes: x.notes?.slice(0, 3).map((n) => defined({ ...n, text: cut(n.text, 160) })),
       spark: x.spark && { ...x.spark, values: x.spark.values.filter(Number.isFinite).slice(-16) },
+      width: x.width === undefined ? undefined : Math.max(0.25, Math.min(4, x.width)),
+      columns: x.columns && {
+        ...x.columns,
+        labels: x.columns.labels.slice(0, 12).map((l) => cut(l, 20)!),
+        series: x.columns.series.slice(0, 6).map((s) => ({ ...s, name: cut(s.name, 80)!, values: s.values.slice(0, 12).map((v) => (v !== null && Number.isFinite(v) ? v : null)) })),
+        forecast: x.columns.forecast?.slice(0, 12),
+      },
+      donut: x.donut && {
+        slices: x.donut.slices.slice(0, 8).map((s) => ({ ...s, name: cut(s.name, 80)!, value: Number.isFinite(s.value) ? Math.max(0, s.value) : 0 })),
+        ...(x.donut.center ? { center: defined({ value: cut(x.donut.center.value, 20)!, label: cut(x.donut.center.label, 30) }) } : {}),
+      },
+      tiles: x.tiles
+        ?.slice(0, 4)
+        .map((t) => defined({ ...t, label: cut(t.label, 60)!, value: cut(t.value, 30)!, change: cut(t.change, 40), period: cut(t.period, 30), note: cut(t.note, 80) })),
       bar: x.bar && { ...x.bar, share: clamp01(x.bar.share) },
       rows: x.rows?.slice(0, 10).map((r) =>
         defined({

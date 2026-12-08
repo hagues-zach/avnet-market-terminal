@@ -31,6 +31,17 @@ const COLOR = { avnet: VIZ.avnet, arrow: VIZ.arrow, company: AVNET.grayDark, mar
 /** A series' colour: its own from the view it came from, else by whose it is. */
 const fill = (s: Chart["series"][number]) => s.color ?? COLOR[s.who];
 
+/** A donut slice as an SVG path: the outer arc clockwise from twelve o'clock, then back along the inner one. */
+function arcPath(a: { cx: number; cy: number; r: number; thickness: number; start: number; end: number }): string {
+  const at = (deg: number, rad: number) => {
+    const t = (deg * Math.PI) / 180;
+    return `${a.cx + rad * Math.sin(t)} ${a.cy - rad * Math.cos(t)}`;
+  };
+  const inner = a.r * (1 - a.thickness);
+  const large = a.end - a.start > 180 ? 1 : 0;
+  return `M ${at(a.start, a.r)} A ${a.r} ${a.r} 0 ${large} 1 ${at(a.end, a.r)} L ${at(a.end, inner)} A ${inner} ${inner} 0 ${large} 0 ${at(a.start, inner)} Z`;
+}
+
 /** Pixels per point at the frame's current width (a 10 inch slide at 96 dpi is 960 px). */
 const ScaleContext = createContext(1);
 const usePx = () => {
@@ -244,16 +255,27 @@ function Panels({ panels }: { panels: Panel[] }) {
   const items = h ? layoutPanels(panels, { x: 0, y: 0, w: BODY_W, h }) : [];
   return (
     <div ref={ref} className="relative h-full">
-      {items.some((it) => it.kind === "seg") && (
+      {items.some((it) => it.kind === "seg" || it.kind === "arc") && (
         <svg aria-hidden className="absolute left-0 top-0 h-full w-full overflow-visible" viewBox={`0 0 ${BODY_W} ${h}`} preserveAspectRatio="none">
           {items.map((it, i) =>
-            it.kind === "seg" ? <line key={i} x1={it.x1} y1={it.y1} x2={it.x2} y2={it.y2} stroke={it.color} strokeWidth={it.width / 72} strokeLinecap="round" /> : null,
+            it.kind === "seg" ? (
+              <line key={i} x1={it.x1} y1={it.y1} x2={it.x2} y2={it.y2} stroke={it.color} strokeWidth={it.width / 72} strokeLinecap="round" />
+            ) : it.kind === "arc" ? (
+              <path key={i} d={arcPath(it)} fill={it.color} />
+            ) : null,
           )}
         </svg>
       )}
       {items.map((it, i) => {
-        if (it.kind === "seg") return null;
+        if (it.kind === "seg" || it.kind === "arc") return null;
         const at: CSSProperties = { position: "absolute", left: inch(it.x), top: inch(it.y), width: inch(it.w), height: inch(it.h) };
+        if (it.kind === "frame")
+          return (
+            <div key={i} style={at}>
+              {it.fill && <div style={{ position: "absolute", inset: 0, background: it.fill, opacity: it.opacity }} />}
+              <div style={{ position: "absolute", inset: 0, border: `${it.width}pt ${it.dashed ? "dashed" : "solid"} ${it.color}` }} />
+            </div>
+          );
         if (it.kind === "line")
           return (
             <div

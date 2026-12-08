@@ -1,6 +1,6 @@
 // How a slide uses its space. Run with: npx tsx src/lib/deck/layout.test.ts
 import assert from "node:assert/strict";
-import { AREA, barLabelWidth, chartFromFacts, layoutPanels, linesInSide, niceRange, planSlide, readFigure, sideUsed, SIDE_BODY_MIN, withChart } from "./layout";
+import { AREA, barLabelWidth, chartFromFacts, itemBounds, layoutPanels, linesInSide, niceRange, planSlide, readFigure, sideUsed, SIDE_BODY_MIN, withChart } from "./layout";
 import type { Panel, Preview } from "./outline";
 
 const quarters = ["CY24 Q4", "CY25 Q1", "CY25 Q2", "CY25 Q3", "CY25 Q4", "CY26 Q1", "CY26 Q2", "CY26 Q3"];
@@ -161,7 +161,7 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   const box = { x: 0.5, y: 1.6, w: 9, h: 3.2 };
   const roomy = layoutPanels([column(false), column(false)], box);
   const tight = layoutPanels([column(false), column(true), column(false), column(false), column(false)], box);
-  const bottom = (it: (typeof roomy)[number]) => (it.kind === "seg" ? Math.max(it.y1, it.y2) : it.y + it.h);
+  const bottom = (it: (typeof roomy)[number]) => ((b) => b.y + b.h)(itemBounds(it));
   for (const items of [roomy, tight]) for (const it of items) assert.ok(bottom(it) <= box.y + box.h + 0.01, `${it.kind} inside the body`);
   const size = (items: typeof roomy, s: string) => items.flatMap((it) => (it.kind === "text" ? it.runs : [])).find((r) => r.text === s)?.size ?? 0;
   assert.equal(size(roomy, "+18.1%"), 19, "full size when it fits");
@@ -318,6 +318,100 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   assert.ok(sideUsed(plan) < SIDE_BODY_MIN);
   assert.equal(linesInSide(planSlide({ ...two, facts: undefined, lines: long }), long), true, "with no key figures the panel has room for them");
   assert.ok(AREA.bottom > SIDE_BODY_MIN);
+}
+
+{
+  // The Market Overview slides: stacked and clustered columns with the forecast dashed, a donut with its key and table, tiles along the foot.
+  const box = { x: 0.5, y: 1.4, w: 9, h: 3.7 };
+  const inside = (items: ReturnType<typeof layoutPanels>, what: string) => {
+    for (const it of items) {
+      const b = itemBounds(it);
+      assert.ok(b.x >= box.x - 0.01 && b.x + b.w <= box.x + box.w + 0.01, `${what}: ${it.kind} within the body's width`);
+      assert.ok(b.y >= box.y - 0.01 && b.y + b.h <= box.y + box.h + 0.01, `${what}: ${it.kind} within the body's height`);
+    }
+  };
+  const years = ["2023", "2024", "2025", "2026", "2027", "2028", "2029"];
+  const forecast = years.map((y) => Number(y) > 2025);
+  const stacked: Panel = {
+    title: "Sales by year, $",
+    width: 1.5,
+    columns: {
+      labels: years,
+      series: [
+        { name: "DRAM, Flash, MPUs, GPUs and AI accelerators", color: "#4273B8", values: [227e9, 322e9, 448e9, 624e9, 713e9, 791e9, 864e9] },
+        { name: "Everything else", color: "#D2D2D2", values: [300e9, 309e9, 324e9, 351e9, 367e9, 389e9, 406e9] },
+      ],
+      stacked: true,
+      forecast,
+      totals: true,
+      legend: true,
+    },
+  };
+  const side: Panel = {
+    title: "2025 split",
+    donut: { slices: [{ name: "AI devices", value: 448, color: "#4273B8" }, { name: "Everything else", value: 324, color: "#D2D2D2" }], center: { value: "$772B", label: "2025 market" } },
+    table: { columns: ["Device", "2025 sales", "Growth"], rows: ["DRAM", "Flash", "MPUs", "GPUs", "AI accelerators"].map((d) => ({ label: d, cells: ["$100.0B", { change: "+10.0%", tone: "plain" as const }] })) },
+  };
+  const items = layoutPanels([stacked, side], box);
+  inside(items, "stacked with a donut");
+  const frames = items.filter((it) => it.kind === "frame" && it.dashed);
+  assert.equal(frames.length, 4 * 2 + 1, "each forecast year's two segments dashed, plus the forecast key");
+  const solid = items.filter((it) => it.kind === "rect" && (it.color === "#4273B8" || it.color === "#D2D2D2") && it.h > 0.2);
+  assert.equal(solid.length, 3 * 2, "the actual years solid");
+  const arcs = items.filter((it) => it.kind === "arc");
+  assert.equal(arcs.length, 2, "a slice per group");
+  assert.ok(arcs.every((a) => a.kind === "arc" && a.end - a.start > 0 && a.end <= 360.01), "slices run clockwise within one turn");
+  assert.ok(items.some((it) => it.kind === "text" && it.runs[0]?.text === "$1.27T"), "the 2029 total over its column");
+  // The chart takes the wider share of the row.
+  const donutX = (arcs[0] as Extract<(typeof items)[number], { kind: "arc" }>).cx;
+  assert.ok(donutX > box.x + box.w * 0.55, "the donut sits in the narrower right panel");
+
+  // One series, the forecast outlined and unfilled as the page draws it, the card's figures under it.
+  const single = layoutPanels(
+    [
+      {
+        columns: { labels: ["2024", "2025", "2026 forecast"], series: [{ name: "World market", color: "#4273B8", values: [631e9, 772e9, 976e9] }], forecast: [false, false, true], totals: true },
+        tiles: [
+          { label: "World market, 2025", value: "$772.2B", change: "+22.5%", tone: "plain", period: "on 2024" },
+          { label: "WSTS forecast, 2026", value: "$975.5B", change: "+26.3%", tone: "plain", period: "on 2025" },
+          { label: "Supply-chain revenue, Q3 2026", value: "+60.9%", note: "54 companies, on a year ago" },
+        ],
+      },
+    ],
+    box,
+  );
+  inside(single, "one series with tiles");
+  const outline = single.find((it) => it.kind === "frame" && it.dashed && it.h > 0.5);
+  assert.ok(outline && outline.kind === "frame" && !outline.fill, "the forecast column is an unfilled dashed outline");
+  assert.ok(single.some((it) => it.kind === "text" && it.runs[0]?.text === "$1.00T"), "the axis runs to the next round tick");
+  const tileTop = single.find((it) => it.kind === "text" && it.runs[0]?.text === "WORLD MARKET, 2025");
+  const axisBase = single.find((it) => it.kind === "line" && it.w > 1 && it.color === "#6B7075");
+  assert.ok(tileTop && axisBase && itemBounds(tileTop).y > itemBounds(axisBase).y, "the tiles sit under the chart");
+
+  // Clustered: a column per series side by side, gaps where a release didn't cover the year.
+  const clustered = layoutPanels(
+    [
+      {
+        width: 1.6,
+        columns: {
+          labels: ["2024", "2025", "2026", "2027"],
+          series: [
+            { name: "Spring 2024", color: "#D2D2D2", values: [611e9, 652e9, 687e9, null] },
+            { name: "Autumn 2025", color: "#4273B8", values: [null, 772e9, 975e9, 1080e9] },
+            { name: "Actual", color: "#E88320", values: [630e9, 772e9, null, null] },
+          ],
+          legend: true,
+        },
+      },
+      { title: "The 2026 forecast, by release", table: { columns: ["Release", "Forecast"], rows: [{ label: "Spring 2024", cells: ["$687.0B"] }] } },
+    ],
+    box,
+  );
+  inside(clustered, "clustered");
+  const cols = clustered.filter((it) => it.kind === "rect" && it.h > 0.3);
+  assert.equal(cols.length, 3 + 3 + 2, "a column for every value given, none for the gaps");
+  const xs = cols.map((it) => itemBounds(it).x.toFixed(3));
+  assert.equal(new Set(xs).size, xs.length, "side by side, never stacked");
 }
 
 console.log("layout.test.ts: ok");

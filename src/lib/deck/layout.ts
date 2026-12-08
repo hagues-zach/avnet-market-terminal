@@ -264,7 +264,21 @@ export type PanelItem =
   /** A chip: a rounded outline, dashed on Mock. */
   | { kind: "pill"; x: number; y: number; w: number; h: number; color: string; dashed: boolean }
   /** A straight stroke from one point to another, for small line charts. Width in points. */
-  | { kind: "seg"; x1: number; y1: number; x2: number; y2: number; color: string; width: number };
+  | { kind: "seg"; x1: number; y1: number; x2: number; y2: number; color: string; width: number }
+  /** An outlined box, dashed for a forecast column, with an optional light fill. Width in points. */
+  | { kind: "frame"; x: number; y: number; w: number; h: number; color: string; width: number; dashed?: boolean; fill?: string; opacity?: number }
+  /**
+   * A donut's slice: a ring around (cx, cy) of outer radius r, `thickness` of the radius thick, from
+   * `start` to `end` degrees clockwise from twelve o'clock.
+   */
+  | { kind: "arc"; cx: number; cy: number; r: number; thickness: number; start: number; end: number; color: string; label?: string };
+
+/** The box a piece takes on the slide, whatever its kind. */
+export function itemBounds(it: PanelItem): { x: number; y: number; w: number; h: number } {
+  if (it.kind === "seg") return { x: Math.min(it.x1, it.x2), y: Math.min(it.y1, it.y2), w: Math.abs(it.x2 - it.x1), h: Math.abs(it.y2 - it.y1) };
+  if (it.kind === "arc") return { x: it.cx - it.r, y: it.cy - it.r, w: it.r * 2, h: it.r * 2 };
+  return { x: it.x, y: it.y, w: it.w, h: it.h };
+}
 
 const PANEL_INK = { muted: "#6B7075", line: "#E3E5E8", band: "#F4F5F6", good: "#138036", bad: "#D7263D" } as const;
 const PANEL_TONE = { good: PANEL_INK.good, bad: PANEL_INK.bad, neutral: PANEL_INK.muted, plain: "#000000" } as const;
@@ -348,6 +362,179 @@ function placeScatter(s: NonNullable<Panel["scatter"]>, box: { x: number; y: num
   return end;
 }
 
+/** A dollar tick on a column chart's axis, as the page writes it: $0B, $250B, $1.00T. */
+const axisUsd = (v: number, step: number) => (v === 0 ? (step >= 1e9 ? "$0B" : "$0M") : formatFigure("usd", v));
+
+/** Width of a line of Arial at `size` points, in inches (a little over half an em a character). */
+const textW = (s: string, size: number) => (s.length * size * 0.53) / 72;
+
+/**
+ * Columns over periods in their box, as the page's column charts draw them: the value axis's ticks
+ * on the left with light gridlines, a column per period (stacked, or side by side when clustered),
+ * forecast periods dashed, the totals over the columns, the periods under them and the legend
+ * along the foot. Returns where it ends.
+ */
+function placeColumns(c: NonNullable<Panel["columns"]>, box: { x: number; y: number; w: number; h: number }, z: (n: number) => number, items: PanelItem[]): number {
+  const text = (x: number, y: number, w: number, h: number, runs: PanelRun[], o: Partial<Extract<PanelItem, { kind: "text" }>> = {}) =>
+    items.push({ kind: "text", x, y, w, h, runs, ...o });
+  const n = Math.max(1, c.labels.length);
+  const series = c.series;
+  const isForecast = (i: number) => Boolean(c.forecast?.[i]);
+  const anyForecast = c.labels.some((_, i) => isForecast(i));
+  const val = (v: number | null | undefined) => (v !== null && v !== undefined && Number.isFinite(v) && v > 0 ? v : 0);
+  const totals = c.labels.map((_, i) => (c.stacked ? series.reduce((a, s) => a + val(s.values[i]), 0) : Math.max(0, ...series.map((s) => val(s.values[i])))));
+  const max = Math.max(0, ...totals) || 1;
+  // Round steps of 1, 2.5 or 5 (the page's $250B), about five to the tallest column, and the axis
+  // runs to the first tick at or past it, as the page's does.
+  const mag = 10 ** Math.floor(Math.log10(max / 5));
+  const step = [1, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= max / 5) ?? max;
+  const ticks: number[] = [];
+  for (let v = 0; v < max + step - 1e-9 * step; v += step) ticks.push(Number(v.toPrecision(12)));
+  const top = ticks[ticks.length - 1] || max;
+
+  const tick = z(7);
+  const named = Boolean(c.legend) && series.length > 1;
+  // One series is the card's own chart, whose labels say forecast; several need the key.
+  const forecastKey = anyForecast && series.length > 1;
+  const legendH = named || forecastKey ? z(0.26) : 0;
+  const labelH = z(0.2);
+  const gutter = Math.max(z(0.42), ...ticks.map((v) => textW(axisUsd(v, step), tick) + z(0.1)));
+  const headroom = c.totals ? z(0.18) : z(0.08);
+  const plot = { x: box.x + gutter, y: box.y + headroom, w: box.w - gutter, h: Math.max(z(0.6), box.h - headroom - labelH - legendH) };
+  const ys = (v: number) => plot.y + plot.h - (v / top) * plot.h;
+
+  for (const v of ticks) {
+    const at = ys(v);
+    if (v > 0) items.push({ kind: "line", x: plot.x, y: at, w: plot.w, h: 0, color: PANEL_INK.line, width: 0.5 });
+    text(box.x, at - z(0.07), gutter - z(0.08), z(0.14), [{ text: axisUsd(v, step), size: tick, color: PANEL_INK.muted }], { align: "right", valign: "middle" });
+  }
+
+  const slot = plot.w / n;
+  const clustered = !c.stacked && series.length > 1;
+  const groupW = slot * (clustered ? 0.84 : 0.66);
+  const bw = clustered ? groupW / series.length : groupW;
+  c.labels.forEach((label, i) => {
+    const sx = plot.x + i * slot + (slot - groupW) / 2;
+    // Clustered, the year's columns sit side by side and centred, with no gap for a series it lacks.
+    const present = series.filter((s) => val(s.values[i]) > 0);
+    const cx0 = plot.x + i * slot + (slot - bw * present.length) / 2;
+    let acc = 0;
+    series.forEach((s) => {
+      const v = val(s.values[i]);
+      if (!v) return;
+      const x0 = clustered ? cx0 + present.indexOf(s) * bw : sx;
+      const cw = clustered ? bw * 0.86 : bw;
+      const h = (v / top) * plot.h;
+      acc = c.stacked ? acc + v : v;
+      const y0 = ys(acc);
+      // A forecast is outlined and dashed, as the page draws it; among several series it keeps a light fill so each still reads.
+      if (isForecast(i)) items.push({ kind: "frame", x: x0, y: y0, w: cw, h, color: s.color, width: 1.25, dashed: true, ...(series.length > 1 ? { fill: s.color, opacity: 0.28 } : {}) });
+      else items.push({ kind: "rect", x: x0, y: y0, w: cw, h, color: s.color });
+    });
+    // The total and the period each centred in the column's own slot.
+    if (c.totals && totals[i] > 0)
+      text(plot.x + i * slot, ys(totals[i]) - z(0.17), slot, z(0.15), [{ text: formatFigure("usd", totals[i]), size: z(7.5) }], { align: "center", valign: "bottom" });
+    text(plot.x + i * slot, plot.y + plot.h + z(0.04), slot, z(0.15), [{ text: label, size: tick, color: PANEL_INK.muted }], { align: "center" });
+  });
+  items.push({ kind: "line", x: plot.x, y: plot.y + plot.h, w: plot.w, h: 0, color: PANEL_INK.muted, width: 0.75 });
+
+  if (legendH) {
+    const ly = plot.y + plot.h + labelH + z(0.07);
+    const m = z(0.1);
+    const size = z(7.5);
+    let lx = plot.x;
+    const key = (name: string, mark: () => void) => {
+      mark();
+      text(lx + m + z(0.06), ly - z(0.02), textW(name, size) + z(0.1), z(0.15), [{ text: name, size }], { valign: "middle" });
+      lx += m + z(0.06) + textW(name, size) + z(0.22);
+    };
+    if (named) for (const s of series) key(s.name, () => items.push({ kind: "rect", x: lx, y: ly, w: m, h: m, color: s.color }));
+    if (forecastKey)
+      key("Forecast", () => items.push({ kind: "frame", x: lx, y: ly, w: m, h: m, color: PANEL_INK.muted, width: 0.75, dashed: true }));
+  }
+  return plot.y + plot.h + labelH + legendH;
+}
+
+/**
+ * A donut with its key to the right, centred on the ring: each slice's colour, its name (wrapped)
+ * and its share in bold. A figure and its label sit in the hole. Returns where it ends.
+ */
+function placeDonut(
+  d: NonNullable<Panel["donut"]>,
+  x: number,
+  y: number,
+  w: number,
+  z: (n: number) => number,
+  items: PanelItem[],
+  tall: (s: string, size: number, cw: number) => number,
+): number {
+  const text = (tx: number, ty: number, tw: number, h: number, runs: PanelRun[], o: Partial<Extract<PanelItem, { kind: "text" }>> = {}) =>
+    items.push({ kind: "text", x: tx, y: ty, w: tw, h, runs, ...o });
+  const slices = d.slices.filter((s) => Number.isFinite(s.value) && s.value > 0);
+  const total = slices.reduce((a, s) => a + s.value, 0) || 1;
+  const D = Math.min(z(1.35), w * 0.38);
+  const r = D / 2;
+  const cx = x + r;
+  const cy = y + r;
+  let a = 0;
+  for (const s of slices) {
+    const sweep = (s.value / total) * 360;
+    // A whole ring can't start and end at the same angle: it stops a hair short.
+    items.push({ kind: "arc", cx, cy, r, thickness: 0.38, start: a, end: a + Math.min(sweep, 359.9), color: s.color, label: s.name });
+    a += sweep;
+  }
+  if (d.center) {
+    const hole = r * 1.2;
+    text(cx - hole / 2, cy - z(0.16), hole, z(0.19), [{ text: d.center.value, size: z(10), bold: true }], { align: "center", valign: "bottom" });
+    if (d.center.label) text(cx - hole / 2, cy + z(0.03), hole, z(0.14), [{ text: d.center.label, size: z(6.5), color: PANEL_INK.muted }], { align: "center" });
+  }
+  // The key: each row as tall as its name wraps, the block centred on the ring.
+  const kx = x + D + z(0.22);
+  const kw = w - D - z(0.22);
+  const size = z(8);
+  const shareW = z(0.38);
+  const nameW = kw - z(0.16) - shareW;
+  // Wrapped a little narrower than the box, so a name that wraps on screen never runs into the next.
+  const rows = slices.map((s) => ({ s, h: Math.max(z(0.17), tall(s.name, size, nameW * 0.85)) + z(0.08) }));
+  const keyH = rows.reduce((t, row) => t + row.h, 0);
+  let ky = Math.max(y, cy - keyH / 2);
+  for (const { s, h } of rows) {
+    items.push({ kind: "rect", x: kx, y: ky + z(0.04), w: z(0.1), h: z(0.1), color: s.color });
+    text(kx + z(0.16), ky, nameW, h, [{ text: s.name, size }]);
+    text(kx + kw - shareW, ky, shareW, z(0.17), [{ text: `${Math.round((s.value / total) * 100)}%`, size, bold: true }], { align: "right" });
+    ky += h;
+  }
+  return y + Math.max(D, keyH) + z(0.12);
+}
+
+/** The height of a row of tiles at scale z. */
+const tilesHeight = (tiles: NonNullable<Panel["tiles"]>, z: (n: number) => number) => z(0.62) + (tiles.some((t) => t.note) ? z(0.16) : 0);
+
+/**
+ * Figures in a row along a panel's foot, as the card sets them under its chart: a hairline over the
+ * row, a divider between tiles, each label in small capitals over its figure, the change beside the
+ * figure and any note under it in grey. Returns where it ends.
+ */
+function placeTiles(tiles: NonNullable<Panel["tiles"]>, x: number, y: number, w: number, z: (n: number) => number, items: PanelItem[]): number {
+  const text = (tx: number, ty: number, tw: number, h: number, runs: PanelRun[], o: Partial<Extract<PanelItem, { kind: "text" }>> = {}) =>
+    items.push({ kind: "text", x: tx, y: ty, w: tw, h, runs, ...o });
+  const h = tilesHeight(tiles, z);
+  const pad = z(0.16);
+  const tw = w / tiles.length;
+  items.push({ kind: "line", x, y, w, h: 0, color: PANEL_INK.line, width: 0.75 });
+  tiles.forEach((t, i) => {
+    const tx = x + i * tw + (i ? pad : 0);
+    const inner = tw - (i ? pad : 0) - (i < tiles.length - 1 ? pad : 0);
+    if (i) items.push({ kind: "line", x: x + i * tw, y: y + z(0.08), w: 0, h: h - z(0.12), color: PANEL_INK.line, width: 0.75 });
+    text(tx, y + z(0.1), inner, z(0.14), [{ text: t.label.toUpperCase(), size: z(6.5), bold: true, color: PANEL_INK.muted }], { spaced: true });
+    text(tx, y + z(0.27), inner, z(0.3), [{ text: t.value, size: z(16), bold: true }, ...(t.change ? [{ text: "  ", size: z(7.5) }, ...changeRuns(t.change, t.tone, t.period, z(7.5))] : [])], {
+      valign: "bottom",
+    });
+    if (t.note) text(tx, y + z(0.6), inner, z(0.14), [{ text: t.note, size: z(7.5), color: PANEL_INK.muted }]);
+  });
+  return y + h;
+}
+
 /** Panels at scale k (1 is full size), and how far the tallest runs past the box. */
 function placeAt(
   panels: Panel[],
@@ -359,7 +546,13 @@ function placeAt(
   const z = (n: number) => n * k;
   const n = Math.max(1, panels.length);
   const gap = PANEL_GAP;
-  const w = (box.w - gap * (n - 1)) / n;
+  // Each panel's width by its weight (equal unless set); the narrowest sets the shared sizes below.
+  const weights = panels.map((p) => (p.width && p.width > 0 ? p.width : 1));
+  const unit = (box.w - gap * (n - 1)) / (weights.reduce((a, b) => a + b, 0) || 1);
+  const widths = weights.map((v) => v * unit);
+  const lefts = widths.map((_, i) => box.x + widths.slice(0, i).reduce((a, b) => a + b, 0) + i * gap);
+  // Reassigned to each panel's own width as it is placed; the helpers below read it.
+  let w = Math.min(...widths, box.w);
   const bottom = box.y + box.h;
   // Lines a text takes, wrapped word by word as a renderer does: Arial averages a little over half an em a character.
   const lineCount = (s: string, size: number, cw = w) => {
@@ -405,7 +598,8 @@ function placeAt(
   const barsY: number[] = [];
 
   panels.forEach((p, i) => {
-    const x = box.x + i * (w + gap);
+    w = widths[i];
+    const x = lefts[i];
     if (i) items.push({ kind: "line", x: x - gap / 2, y: box.y, w: 0, h: box.h, color: PANEL_INK.line, width: 0.75 });
     let y = box.y;
     const tagW = p.tag ? Math.min(1.3, 0.16 + p.tag.length * 0.052) * k : 0;
@@ -428,6 +622,7 @@ function placeAt(
       if (p.detail) text(x, y, w, detailH, [{ text: p.detail, size: z(8), color: PANEL_INK.muted }]);
       y += detailH + z(0.04);
     }
+    if (p.donut?.slices.some((s) => s.value > 0)) y = placeDonut(p.donut, x, y + z(0.06), w, z, items, tall);
     if (p.lede) {
       const h = tall(p.lede, z(11.5), w);
       text(x, y, w, h, [{ text: p.lede, size: z(11.5) }]);
@@ -684,6 +879,12 @@ function placeAt(
     if (p.scatter && p.scatter.points.length) {
       y = placeScatter(p.scatter, { x, y: y + z(0.04), w, h: bottom - y - z(0.04) }, z, items);
     }
+    // The column chart takes what the panel has left, above any tiles along its foot.
+    const tilesH = p.tiles?.length ? tilesHeight(p.tiles, z) + z(0.12) : 0;
+    if (p.columns?.labels.length && p.columns.series.length) {
+      y = placeColumns(p.columns, { x, y: y + z(0.04), w, h: bottom - y - z(0.04) - tilesH }, z, items);
+    }
+    if (p.tiles?.length) y = placeTiles(p.tiles, x, y + z(0.12), w, z, items);
     if (sparkH && p.spark && p.spark.values.length > 1) {
       // Along the foot, as on the page: bars around a zero line, negatives below it, the latest solid.
       const top = Math.max(y + z(0.06), bottom - sparkH);

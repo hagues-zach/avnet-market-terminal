@@ -191,7 +191,31 @@ function addStrip(slide: PptxGenJS.Slide, lines: string[], strip: number, w: num
 
 /** Side-by-side panels: the shared layout's pieces as native shapes and text. */
 function addPanels(slide: PptxGenJS.Slide, panels: Panel[], box: Box) {
-  for (const it of layoutPanels(panels, box)) {
+  const items = layoutPanels(panels, box);
+  // A donut's slices become one native doughnut chart: every viewer draws it (Keynote and Quick Look
+  // skip block-arc shapes), and its shares stay editable. Drawn first, so the figure in the hole sits on top.
+  const rings = new Map<string, Extract<(typeof items)[number], { kind: "arc" }>[]>();
+  for (const it of items) if (it.kind === "arc") rings.set(`${it.cx},${it.cy}`, [...(rings.get(`${it.cx},${it.cy}`) ?? []), it]);
+  for (const arcs of rings.values()) {
+    const { cx, cy, r, thickness } = arcs[0];
+    slide.addChart("doughnut", [{ name: "Share", labels: arcs.map((a, i) => t(a.label ?? `Slice ${i + 1}`)), values: arcs.map((a) => a.end - a.start) }], {
+      x: cx - r,
+      y: cy - r,
+      w: r * 2,
+      h: r * 2,
+      holeSize: Math.round((1 - thickness) * 100),
+      firstSliceAng: 0,
+      chartColors: arcs.map((a) => hex(a.color)),
+      dataBorder: { pt: 0.75, color: "FFFFFF" },
+      showLegend: false,
+      showValue: false,
+      showLabel: false,
+      showPercent: false,
+      showTitle: false,
+      layout: { x: 0, y: 0, w: 1, h: 1 },
+    });
+  }
+  for (const it of items) {
     if (it.kind === "seg") {
       // A line shape runs top left to bottom right; flipped, bottom left to top right.
       const rising = it.x2 > it.x1 !== it.y2 > it.y1;
@@ -205,8 +229,15 @@ function addPanels(slide: PptxGenJS.Slide, panels: Panel[], box: Box) {
       });
       continue;
     }
+    if (it.kind === "arc") continue; // drawn above as a doughnut chart
     const at = { x: it.x, y: it.y, w: it.w, h: it.h };
-    if (it.kind === "line") slide.addShape("line", { ...at, line: { color: hex(it.color), width: it.width, ...(it.dashed ? { dashType: "dash" as const } : {}) } });
+    if (it.kind === "frame")
+      slide.addShape("rect", {
+        ...at,
+        fill: it.fill ? { color: hex(it.fill), transparency: Math.round((1 - (it.opacity ?? 1)) * 100) } : { type: "none" },
+        line: { color: hex(it.color), width: it.width, ...(it.dashed ? { dashType: "dash" as const } : {}) },
+      });
+    else if (it.kind === "line") slide.addShape("line", { ...at, line: { color: hex(it.color), width: it.width, ...(it.dashed ? { dashType: "dash" as const } : {}) } });
     else if (it.kind === "dot")
       slide.addShape("ellipse", { ...at, fill: { color: hex(it.color), transparency: Math.round((1 - (it.opacity ?? 1)) * 100) }, line: { type: "none" } });
     else if (it.kind === "rect")
