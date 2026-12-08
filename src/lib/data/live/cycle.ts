@@ -121,7 +121,8 @@ export interface Cycle {
   /** Avnet and Arrow, for the distributor stage. */
   avnet: CompanySeries;
   arrow: CompanySeries;
-  hyperscalerCapex: { label: string; total?: number; yoy?: number; reporting: number }[];
+  /** Combined capex by quarter; parts holds each hyperscaler's own figure by slug. */
+  hyperscalerCapex: { label: string; total?: number; yoy?: number; reporting: number; parts: Record<string, number> }[];
   hyperscalers: CapexRow[];
   phase: Phase | null;
   failed: string[];
@@ -238,10 +239,12 @@ export async function getCycle(): Promise<Cycle> {
     let prev = 0;
     let reporting = 0;
     let pairs = 0;
+    const parts: Record<string, number> = {};
     for (const c of hyper) {
       const a = byLabel.get(c.slug)?.get(label)?.values.capex;
       const b = byLabel.get(c.slug)?.get(shift(label, -4))?.values.capex;
       if (a === undefined) continue;
+      parts[c.slug] = a;
       reporting += 1;
       total += a;
       if (b !== undefined) {
@@ -251,7 +254,7 @@ export async function getCycle(): Promise<Cycle> {
     }
     // A combined total only means something when every hyperscaler is in it.
     const complete = reporting === hyper.length;
-    return { label, total: complete ? total : undefined, yoy: complete && pairs === hyper.length && prev > 0 ? total / prev - 1 : undefined, reporting };
+    return { label, total: complete ? total : undefined, yoy: complete && pairs === hyper.length && prev > 0 ? total / prev - 1 : undefined, reporting, parts };
   });
   const hyperscalers: CapexRow[] = hyper.map((c) => {
     const m = byLabel.get(c.slug);

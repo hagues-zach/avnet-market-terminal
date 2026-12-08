@@ -523,6 +523,12 @@ export interface Panel {
     forecast?: boolean[];
     totals?: boolean;
     legend?: boolean;
+    /** Dollars (the default) or a growth rate, which may run below zero. */
+    unit?: "usd" | "pct";
+    /** A second, smaller line under each period: the page's phase under its quarter. */
+    sublabels?: string[];
+    /** Each period's group, such as its year: runs of one group get one label under them, divided as the page divides them. */
+    groups?: string[];
   };
   /** A donut with its key beside it (each slice's colour, name and share), and a figure in its centre. */
   donut?: { slices: { name: string; value: number; color: string }[]; center?: { value: string; label?: string } };

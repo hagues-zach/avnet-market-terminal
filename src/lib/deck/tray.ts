@@ -124,6 +124,9 @@ export const PreviewSchema = z.object({
             forecast: z.array(z.boolean()).max(12).optional(),
             totals: z.boolean().optional(),
             legend: z.boolean().optional(),
+            unit: z.enum(["usd", "pct"]).optional(),
+            sublabels: z.array(text(20)).max(12).optional(),
+            groups: z.array(text(12)).max(12).optional(),
           })
           .optional(),
         donut: z

@@ -412,6 +412,41 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   assert.equal(cols.length, 3 + 3 + 2, "a column for every value given, none for the gaps");
   const xs = cols.map((it) => itemBounds(it).x.toFixed(3));
   assert.equal(new Set(xs).size, xs.length, "side by side, never stacked");
+
+  // The Market Cycle slide: growth rates by quarter, the phase under each quarter, the years below.
+  const quarters = ["Q4", "Q1", "Q2", "Q3", "Q4", "Q1", "Q2", "Q3"];
+  const growth = (values: number[]) =>
+    layoutPanels(
+      [
+        {
+          columns: {
+            labels: quarters,
+            sublabels: ["", "Accelerating", "Accelerating", "Accelerating", "Accelerating", "Accelerating", "Accelerating", "Slowing"],
+            groups: ["CY24", "CY25", "CY25", "CY25", "CY25", "CY26", "CY26", "CY26"],
+            series: [{ name: "Growth", color: "#4273B8", values }],
+            totals: true,
+            unit: "pct",
+          },
+        },
+      ],
+      box,
+    );
+  const up = growth([0.165, 0.19, 0.208, 0.235, 0.282, 0.455, 0.638, 0.609]);
+  inside(up, "growth by quarter");
+  const said = (items: ReturnType<typeof layoutPanels>) => items.flatMap((it) => (it.kind === "text" ? it.runs.map((r) => r.text) : []));
+  assert.deepEqual(
+    said(up).filter((t) => /^−?\d+%$/.test(t)),
+    ["0%", "20%", "40%", "60%", "80%"],
+    "the axis steps by 20% from zero, with no tick below it when nothing is negative",
+  );
+  assert.ok(said(up).includes("+63.8%") && said(up).includes("Slowing"), "each quarter carries its rate and its phase");
+  assert.deepEqual(said(up).filter((t) => /^CY\d\d$/.test(t)), ["CY24", "CY25", "CY26"], "one label for each year");
+  assert.equal(up.filter((it) => it.kind === "line" && it.w === 0).length, 2, "a divider between each pair of years");
+
+  // A contraction: the axis runs below zero and the column hangs from it.
+  const down = growth([0.12, 0.05, -0.08, -0.15, -0.1, 0.02, 0.09, 0.14]);
+  inside(down, "growth with a contraction");
+  assert.ok(said(down).includes("−20%") && said(down).includes("−15.0%"), "the axis and the figure go below zero");
 }
 
 console.log("layout.test.ts: ok");

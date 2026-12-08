@@ -9,9 +9,9 @@ import { Panel, SourceLine } from "@/components/ui/panel";
 import { ErrorState, LoadingBlock, Skeleton } from "@/components/ui/states";
 import { CapexBars, GrowthBars, InventoryLines } from "./charts";
 import { Spark } from "./spark";
-import { changeCell, comparisonSlide, formatFigure, panelsSlide, seriesSlide, tableSlide } from "@/lib/deck/slides";
+import { changeCell, comparisonSlide, formatFigure, panelsSlide, seriesSlide, tableSlide, toneOf } from "@/lib/deck/slides";
 import type { PanelTone } from "@/lib/deck/outline";
-import { VIZ } from "@/lib/colors";
+import { VIZ, chartSeriesColor } from "@/lib/colors";
 import { cn } from "@/lib/utils";
 
 const at = (points: GroupPoint[], label: string) => points.find((p) => p.label === label);
@@ -141,16 +141,23 @@ export async function CycleView() {
         title="How we got here"
         subtitle="Supply-chain revenue growth on a year ago, by calendar quarter, with the phase each quarter was in"
         footer={<SourceLine source="SEC filings" asOf={latest} />}
-        deck={seriesSlide({
+        deck={panelsSlide({
           key: "cycle:how-we-got-here",
           title: "How we got here",
           text: `${phase ?? "The cycle"}: supply-chain revenue ${growthText(supplyNow?.growth)} on a year ago in ${latest}, from ${growthText(supplyPrior?.growth)} the quarter before.`,
-          unit: "pct",
-          kind: "column",
-          periods: supply.map((p) => p.label),
-          series: [{ name: "Supply-chain revenue growth", values: supply.map((p) => p.growth) }],
-          chartTitle: "Supply-chain revenue growth on a year ago, %",
-          lines: supply.map((p, i) => (phases[i] ? `${p.label}: ${phases[i]}` : "")).slice(-4),
+          // The card's chart across the slide: each quarter's growth over it, its phase under it, the years below.
+          panels: [
+            {
+              columns: {
+                labels: supply.map((p) => p.label.slice(5)),
+                sublabels: phases.map((ph) => (ph ? ph.split(", ")[1].replace(/^./, (c) => c.toUpperCase()) : "")),
+                groups: supply.map((p) => p.label.slice(0, 4)),
+                series: [{ name: "Supply-chain revenue growth", color: VIZ.arrow, values: supply.map((p) => p.growth ?? null) }],
+                totals: true,
+                unit: "pct",
+              },
+            },
+          ],
           source: "SEC filings",
           period: latest,
           hookups: ["sec"],
@@ -371,6 +378,15 @@ function Chain({
 
 /* ---------- End demand ---------- */
 
+/** The slide's sentence: the fastest-growing customers and where hyperscaler spending stands. */
+function endDemandText(rows: { g: GroupSeries; growth?: number }[], latest: string, capex: { label: string; total?: number; yoy?: number }[]) {
+  const top = rows.find((r) => r.growth !== undefined);
+  const last = [...capex].reverse().find((c) => c.total !== undefined);
+  const lead = top ? `${COHORT_LABELS[top.g.cohort]} grew fastest among customers in ${latest}, ${growthText(top.growth)} on a year ago` : `Customer revenue growth on a year ago, ${latest}`;
+  const spend = last ? `; the five hyperscalers spent ${format("usd", last.total)} on capex in ${last.label}${last.yoy !== undefined ? `, ${growthText(last.yoy)} on a year ago` : ""}` : "";
+  return `${lead}${spend}.`;
+}
+
 function EndDemand({
   demandGroups,
   latest,
@@ -379,13 +395,15 @@ function EndDemand({
 }: {
   demandGroups: GroupSeries[];
   latest: string;
-  capex: { label: string; total?: number }[];
+  capex: { label: string; total?: number; yoy?: number; parts: Record<string, number> }[];
   hyperscalers: { slug: string; name: string; capex?: number; yoy?: number; label?: string }[];
 }) {
   const rows = demandGroups
     .map((g) => ({ g, growth: at(g.points, latest)?.growth }))
     .sort((a, b) => (b.growth ?? -Infinity) - (a.growth ?? -Infinity));
   const max = Math.max(0.01, ...rows.map((r) => Math.abs(r.growth ?? 0)));
+  // Biggest spender first, so the stack, its key and the table read in the same order.
+  const spenders = [...hyperscalers].sort((a, b) => (b.capex ?? -1) - (a.capex ?? -1));
   return (
     <Panel
       title="End demand"
@@ -395,26 +413,43 @@ function EndDemand({
       deck={panelsSlide({
         key: "cycle:end-demand",
         title: "End demand",
-        text: `What the customers are doing: revenue growth on a year ago, ${latest}.`,
-        // The card's two halves: the customer groups ranked with their bars, and the hyperscalers' capex.
+        text: endDemandText(rows, latest, capex),
+        // The spending trend stacked by company across most of the slide; beside it the customer
+        // groups ranked with their bars, and each hyperscaler's latest quarter (the chart's key).
         panels: [
           {
+            title: "Hyperscaler capital spending",
+            detail: "Each company's capex by calendar quarter. A quarter shows once all five have reported",
+            width: 1.5,
+            columns: {
+              labels: capex.map((c) => c.label.slice(5)),
+              groups: capex.map((c) => c.label.slice(0, 4)),
+              series: spenders.map((h, i) => ({
+                name: h.name,
+                color: chartSeriesColor(i),
+                values: capex.map((c) => (c.total === undefined ? null : (c.parts[h.slug] ?? null))),
+              })),
+              stacked: true,
+              totals: true,
+              legend: true,
+            },
+          },
+          {
+            title: "Customer growth on a year ago",
+            detail: latest,
             rows: rows.map(({ g, growth }) => ({
               title: COHORT_LABELS[g.cohort],
               value: growthText(growth),
               bar: { share: Math.abs(growth ?? 0) / max, color: VIZ.benchmark },
             })),
-          },
-          {
-            title: "Hyperscaler capital spending",
-            detail: "Combined capex of the five, by calendar quarter. Blank until all five have reported",
-            bars: {
-              labels: capex.map((c) => c.label),
-              values: capex.map((c) => c.total ?? null),
-              valueLabels: capex.map((c) => (c.total === undefined ? "" : format("usd", c.total))),
-              color: VIZ.benchmark,
+            table: {
+              columns: ["Hyperscaler", "Latest capex", "YoY"],
+              rows: spenders.map((h, i) => ({
+                label: h.name,
+                marker: chartSeriesColor(i),
+                cells: [format("usd", h.capex), h.yoy === undefined ? { text: NA, muted: true } : { change: growthText(h.yoy), tone: toneOf(h.yoy, true) }],
+              })),
             },
-            pairs: hyperscalers.map((h) => ({ label: h.name, value: growthText(h.yoy) })),
           },
         ],
         source: "SEC filings",

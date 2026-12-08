@@ -313,6 +313,8 @@ export function panelsSlide(b: SlideBase & { panels: Panel[] }): CardSlide {
         labels: x.columns.labels.slice(0, 12).map((l) => cut(l, 20)!),
         series: x.columns.series.slice(0, 6).map((s) => ({ ...s, name: cut(s.name, 80)!, values: s.values.slice(0, 12).map((v) => (v !== null && Number.isFinite(v) ? v : null)) })),
         forecast: x.columns.forecast?.slice(0, 12),
+        sublabels: x.columns.sublabels?.slice(0, 12).map((l) => cut(l, 20)!),
+        groups: x.columns.groups?.slice(0, 12).map((l) => cut(l, 12)!),
       },
       donut: x.donut && {
         slices: x.donut.slices.slice(0, 8).map((s) => ({ ...s, name: cut(s.name, 80)!, value: Number.isFinite(s.value) ? Math.max(0, s.value) : 0 })),
