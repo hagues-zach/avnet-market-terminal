@@ -225,7 +225,7 @@ function addPanels(slide: PptxGenJS.Slide, panels: Panel[], box: Box) {
         w: Math.max(0.001, Math.abs(it.x2 - it.x1)),
         h: Math.abs(it.y2 - it.y1),
         flipV: rising && it.y1 !== it.y2,
-        line: { color: hex(it.color), width: it.width },
+        line: { color: hex(it.color), width: it.width, ...(it.dashed ? { dashType: "dash" as const } : {}) },
       });
       continue;
     }

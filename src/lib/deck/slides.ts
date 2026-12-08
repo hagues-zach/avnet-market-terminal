@@ -222,6 +222,24 @@ export function comparisonSlide(
 
 /** Rows and columns as written on the card (up to 16 rows and 11 value columns). */
 /** A cell kept within the tray's limits: text cut, spark values finite or gaps. */
+/** A chart's periods and series cut to what a slide holds: twelve periods, six series. */
+function cleanChart<T extends NonNullable<Panel["columns"]>>(c: T): T {
+  return {
+    ...c,
+    labels: c.labels.slice(0, 12).map((l) => cut(l, 20)!),
+    series: c.series.slice(0, 6).map((s) => ({ ...s, name: cut(s.name, 80)!, values: s.values.slice(0, 12).map((v) => (v !== null && Number.isFinite(v) ? v : null)) })),
+    forecast: c.forecast?.slice(0, 12),
+    sublabels: c.sublabels?.slice(0, 12).map((l) => cut(l, 20)!),
+    groups: c.groups?.slice(0, 12).map((l) => cut(l, 12)!),
+    rows: c.rows?.slice(0, 8).map((r) => ({
+      ...r,
+      label: cut(r.label, 40)!,
+      cells: r.cells.slice(0, 12).map((x) => (typeof x === "string" ? cut(x, 20)! : { ...x, change: cut(x.change, 20)! })),
+    })),
+    rowsTitle: cut(c.rowsTitle, 60),
+  };
+}
+
 function cleanCell(c: PanelCell): PanelCell {
   if (typeof c === "string") return cut(c, 40)!;
   if ("spark" in c) return { ...c, spark: c.spark.slice(-16).map((v) => (v !== null && Number.isFinite(v) ? v : null)) };
@@ -308,16 +326,11 @@ export function panelsSlide(b: SlideBase & { panels: Panel[] }): CardSlide {
       notes: x.notes?.slice(0, 3).map((n) => defined({ ...n, text: cut(n.text, 160) })),
       spark: x.spark && { ...x.spark, values: x.spark.values.filter(Number.isFinite).slice(-16) },
       width: x.width === undefined ? undefined : Math.max(0.25, Math.min(4, x.width)),
-      columns: x.columns && {
-        ...x.columns,
-        labels: x.columns.labels.slice(0, 12).map((l) => cut(l, 20)!),
-        series: x.columns.series.slice(0, 6).map((s) => ({ ...s, name: cut(s.name, 80)!, values: s.values.slice(0, 12).map((v) => (v !== null && Number.isFinite(v) ? v : null)) })),
-        forecast: x.columns.forecast?.slice(0, 12),
-        sublabels: x.columns.sublabels?.slice(0, 12).map((l) => cut(l, 20)!),
-        groups: x.columns.groups?.slice(0, 12).map((l) => cut(l, 12)!),
-      },
+      columns: x.columns && cleanChart(x.columns),
+      lines: x.lines && { ...cleanChart(x.lines), title: cut(x.lines.title, 80), detail: cut(x.lines.detail, 200) },
       donut: x.donut && {
-        slices: x.donut.slices.slice(0, 8).map((s) => ({ ...s, name: cut(s.name, 80)!, value: Number.isFinite(s.value) ? Math.max(0, s.value) : 0 })),
+        slices: x.donut.slices.slice(0, 8).map((s) => defined({ ...s, name: cut(s.name, 80)!, value: Number.isFinite(s.value) ? Math.max(0, s.value) : 0, figure: cut(s.figure, 20) })),
+        ...(x.donut.keyBelow ? { keyBelow: true } : {}),
         ...(x.donut.center ? { center: defined({ value: cut(x.donut.center.value, 20)!, label: cut(x.donut.center.label, 30) }) } : {}),
       },
       tiles: x.tiles

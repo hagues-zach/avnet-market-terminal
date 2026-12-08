@@ -1,4 +1,4 @@
-import type { Region, TamSummary } from "@/lib/data/types";
+import type { EndMarket, Region, TamSummary } from "@/lib/data/types";
 
 // The Market Overview slides' trends over years: the devices AI spending lands
 // on against the rest of the market, sales by region, and how each forecast
@@ -25,6 +25,15 @@ const REGION_SHARE_MOCK: Record<number, Record<Region, number>> = {
   2027: { asiapac: 0.575, americas: 0.23, europe: 0.112, japan: 0.083 },
   2028: { asiapac: 0.57, americas: 0.235, europe: 0.113, japan: 0.082 },
   2029: { asiapac: 0.565, americas: 0.24, europe: 0.114, japan: 0.081 },
+};
+
+/** Each end market's share of the market, outside the two years the page reads. Mock. */
+const END_MARKET_SHARE_MOCK: Record<number, Record<EndMarket, number>> = {
+  2023: { computer: 0.31, comms: 0.345, automotive: 0.14, consumer: 0.105, industrial: 0.09, government: 0.01 },
+  2026: { computer: 0.36, comms: 0.325, automotive: 0.125, consumer: 0.096, industrial: 0.084, government: 0.01 },
+  2027: { computer: 0.365, comms: 0.32, automotive: 0.126, consumer: 0.094, industrial: 0.085, government: 0.01 },
+  2028: { computer: 0.368, comms: 0.317, automotive: 0.127, consumer: 0.093, industrial: 0.085, government: 0.01 },
+  2029: { computer: 0.37, comms: 0.315, automotive: 0.128, consumer: 0.092, industrial: 0.085, government: 0.01 },
 };
 
 export interface TrendYear {
@@ -59,23 +68,41 @@ export function aiSplitTrend(
   });
 }
 
-/** Each region's sales ($M) by year. The latest two years are the page's figures. */
-export function regionTrend(tam: TamSummary): (TrendYear & { values: Partial<Record<Region, number>> })[] {
+/**
+ * A split of the market ($M) by year: the latest year is the page's figures; the year before comes
+ * from each part's growth, scaled so the parts add up to that year's published total (as on The
+ * market by year); the other years are the mock shares of that year's total.
+ */
+function splitTrend<K extends string>(
+  tam: TamSummary,
+  latest: { key: K; usdM: number; yoy: number }[],
+  mock: Record<number, Record<K, number>>,
+): (TrendYear & { values: Partial<Record<K, number>> })[] {
+  const of = (pairs: [K, number][]) => Object.fromEntries(pairs) as Partial<Record<K, number>>;
   return trendYears(tam.latestYear).map((t) => {
-    if (t.year === tam.latestYear) return { ...t, values: Object.fromEntries(tam.byRegion.map((r) => [r.region, r.usdM])) };
+    if (t.year === tam.latestYear) return { ...t, values: of(latest.map((r) => [r.key, r.usdM])) };
     if (t.year === tam.latestYear - 1) {
-      // From each region's growth, scaled so the regions add up to that year's published total, as on The market by year.
-      const prior = tam.byRegion.map((r) => ({ region: r.region, usdM: r.usdM / (1 + r.yoy) }));
+      const prior = latest.map((r) => ({ key: r.key, usdM: r.usdM / (1 + r.yoy) }));
       const sum = prior.reduce((a, r) => a + r.usdM, 0);
       const total = marketIn(tam, t.year);
       const k = total && sum ? total / sum : 1;
-      return { ...t, values: Object.fromEntries(prior.map((r) => [r.region, r.usdM * k])) };
+      return { ...t, values: of(prior.map((r) => [r.key, r.usdM * k])) };
     }
     const total = marketIn(tam, t.year);
-    const shares = REGION_SHARE_MOCK[t.year];
+    const shares = mock[t.year];
     if (total === undefined || !shares) return { ...t, values: {} };
-    return { ...t, values: Object.fromEntries(Object.entries(shares).map(([r, v]) => [r, total * v])) };
+    return { ...t, values: of((Object.entries(shares) as [K, number][]).map(([key, v]) => [key, total * v])) };
   });
+}
+
+/** Each region's sales ($M) by year. The latest two years are the page's figures. */
+export function regionTrend(tam: TamSummary): (TrendYear & { values: Partial<Record<Region, number>> })[] {
+  return splitTrend(tam, tam.byRegion.map((r) => ({ key: r.region, usdM: r.usdM, yoy: r.yoy })), REGION_SHARE_MOCK);
+}
+
+/** Each end market's sales ($M) by year. The latest two years are the page's figures (SIA's mix applied to the total). */
+export function endMarketTrend(tam: TamSummary): (TrendYear & { values: Partial<Record<EndMarket, number>> })[] {
+  return splitTrend(tam, tam.byEndMarket.map((e) => ({ key: e.endMarket, usdM: e.usdM, yoy: e.yoy })), END_MARKET_SHARE_MOCK);
 }
 
 export interface ForecastRelease {

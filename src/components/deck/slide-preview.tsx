@@ -259,7 +259,17 @@ function Panels({ panels }: { panels: Panel[] }) {
         <svg aria-hidden className="absolute left-0 top-0 h-full w-full overflow-visible" viewBox={`0 0 ${BODY_W} ${h}`} preserveAspectRatio="none">
           {items.map((it, i) =>
             it.kind === "seg" ? (
-              <line key={i} x1={it.x1} y1={it.y1} x2={it.x2} y2={it.y2} stroke={it.color} strokeWidth={it.width / 72} strokeLinecap="round" />
+              <line
+                key={i}
+                x1={it.x1}
+                y1={it.y1}
+                x2={it.x2}
+                y2={it.y2}
+                stroke={it.color}
+                strokeWidth={it.width / 72}
+                strokeLinecap={it.dashed ? "butt" : "round"}
+                strokeDasharray={it.dashed ? `${(it.width * 2.5) / 72} ${(it.width * 1.8) / 72}` : undefined}
+              />
             ) : it.kind === "arc" ? (
               <path key={i} d={arcPath(it)} fill={it.color} />
             ) : null,

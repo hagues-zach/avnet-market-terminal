@@ -264,7 +264,7 @@ export type PanelItem =
   /** A chip: a rounded outline, dashed on Mock. */
   | { kind: "pill"; x: number; y: number; w: number; h: number; color: string; dashed: boolean }
   /** A straight stroke from one point to another, for small line charts. Width in points. */
-  | { kind: "seg"; x1: number; y1: number; x2: number; y2: number; color: string; width: number }
+  | { kind: "seg"; x1: number; y1: number; x2: number; y2: number; color: string; width: number; dashed?: boolean }
   /** An outlined box, dashed for a forecast column, with an optional light fill. Width in points. */
   | { kind: "frame"; x: number; y: number; w: number; h: number; color: string; width: number; dashed?: boolean; fill?: string; opacity?: number }
   /**
@@ -369,93 +369,160 @@ const axisUsd = (v: number, step: number) =>
 /** Width of a line of Arial at `size` points, in inches (a little over half an em a character). */
 const textW = (s: string, size: number) => (s.length * size * 0.53) / 72;
 
+type ChartSpec = NonNullable<Panel["columns"]>;
+
 /**
- * Columns over periods in their box, as the page's column charts draw them: the value axis's ticks
- * on the left with light gridlines, a column per period (stacked, or side by side when clustered),
- * forecast periods dashed, the totals over the columns, the periods under them and the legend
- * along the foot. Returns where it ends.
+ * A chart's value axis: round steps, about five over the range, running to the first tick at or
+ * past each end, as the page's do: 1, 2.5 or 5 for dollars (the page's $250B), 1, 2 or 5 for rates
+ * (its 20%). Columns start at zero; lines fit their values, as the page's line charts do.
  */
-function placeColumns(c: NonNullable<Panel["columns"]>, box: { x: number; y: number; w: number; h: number }, z: (n: number) => number, items: PanelItem[]): number {
-  const text = (x: number, y: number, w: number, h: number, runs: PanelRun[], o: Partial<Extract<PanelItem, { kind: "text" }>> = {}) =>
-    items.push({ kind: "text", x, y, w, h, runs, ...o });
-  const n = Math.max(1, c.labels.length);
-  const series = c.series;
+function chartAxis(c: ChartSpec, lines: boolean) {
   const pct = c.unit === "pct";
-  const isForecast = (i: number) => Boolean(c.forecast?.[i]);
-  const anyForecast = c.labels.some((_, i) => isForecast(i));
-  // Stacked columns add up, so only positive parts count; a single or clustered series may fall below zero.
-  const val = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? 0 : c.stacked ? Math.max(0, v) : v);
-  const totals = c.labels.map((_, i) => (c.stacked ? series.reduce((a, s) => a + val(s.values[i]), 0) : (series.length === 1 ? val(series[0].values[i]) : Math.max(0, ...series.map((s) => val(s.values[i]))))));
-  const hi = Math.max(0, ...totals);
-  const lo = c.stacked ? 0 : Math.min(0, ...series.flatMap((s) => c.labels.map((_, i) => val(s.values[i]))));
-  const range = hi - lo || 1;
-  // Round steps, about five over the range, and the axis runs to the first tick at or past each end,
-  // as the page's does: 1, 2.5 or 5 for dollars (the page's $250B), 1, 2 or 5 for rates (its 20%).
+  const n = c.labels.length;
+  const known = (v: number | null | undefined): v is number => v !== null && v !== undefined && Number.isFinite(v);
+  let lo: number;
+  let hi: number;
+  if (lines) {
+    const all = c.series.flatMap((s) => s.values.slice(0, n).filter(known));
+    lo = Math.min(...all);
+    hi = Math.max(...all);
+    if (!all.length) [lo, hi] = [0, 1];
+    if (pct) [lo, hi] = [Math.min(0, lo), Math.max(0, hi)];
+  } else {
+    // Stacked columns add up, so only positive parts count; a single or clustered series may fall below zero.
+    const val = (v: number | null | undefined) => (!known(v) ? 0 : c.stacked ? Math.max(0, v) : v);
+    const totals = c.labels.map((_, i) => (c.stacked ? c.series.reduce((a, s) => a + val(s.values[i]), 0) : Math.max(0, ...c.series.map((s) => val(s.values[i])))));
+    hi = Math.max(0, ...totals);
+    lo = c.stacked ? 0 : Math.min(0, ...c.series.flatMap((s) => c.labels.map((_, i) => val(s.values[i]))));
+  }
+  const range = hi - lo || Math.abs(hi) || 1;
   const mag = 10 ** Math.floor(Math.log10(range / 5));
   const step = (pct ? [1, 2, 5, 10] : [1, 2.5, 5, 10]).map((m) => m * mag).find((x) => x >= range / 5) ?? range;
   const ticks: number[] = [];
   for (let v = Math.floor(lo / step + 1e-9) * step; v < hi + step - 1e-9 * step; v += step) ticks.push(Number(v.toPrecision(12)));
-  const bottom = ticks[0] ?? 0;
-  const top = ticks[ticks.length - 1] || hi || 1;
-  const axisText = (v: number) => (pct ? `${v < 0 ? "−" : ""}${Math.round(Math.abs(v) * 100)}%` : axisUsd(v, step));
-  const valueText = (v: number) => (pct ? `${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v * 100).toFixed(1)}%` : formatFigure("usd", v));
+  if (ticks.length < 2) ticks.push(Number(((ticks[0] ?? 0) + step).toPrecision(12)));
+  const text = (v: number) => (pct ? `${v < 0 ? "−" : ""}${Math.round(Math.abs(v) * 100)}%` : axisUsd(v, step));
+  return { ticks, lo, bottom: ticks[0], top: ticks[ticks.length - 1], text };
+}
+
+/** The width a chart's axis labels take at scale z: charts stacked in a panel share the widest, so their periods line up. */
+const chartGutter = (c: ChartSpec, lines: boolean, z: (n: number) => number) =>
+  Math.max(
+    z(0.42),
+    ...chartAxis(c, lines).ticks.map((v) => textW(chartAxis(c, lines).text(v), z(7)) + z(0.1)),
+    // A table under the chart names its rows in the gutter, so the gutter fits the longest name.
+    ...(c.rows ?? []).map((r) => textW(r.label, z(7.5)) + (r.color ? z(0.16) : 0) + z(0.12)),
+  );
+
+/**
+ * Columns or lines over periods in their box, as the page's charts draw them: the value axis's ticks
+ * on the left with light gridlines; a column per period (stacked, or side by side when clustered) or a
+ * line per series through each period's centre; forecast periods (or a forecast series) dashed; the
+ * totals over the columns; the periods under them, a phase under each and the years below; and the
+ * legend along the foot. Returns where it ends.
+ */
+function placeChart(
+  c: ChartSpec,
+  box: { x: number; y: number; w: number; h: number },
+  z: (n: number) => number,
+  items: PanelItem[],
+  o: { lines?: boolean; gutter?: number } = {},
+): number {
+  const text = (x: number, y: number, w: number, h: number, runs: PanelRun[], to: Partial<Extract<PanelItem, { kind: "text" }>> = {}) =>
+    items.push({ kind: "text", x, y, w, h, runs, ...to });
+  const lines = Boolean(o.lines);
+  const n = Math.max(1, c.labels.length);
+  const series = c.series;
+  const pct = c.unit === "pct";
+  const isForecast = (i: number) => Boolean(c.forecast?.[i]);
+  const anyForecast = c.labels.some((_, i) => isForecast(i)) || series.some((s) => s.dashed);
+  const known = (v: number | null | undefined): v is number => v !== null && v !== undefined && Number.isFinite(v);
+  const val = (v: number | null | undefined) => (!known(v) ? 0 : c.stacked ? Math.max(0, v) : v);
+  const totals = c.labels.map((_, i) => (c.stacked ? series.reduce((a, s) => a + val(s.values[i]), 0) : series.length === 1 ? val(series[0].values[i]) : 0));
+  const axis = chartAxis(c, lines);
+  const { bottom, top } = axis;
+  const valueText = (v: number) => (pct ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(1)}%` : formatFigure("usd", v));
 
   const tick = z(7);
   const named = Boolean(c.legend) && series.length > 1;
   // One series is the card's own chart, whose labels say forecast; several need the key.
-  const forecastKey = anyForecast && series.length > 1;
+  const forecastKey = anyForecast && series.length > 1 && !series.some((s) => s.dashed);
   const legendH = named || forecastKey ? z(0.26) : 0;
   const subH = c.sublabels?.some(Boolean) ? z(0.14) : 0;
   const groupH = c.groups?.some(Boolean) ? z(0.24) : 0;
   const labelH = z(0.2) + subH + groupH;
-  const gutter = Math.max(z(0.42), ...ticks.map((v) => textW(axisText(v), tick) + z(0.1)));
-  const headroom = c.totals ? z(0.18) : z(0.08);
+  const rowH = z(0.2);
+  const rowsH = c.rows?.length ? z(0.08) + (c.rowsTitle ? z(0.18) : 0) + c.rows.length * rowH : 0;
+  const gutter = o.gutter ?? chartGutter(c, lines, z);
+  const totalsShown = Boolean(c.totals) && !lines && totals.some((t) => t !== 0);
+  const headroom = totalsShown ? z(0.18) : z(0.08);
   // A column below zero carries its figure under it, so the foot needs the same room as the head.
-  const footroom = c.totals && lo < 0 ? z(0.18) : 0;
-  const plot = { x: box.x + gutter, y: box.y + headroom, w: box.w - gutter, h: Math.max(z(0.6), box.h - headroom - footroom - labelH - legendH) };
-  const ys = (v: number) => plot.y + plot.h - ((v - bottom) / (top - bottom)) * plot.h;
-  const base = ys(0);
+  const footroom = totalsShown && totals.some((t) => t < 0) ? z(0.18) : 0;
+  const plot = { x: box.x + gutter, y: box.y + headroom, w: box.w - gutter, h: Math.max(z(0.5), box.h - headroom - footroom - labelH - rowsH - legendH) };
+  const ys = (v: number) => plot.y + plot.h - ((v - bottom) / (top - bottom || 1)) * plot.h;
 
-  for (const v of ticks) {
+  for (const v of axis.ticks) {
     const at = ys(v);
-    if (v !== 0) items.push({ kind: "line", x: plot.x, y: at, w: plot.w, h: 0, color: PANEL_INK.line, width: 0.5 });
-    text(box.x, at - z(0.07), gutter - z(0.08), z(0.14), [{ text: axisText(v), size: tick, color: PANEL_INK.muted }], { align: "right", valign: "middle" });
+    if (v !== 0 || lines) items.push({ kind: "line", x: plot.x, y: at, w: plot.w, h: 0, color: PANEL_INK.line, width: 0.5 });
+    text(box.x, at - z(0.07), gutter - z(0.08), z(0.14), [{ text: axis.text(v), size: tick, color: PANEL_INK.muted }], { align: "right", valign: "middle" });
   }
 
   const slot = plot.w / n;
-  const clustered = !c.stacked && series.length > 1;
-  const groupW = slot * (clustered ? 0.84 : 0.66);
-  const bw = clustered ? groupW / series.length : groupW;
-  c.labels.forEach((label, i) => {
-    const sx = plot.x + i * slot + (slot - groupW) / 2;
-    // Clustered, the year's columns sit side by side and centred, with no gap for a series it lacks.
-    const present = series.filter((s) => val(s.values[i]) !== 0);
-    const cx0 = plot.x + i * slot + (slot - bw * present.length) / 2;
-    let acc = 0;
-    series.forEach((s) => {
-      const v = val(s.values[i]);
-      if (!v) return;
-      const x0 = clustered ? cx0 + present.indexOf(s) * bw : sx;
-      const cw = clustered ? bw * 0.86 : bw;
-      const from = c.stacked ? acc : 0;
-      acc = c.stacked ? acc + v : v;
-      const y0 = ys(Math.max(from, acc));
-      const h = Math.abs(ys(from) - ys(acc));
-      // A forecast is outlined and dashed, as the page draws it; among several series it keeps a light fill so each still reads.
-      if (isForecast(i)) items.push({ kind: "frame", x: x0, y: y0, w: cw, h, color: s.color, width: 1.25, dashed: true, ...(series.length > 1 ? { fill: s.color, opacity: 0.28 } : {}) });
-      else items.push({ kind: "rect", x: x0, y: y0, w: cw, h, color: s.color });
+  const centre = (i: number) => plot.x + (i + 0.5) * slot;
+  if (lines) {
+    // Each series through its periods' centres; a stretch into a forecast period (or a forecast series) dashed, a gap where a value is missing.
+    for (const s of series) {
+      let prev: { x: number; y: number } | null = null;
+      c.labels.forEach((_, i) => {
+        const v = s.values[i];
+        if (!known(v)) {
+          prev = null;
+          return;
+        }
+        const pt = { x: centre(i), y: ys(v) };
+        if (prev) items.push({ kind: "seg", x1: prev.x, y1: prev.y, x2: pt.x, y2: pt.y, color: s.color, width: 1.75, ...(isForecast(i) || s.dashed ? { dashed: true } : {}) });
+        else if (!known(s.values[i + 1])) items.push({ kind: "rect", x: pt.x - z(0.03), y: pt.y - z(0.03), w: z(0.06), h: z(0.06), color: s.color });
+        prev = pt;
+      });
+    }
+  } else {
+    const clustered = !c.stacked && series.length > 1;
+    const groupW = slot * (clustered ? 0.84 : 0.66);
+    const bw = clustered ? groupW / series.length : groupW;
+    c.labels.forEach((_, i) => {
+      const sx = plot.x + i * slot + (slot - groupW) / 2;
+      // Clustered, the period's columns sit side by side and centred, with no gap for a series it lacks.
+      const present = series.filter((s) => val(s.values[i]) !== 0);
+      const cx0 = plot.x + i * slot + (slot - bw * present.length) / 2;
+      let acc = 0;
+      series.forEach((s) => {
+        const v = val(s.values[i]);
+        if (!v) return;
+        const x0 = clustered ? cx0 + present.indexOf(s) * bw : sx;
+        const cw = clustered ? bw * 0.86 : bw;
+        const from = c.stacked ? acc : 0;
+        acc = c.stacked ? acc + v : v;
+        const y0 = ys(Math.max(from, acc));
+        const h = Math.abs(ys(from) - ys(acc));
+        // A forecast is outlined and dashed, as the page draws it; among several series it keeps a light fill so each still reads.
+        if (isForecast(i) || s.dashed) items.push({ kind: "frame", x: x0, y: y0, w: cw, h, color: s.color, width: 1.25, dashed: true, ...(series.length > 1 ? { fill: s.color, opacity: 0.28 } : {}) });
+        else items.push({ kind: "rect", x: x0, y: y0, w: cw, h, color: s.color });
+      });
+      // The total centred in the column's own slot.
+      if (totalsShown && totals[i] > 0)
+        text(plot.x + i * slot, ys(totals[i]) - z(0.17), slot, z(0.15), [{ text: valueText(totals[i]), size: z(7.5) }], { align: "center", valign: "bottom" });
+      else if (totalsShown && totals[i] < 0)
+        text(plot.x + i * slot, ys(totals[i]) + z(0.02), slot, z(0.15), [{ text: valueText(totals[i]), size: z(7.5) }], { align: "center" });
     });
-    // The total and the period each centred in the column's own slot.
-    if (c.totals && totals[i] > 0)
-      text(plot.x + i * slot, ys(totals[i]) - z(0.17), slot, z(0.15), [{ text: valueText(totals[i]), size: z(7.5) }], { align: "center", valign: "bottom" });
-    else if (c.totals && totals[i] < 0)
-      text(plot.x + i * slot, ys(totals[i]) + z(0.02), slot, z(0.15), [{ text: valueText(totals[i]), size: z(7.5) }], { align: "center" });
+    // The axis at zero, as the page draws its reference line.
+    items.push({ kind: "line", x: plot.x, y: ys(0), w: plot.w, h: 0, color: PANEL_INK.muted, width: 0.75 });
+  }
+
+  c.labels.forEach((label, i) => {
     const ly = plot.y + plot.h + footroom + z(0.04);
     text(plot.x + i * slot, ly, slot, z(0.15), [{ text: label, size: tick, color: PANEL_INK.muted }], { align: "center" });
     if (subH && c.sublabels?.[i]) text(plot.x + i * slot, ly + z(0.14), slot, z(0.13), [{ text: c.sublabels[i], size: z(6.5), color: PANEL_INK.muted }], { align: "center" });
   });
-  // The axis at zero, as the page draws its reference line.
-  items.push({ kind: "line", x: plot.x, y: base, w: plot.w, h: 0, color: PANEL_INK.muted, width: 0.75 });
 
   // The groups (the years): each run of periods gets its name under it, with a divider between runs.
   if (groupH && c.groups) {
@@ -469,8 +536,30 @@ function placeColumns(c: NonNullable<Panel["columns"]>, box: { x: number; y: num
     }
   }
 
+  // The data table under the chart: a row per series, its name in the gutter, a cell under each period.
+  if (rowsH && c.rows) {
+    let ry = plot.y + plot.h + footroom + labelH + z(0.08);
+    if (c.rowsTitle) {
+      text(box.x, ry, box.w, z(0.16), [{ text: c.rowsTitle.toUpperCase(), size: z(6.5), bold: true, color: PANEL_INK.muted }], { spaced: true, valign: "middle" });
+      ry += z(0.18);
+    }
+    for (const r of c.rows) {
+      items.push({ kind: "line", x: box.x, y: ry, w: box.w, h: 0, color: PANEL_INK.line, width: 0.5 });
+      const at = r.color ? z(0.16) : 0;
+      if (r.color) items.push({ kind: "rect", x: box.x, y: ry + rowH / 2 - z(0.045), w: z(0.09), h: z(0.09), color: r.color });
+      text(box.x + at, ry, gutter - at - z(0.06), rowH, [{ text: r.label, size: z(7.5) }], { valign: "middle" });
+      r.cells.slice(0, n).forEach((cell, i) => {
+        if (cell === "" || cell === null) return;
+        const runs: PanelRun[] = typeof cell === "string" ? [{ text: cell, size: z(7.5) }] : changeRuns(cell.change, cell.tone, undefined, z(7.5));
+        text(plot.x + i * slot, ry, slot, rowH, runs, { align: "center", valign: "middle" });
+      });
+      ry += rowH;
+    }
+    items.push({ kind: "line", x: box.x, y: ry, w: box.w, h: 0, color: PANEL_INK.line, width: 0.5 });
+  }
+
   if (legendH) {
-    const ly = plot.y + plot.h + footroom + labelH + z(0.07);
+    const ly = plot.y + plot.h + footroom + labelH + rowsH + z(0.07);
     const m = z(0.1);
     const size = z(7.5);
     let lx = plot.x;
@@ -479,11 +568,23 @@ function placeColumns(c: NonNullable<Panel["columns"]>, box: { x: number; y: num
       text(lx + m + z(0.06), ly - z(0.02), textW(name, size) + z(0.1), z(0.15), [{ text: name, size }], { valign: "middle" });
       lx += m + z(0.06) + textW(name, size) + z(0.22);
     };
-    if (named) for (const s of series) key(s.name, () => items.push({ kind: "rect", x: lx, y: ly, w: m, h: m, color: s.color }));
+    if (named)
+      for (const s of series)
+        key(s.name, () =>
+          lines
+            ? items.push({ kind: "seg", x1: lx, y1: ly + m / 2, x2: lx + m, y2: ly + m / 2, color: s.color, width: 1.75, ...(s.dashed ? { dashed: true } : {}) })
+            : s.dashed
+              ? items.push({ kind: "frame", x: lx, y: ly, w: m, h: m, color: s.color, width: 0.75, dashed: true, fill: s.color, opacity: 0.28 })
+              : items.push({ kind: "rect", x: lx, y: ly, w: m, h: m, color: s.color }),
+        );
     if (forecastKey)
-      key("Forecast", () => items.push({ kind: "frame", x: lx, y: ly, w: m, h: m, color: PANEL_INK.muted, width: 0.75, dashed: true }));
+      key("Forecast", () =>
+        lines
+          ? items.push({ kind: "seg", x1: lx, y1: ly + m / 2, x2: lx + m, y2: ly + m / 2, color: PANEL_INK.muted, width: 1.25, dashed: true })
+          : items.push({ kind: "frame", x: lx, y: ly, w: m, h: m, color: PANEL_INK.muted, width: 0.75, dashed: true }),
+      );
   }
-  return plot.y + plot.h + footroom + labelH + legendH;
+  return plot.y + plot.h + footroom + labelH + rowsH + legendH;
 }
 
 /**
@@ -498,15 +599,21 @@ function placeDonut(
   z: (n: number) => number,
   items: PanelItem[],
   tall: (s: string, size: number, cw: number) => number,
+  bottom = Infinity,
 ): number {
   const text = (tx: number, ty: number, tw: number, h: number, runs: PanelRun[], o: Partial<Extract<PanelItem, { kind: "text" }>> = {}) =>
     items.push({ kind: "text", x: tx, y: ty, w: tw, h, runs, ...o });
   const slices = d.slices.filter((s) => Number.isFinite(s.value) && s.value > 0);
   const total = slices.reduce((a, s) => a + s.value, 0) || 1;
-  const D = Math.min(z(1.35), w * 0.38);
+  const share = (s: { value: number }) => `${Math.round((s.value / total) * 100)}%`;
+  // The key under the ring: a table that ends at the panel's foot, the ring as large as the rest allows.
+  const below = Boolean(d.keyBelow) && Number.isFinite(bottom);
+  const rowH = z(0.24);
+  const tableH = below ? slices.length * rowH : 0;
+  const D = below ? Math.max(z(1.0), Math.min(w * 0.7, bottom - y - tableH - z(0.3))) : Math.min(z(1.35), w * 0.38);
   const r = D / 2;
-  const cx = x + r;
-  const cy = y + r;
+  const cx = below ? x + w / 2 : x + r;
+  const cy = below ? y + (bottom - tableH - z(0.3) - y) / 2 : y + r;
   let a = 0;
   for (const s of slices) {
     const sweep = (s.value / total) * 360;
@@ -516,8 +623,26 @@ function placeDonut(
   }
   if (d.center) {
     const hole = r * 1.2;
-    text(cx - hole / 2, cy - z(0.16), hole, z(0.19), [{ text: d.center.value, size: z(10), bold: true }], { align: "center", valign: "bottom" });
-    if (d.center.label) text(cx - hole / 2, cy + z(0.03), hole, z(0.14), [{ text: d.center.label, size: z(6.5), color: PANEL_INK.muted }], { align: "center" });
+    // The figure in the hole grows with the ring, up to half again its usual size.
+    const g = Math.min(1.5, Math.max(1, D / z(1.35)));
+    text(cx - hole / 2, cy - z(0.16) * g, hole, z(0.19) * g, [{ text: d.center.value, size: z(10) * g, bold: true }], { align: "center", valign: "bottom" });
+    if (d.center.label) text(cx - hole / 2, cy + z(0.03) * g, hole, z(0.14) * g, [{ text: d.center.label, size: z(6.5) * g, color: PANEL_INK.muted }], { align: "center" });
+  }
+  if (below) {
+    const size = z(8);
+    const shareW = z(0.42);
+    const figW = slices.some((s) => s.figure) ? z(0.7) : 0;
+    let ky = bottom - tableH;
+    for (const s of slices) {
+      items.push({ kind: "line", x, y: ky, w, h: 0, color: PANEL_INK.line, width: 0.5 });
+      items.push({ kind: "rect", x, y: ky + rowH / 2 - z(0.05), w: z(0.1), h: z(0.1), color: s.color });
+      text(x + z(0.18), ky, w - z(0.18) - figW - shareW, rowH, [{ text: s.name, size }], { valign: "middle" });
+      if (s.figure) text(x + w - shareW - figW, ky, figW, rowH, [{ text: s.figure, size, color: PANEL_INK.muted }], { align: "right", valign: "middle" });
+      text(x + w - shareW, ky, shareW, rowH, [{ text: share(s), size, bold: true }], { align: "right", valign: "middle" });
+      ky += rowH;
+    }
+    items.push({ kind: "line", x, y: ky, w, h: 0, color: PANEL_INK.line, width: 0.5 });
+    return bottom;
   }
   // The key: each row as tall as its name wraps, the block centred on the ring.
   const kx = x + D + z(0.22);
@@ -532,7 +657,7 @@ function placeDonut(
   for (const { s, h } of rows) {
     items.push({ kind: "rect", x: kx, y: ky + z(0.04), w: z(0.1), h: z(0.1), color: s.color });
     text(kx + z(0.16), ky, nameW, h, [{ text: s.name, size }]);
-    text(kx + kw - shareW, ky, shareW, z(0.17), [{ text: `${Math.round((s.value / total) * 100)}%`, size, bold: true }], { align: "right" });
+    text(kx + kw - shareW, ky, shareW, z(0.17), [{ text: share(s), size, bold: true }], { align: "right" });
     ky += h;
   }
   return y + Math.max(D, keyH) + z(0.12);
@@ -653,7 +778,7 @@ function placeAt(
       if (p.detail) text(x, y, w, detailH, [{ text: p.detail, size: z(8), color: PANEL_INK.muted }]);
       y += detailH + z(0.04);
     }
-    if (p.donut?.slices.some((s) => s.value > 0)) y = placeDonut(p.donut, x, y + z(0.06), w, z, items, tall);
+    if (p.donut?.slices.some((s) => s.value > 0)) y = placeDonut(p.donut, x, y + z(0.06), w, z, items, tall, box.y + box.h);
     if (p.lede) {
       const h = tall(p.lede, z(11.5), w);
       text(x, y, w, h, [{ text: p.lede, size: z(11.5) }]);
@@ -806,17 +931,21 @@ function placeAt(
       const n = cols.length;
       // The label column takes what the others leave: wide beside two or three numbers, narrower beside six.
       const first = n > 1 ? w * (n <= 3 ? 0.46 : n <= 5 ? 0.34 : 0.26) : w;
-      const cw = n > 1 ? (w - first) / (n - 1) : 0;
+      // A column with bars in it (the page's bar beside a figure) gets more room than a plain figure.
+      const barred = (k: number) => p.table!.rows.some((r) => ((c) => typeof c === "object" && "text" in c && Boolean(c.bar))(r.cells[k - 1]));
+      const weight = cols.map((_, k): number => (k === 0 ? 0 : barred(k) ? 1.75 : 1));
+      const unit = n > 1 ? (w - first) / weight.reduce((a, b) => a + b, 0) : 0;
+      const cws = weight.map((wt) => wt * unit);
       const pad = z(0.06);
-      const colX = (c: number) => (c === 0 ? x : x + first + (c - 1) * cw);
+      const colX = (c: number) => (c === 0 ? x : x + first + cws.slice(1, c).reduce((a, b) => a + b, 0));
       const size = z(9);
       const rowH = z(0.25);
-      const headH = Math.max(z(0.26), tall(cols.slice(1).reduce((a, c) => (c.length > a.length ? c : a), ""), label, cw - pad) + z(0.08));
+      const headH = Math.max(z(0.26), ...cols.slice(1).map((c, k) => tall(c, label, cws[k + 1] - pad) + z(0.08)));
       y += z(0.04);
       // The page's header band: grey, a hairline under it, the heads in small capitals.
       items.push({ kind: "rect", x, y, w, h: headH, color: PANEL_INK.band });
       cols.forEach((c, k) =>
-        text(colX(k) + (k ? 0 : pad), y, (k ? cw : first) - pad, headH, [{ text: c.toUpperCase(), size: label, bold: true, color: PANEL_INK.muted }], {
+        text(colX(k) + (k ? 0 : pad), y, (k ? cws[k] : first) - pad, headH, [{ text: c.toUpperCase(), size: label, bold: true, color: PANEL_INK.muted }], {
           spaced: true,
           align: k ? "right" : "left",
           valign: "middle",
@@ -830,6 +959,7 @@ function placeAt(
         text(x + pad + at, y, first - pad - at - 0.04, rowH, [{ text: row.label, size }], { valign: "middle" });
         row.cells.forEach((c, k) => {
           const cx = colX(k + 1);
+          const cw = cws[k + 1];
           if (typeof c !== "string" && "spark" in c) {
             // Eight quarters as small bars around a zero line, the latest solid, as the page's Spark.
             const vals = c.spark;
@@ -857,6 +987,13 @@ function placeAt(
               : "change" in c
                 ? changeRuns(c.change, c.tone, c.period, size)
                 : [{ text: c.text, size, bold: c.bold, color: c.muted ? PANEL_INK.muted : undefined }];
+          if (typeof c !== "string" && "text" in c && c.bar) {
+            // The page's trackless bar ahead of the figure: a fixed track, the bar ending at its right edge.
+            const figW = Math.min(cw * 0.5, textW("$000.0B", size) + z(0.04));
+            const track = Math.max(z(0.2), cw - pad - figW - z(0.1));
+            const bwid = Math.max(0.02, track * Math.min(1, c.bar.share));
+            items.push({ kind: "rect", x: cx + track - bwid, y: y + rowH / 2 - z(0.05), w: bwid, h: z(0.1), color: c.bar.color });
+          }
           if (typeof c !== "string" && "marker" in c && c.marker) {
             const tw2 = (c.text.length * size * 0.6) / 72;
             items.push({ kind: "rect", x: cx + cw - pad - tw2 - z(0.14), y: y + rowH / 2 - z(0.045), w: z(0.09), h: z(0.09), color: c.marker });
@@ -912,8 +1049,26 @@ function placeAt(
     }
     // The column chart takes what the panel has left, above any tiles along its foot.
     const tilesH = p.tiles?.length ? tilesHeight(p.tiles, z) + z(0.12) : 0;
-    if (p.columns?.labels.length && p.columns.series.length) {
-      y = placeColumns(p.columns, { x, y: y + z(0.04), w, h: bottom - y - z(0.04) - tilesH }, z, items);
+    // Columns over a line chart (sales by region over their growth) share the room and the axis gutter, so the periods line up.
+    const hasCols = Boolean(p.columns?.labels.length && p.columns.series.length);
+    const hasLines = Boolean(p.lines?.labels.length && p.lines.series.length);
+    const gutter = hasCols && hasLines ? Math.max(chartGutter(p.columns!, false, z), chartGutter(p.lines!, true, z)) : undefined;
+    const room = bottom - y - z(0.04) - tilesH;
+    if (hasCols) y = placeChart(p.columns!, { x, y: y + z(0.04), w, h: hasLines ? room * 0.56 : room }, z, items, { gutter });
+    if (hasLines) {
+      const l = p.lines!;
+      y += hasCols ? z(0.14) : z(0.04);
+      if (l.title) {
+        if (hasCols || p.figure) rule(x, y - z(0.06));
+        text(x, y, w, z(0.2), [{ text: l.title, size: z(10), bold: true }]);
+        y += z(0.21);
+      }
+      if (l.detail) {
+        const h = tall(l.detail, z(8));
+        text(x, y, w, h, [{ text: l.detail, size: z(8), color: PANEL_INK.muted }]);
+        y += h + z(0.04);
+      }
+      y = placeChart(l, { x, y, w, h: bottom - y - tilesH }, z, items, { lines: true, gutter });
     }
     if (p.tiles?.length) y = placeTiles(p.tiles, x, y + z(0.12), w, z, items);
     if (sparkH && p.spark && p.spark.values.length > 1) {

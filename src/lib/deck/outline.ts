@@ -437,7 +437,7 @@ export interface PanelRow {
  */
 export type PanelCell =
   | string
-  | { text: string; bold?: boolean; muted?: boolean; marker?: string }
+  | { text: string; bold?: boolean; muted?: boolean; marker?: string; bar?: { share: number; color: string } }
   | { change: string; tone?: PanelTone; period?: string }
   | { spark: (number | null)[]; color?: string };
 
@@ -518,7 +518,8 @@ export interface Panel {
    */
   columns?: {
     labels: string[];
-    series: { name: string; color: string; values: (number | null)[] }[];
+    /** `dashed` draws a whole series as a forecast: WSTS's quarterly forecast beside the reported quarters. */
+    series: { name: string; color: string; values: (number | null)[]; dashed?: boolean }[];
     stacked?: boolean;
     forecast?: boolean[];
     totals?: boolean;
@@ -529,9 +530,27 @@ export interface Panel {
     sublabels?: string[];
     /** Each period's group, such as its year: runs of one group get one label under them, divided as the page divides them. */
     groups?: string[];
+    /** A data table under the chart, one cell under each period: each region's growth under the years. Names the series in place of a legend. */
+    rows?: { label: string; color?: string; cells: (string | { change: string; tone?: PanelTone })[] }[];
+    /** The table's heading, in small capitals over it. */
+    rowsTitle?: string;
   };
-  /** A donut with its key beside it (each slice's colour, name and share), and a figure in its centre. */
-  donut?: { slices: { name: string; value: number; color: string }[]; center?: { value: string; label?: string } };
+  /**
+   * A line chart in the same form as columns (a line per series through each period, gaps where a
+   * value is missing, forecast stretches dashed), with its own heading and note over it. Under
+   * columns it shares the panel and the axis gutter: sales by region over each region's growth.
+   */
+  lines?: NonNullable<Panel["columns"]> & { title?: string; detail?: string };
+  /**
+   * A donut with its key beside it (each slice's colour, name and share), and a figure in its centre.
+   * With `keyBelow`, the ring grows to fill the panel and the key runs under it as a table, giving
+   * each slice's `figure` (its value as written) beside its share.
+   */
+  donut?: {
+    slices: { name: string; value: number; color: string; figure?: string }[];
+    center?: { value: string; label?: string };
+    keyBelow?: boolean;
+  };
   /** Figures in a row along the panel's foot, each with its label in capitals: the card's figures under its chart. */
   tiles?: { label: string; value: string; change?: string; tone?: PanelTone; period?: string; note?: string }[];
 }

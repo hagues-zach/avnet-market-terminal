@@ -34,7 +34,7 @@ export const PAGE_HOOKUPS: PageHookups[] = [
     ids: ["billings", "wsts", "gartner-forecast", "code-map", "tam-sam-som"],
     files: ["src/components/share/sections.tsx"],
   },
-  { href: "/tam", title: "TAM, SAM and SOM", ids: ["billings", "code-map", "tam-sam-som"], files: ["src/components/tam/sections.tsx"] },
+  { href: "/tam", title: "TAM, SAM and SOM", ids: ["billings", "code-map", "tam-sam-som", "wsts", "gartner-forecast"], files: ["src/components/tam/sections.tsx"] },
   {
     href: "/supply-chain",
     title: "Supply Chain",

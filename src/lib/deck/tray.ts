@@ -62,10 +62,34 @@ const PanelRowSchema = z.object({
 const ScatterAxisSchema = z.object({ label: text(60), format: z.enum(["pct", "growth"]), min: z.number(), max: z.number() });
 const PanelCellSchema = z.union([
   text(40),
-  z.object({ text: text(40), bold: z.boolean().optional(), muted: z.boolean().optional(), marker: Hex.optional() }),
+  z.object({
+    text: text(40),
+    bold: z.boolean().optional(),
+    muted: z.boolean().optional(),
+    marker: Hex.optional(),
+    bar: z.object({ share: z.number().min(0).max(1), color: Hex }).optional(),
+  }),
   z.object({ change: text(40), tone: Tone.optional(), period: text(20).optional() }),
   z.object({ spark: z.array(z.number().nullable()).max(16), color: Hex.optional() }),
 ]);
+
+/** Columns or lines over periods (Panel.columns, Panel.lines). */
+const ChartSpecSchema = z.object({
+  labels: z.array(text(20)).max(12),
+  series: z.array(z.object({ name: text(80), color: Hex, values: z.array(z.number().nullable()).max(12), dashed: z.boolean().optional() })).min(1).max(6),
+  stacked: z.boolean().optional(),
+  forecast: z.array(z.boolean()).max(12).optional(),
+  totals: z.boolean().optional(),
+  legend: z.boolean().optional(),
+  unit: z.enum(["usd", "pct"]).optional(),
+  sublabels: z.array(text(20)).max(12).optional(),
+  groups: z.array(text(12)).max(12).optional(),
+  rows: z
+    .array(z.object({ label: text(40), color: Hex.optional(), cells: z.array(z.union([text(20), z.object({ change: text(20), tone: Tone.optional() })])).max(12) }))
+    .max(8)
+    .optional(),
+  rowsTitle: text(60).optional(),
+});
 
 export const PreviewSchema = z.object({
   headline: text(240),
@@ -116,23 +140,13 @@ export const PreviewSchema = z.object({
           .optional(),
         spark: z.object({ label: text(60), values: z.array(z.number()).max(16), color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional() }).optional(),
         width: z.number().min(0.25).max(4).optional(),
-        columns: z
-          .object({
-            labels: z.array(text(20)).max(12),
-            series: z.array(z.object({ name: text(80), color: Hex, values: z.array(z.number().nullable()).max(12) })).min(1).max(6),
-            stacked: z.boolean().optional(),
-            forecast: z.array(z.boolean()).max(12).optional(),
-            totals: z.boolean().optional(),
-            legend: z.boolean().optional(),
-            unit: z.enum(["usd", "pct"]).optional(),
-            sublabels: z.array(text(20)).max(12).optional(),
-            groups: z.array(text(12)).max(12).optional(),
-          })
-          .optional(),
+        columns: ChartSpecSchema.optional(),
+        lines: ChartSpecSchema.extend({ title: text(80).optional(), detail: text(200).optional() }).optional(),
         donut: z
           .object({
-            slices: z.array(z.object({ name: text(80), value: z.number().min(0), color: Hex })).min(1).max(8),
+            slices: z.array(z.object({ name: text(80), value: z.number().min(0), color: Hex, figure: text(20).optional() })).min(1).max(8),
             center: z.object({ value: text(20), label: text(30).optional() }).optional(),
+            keyBelow: z.boolean().optional(),
           })
           .optional(),
         tiles: z

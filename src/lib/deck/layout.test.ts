@@ -447,6 +447,125 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   const down = growth([0.12, 0.05, -0.08, -0.15, -0.1, 0.02, 0.09, 0.14]);
   inside(down, "growth with a contraction");
   assert.ok(said(down).includes("−20%") && said(down).includes("−15.0%"), "the axis and the figure go below zero");
+
+  // The TAM slides: sales stacked by year over each part's growth as lines, on one gutter.
+  const years7 = ["2023", "2024", "2025", "2026", "2027", "2028", "2029"];
+  const fc = years7.map((y) => Number(y) > 2025);
+  const split = layoutPanels(
+    [
+      {
+        columns: {
+          labels: years7,
+          series: [
+            { name: "Asia-Pacific", color: "#4273B8", values: [285e9, 343e9, 440e9, 561e9, 621e9, 673e9, 718e9] },
+            { name: "Americas", color: "#E88320", values: [116e9, 134e9, 170e9, 219e9, 248e9, 277e9, 305e9] },
+          ],
+          stacked: true,
+          forecast: fc,
+          totals: true,
+          legend: true,
+        },
+        lines: {
+          title: "Each region's growth on a year ago",
+          labels: years7,
+          series: [
+            { name: "Asia-Pacific", color: "#4273B8", values: [null, 0.2, 0.28, 0.27, 0.11, 0.08, 0.07] },
+            { name: "Americas", color: "#E88320", values: [null, 0.16, 0.26, 0.29, 0.13, 0.12, 0.1] },
+          ],
+          forecast: fc,
+          unit: "pct",
+        },
+      },
+    ],
+    box,
+  );
+  inside(split, "columns over lines");
+  const segs = split.filter((it) => it.kind === "seg" && it.width > 1.5);
+  assert.equal(segs.length, 2 * 5, "each line joins its six years, with no stretch into the empty first year");
+  assert.equal(segs.filter((it) => it.kind === "seg" && it.dashed).length, 2 * 4, "the stretches into forecast years are dashed");
+  const yearX = (label: string) => split.filter((it) => it.kind === "text" && it.runs[0]?.text === label).map((it) => itemBounds(it).x.toFixed(3));
+  assert.equal(new Set(yearX("2026")).size, 1, "the line chart's years sit under the columns' years");
+  const colBottom = Math.max(...split.filter((it) => it.kind === "rect" && it.h > 0.2).map((it) => itemBounds(it).y + itemBounds(it).h));
+  const firstSeg = Math.min(...segs.map((it) => itemBounds(it).y));
+  assert.ok(firstSeg > colBottom, "the growth lines sit under the columns");
+
+  // The TAM slides now: a growth table under the columns, each figure under its year, beside a donut.
+  const withRows = layoutPanels(
+    [
+      {
+        width: 1.75,
+        columns: {
+          labels: years7,
+          series: [
+            { name: "Asia-Pacific", color: "#4273B8", values: [285e9, 343e9, 440e9, 561e9, 621e9, 673e9, 718e9] },
+            { name: "Americas", color: "#E88320", values: [116e9, 134e9, 170e9, 219e9, 248e9, 277e9, 305e9] },
+          ],
+          stacked: true,
+          forecast: fc,
+          totals: true,
+          rowsTitle: "Growth on a year ago",
+          rows: [
+            { label: "Asia-Pacific", color: "#4273B8", cells: ["", { change: "+20.4%", tone: "good" }, { change: "+28.3%", tone: "good" }, "+27.5%", "+10.7%", "+8.4%", "+6.7%"] },
+            { label: "Americas", color: "#E88320", cells: ["", { change: "+15.5%", tone: "good" }, "+26.9%", "+28.8%", "+13.2%", "+11.7%", "+10.1%"] },
+          ],
+        },
+      },
+      {
+        title: "2025 split",
+        donut: {
+          slices: [
+            { name: "Asia-Pacific", value: 440, color: "#4273B8", figure: "$440B" },
+            { name: "Americas", value: 170, color: "#E88320", figure: "$170B" },
+          ],
+          center: { value: "$610B", label: "2025" },
+          keyBelow: true,
+        },
+      },
+    ],
+    box,
+  );
+  inside(withRows, "columns with a growth table, beside a donut");
+  const midX = (text: string) => {
+    const it = withRows.find((x) => x.kind === "text" && x.runs.map((r) => r.text).join("").endsWith(text));
+    assert.ok(it, `"${text}" is drawn`);
+    const b = itemBounds(it);
+    return b.x + b.w / 2;
+  };
+  assert.ok(Math.abs(midX("28.3%") - midX("2025")) < 0.02, "a growth figure sits under its year");
+  assert.ok(Math.abs(midX("10.1%") - midX("2029")) < 0.02, "the last year's figure too");
+  assert.ok(said(withRows).includes("GROWTH ON A YEAR AGO") || said(withRows).includes("Growth on a year ago"), "the table has its title");
+  const rowsTop = Math.min(...withRows.filter((it) => it.kind === "text" && it.runs.map((r) => r.text).join("").endsWith("20.4%")).map((it) => itemBounds(it).y));
+  const barsBottom = Math.max(...withRows.filter((it) => it.kind === "rect" && it.h > 0.2).map((it) => itemBounds(it).y + itemBounds(it).h));
+  assert.ok(rowsTop > barsBottom, "the table sits under the columns");
+  const ring = withRows.find((it) => it.kind === "arc");
+  assert.ok(ring && ring.kind === "arc" && ring.r > 0.9, "the donut grows to fill its side");
+  assert.ok(said(withRows).includes("$440B") && said(withRows).includes("72%"), "the key gives each slice's value and share");
+  const keyRow = withRows.find((it) => it.kind === "text" && it.runs[0]?.text === "$170B")!;
+  assert.ok(itemBounds(keyRow).y > ring.cy + ring.r, "the key sits under the ring");
+  assert.ok(Math.abs(itemBounds(keyRow).y + itemBounds(keyRow).h - (box.y + box.h)) < 0.01, "the key ends at the panel's foot");
+
+  // A table cell with a bar: the bar ends ahead of its figure, longest for the largest.
+  const table = layoutPanels(
+    [
+      {
+        table: {
+          columns: ["Category", "2025 market", "Share"],
+          rows: [
+            { label: "Logic", cells: [{ text: "$295.9B", bar: { share: 1, color: "#D2D2D2" } }, "38.3%"] },
+            { label: "Sensors", cells: [{ text: "$22.2B", bar: { share: 0.075, color: "#D2D2D2" } }, "2.9%"] },
+          ],
+        },
+      },
+    ],
+    box,
+  );
+  inside(table, "table with bars");
+  const cellBars = table.filter((it) => it.kind === "rect" && it.color === "#D2D2D2");
+  assert.equal(cellBars.length, 2);
+  const [big, small] = cellBars.map(itemBounds);
+  assert.ok(big.w > small.w * 5 && Math.abs(big.x + big.w - (small.x + small.w)) < 1e-6, "bars share a right edge and scale with the value");
+  const fig = table.find((it) => it.kind === "text" && it.runs[0]?.text === "$295.9B")!;
+  assert.ok(itemBounds(fig).x + itemBounds(fig).w > big.x + big.w, "the figure sits to the right of its bar");
 }
 
 console.log("layout.test.ts: ok");
