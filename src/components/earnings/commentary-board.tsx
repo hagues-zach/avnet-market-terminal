@@ -502,20 +502,8 @@ export function CommentaryBoard({ s }: { s: GridSummary }) {
           title="Guidance this season"
           subtitle={`How many releases did each, ${q.label}`}
           footer={source}
-          deck={panelsSlide({
-            key: `earnings:said-guidance-${q.key}`,
-            title: `Guidance this season: ${q.label}`,
-            text: "How many releases did each. “Gave an outlook” is ordinary quarterly guidance, with no earlier figure to raise or lower.",
-            panels: [
-              { kicker: "What they did with guidance", rows: barRows(DIRECTIONS.map((k) => ({ label: GUIDANCE_WORD[k], value: guidance.direction[k] ?? 0 }))) },
-              {
-                kicker: "The outlook against the quarter reported",
-                rows: barRows(TONES.map((t) => ({ label: `${TONE_GLYPH[t]} ${TONE_WORD[t]}`, value: guidance.tone[t], color: TONE_BAR[t] }))),
-              },
-            ],
-            source: SOURCE,
-            period: q.label,
-          })}
+          // Read on the page only: the user took it out of the deck.
+          deck={null}
         >
           <div className="space-y-4">
             <Bars rows={DIRECTIONS.map((k) => ({ label: GUIDANCE_WORD[k], value: guidance.direction[k] ?? 0 }))} />
@@ -531,17 +519,8 @@ export function CommentaryBoard({ s }: { s: GridSummary }) {
           title="Who mentioned distributors"
           subtitle={mentions.length ? `${mentions.length} ${mentions.length === 1 ? "mention" : "mentions"} in ${q.label}, ${named} naming Avnet or Arrow` : q.label}
           footer={source}
-          deck={
-            mentions.length
-              ? linesSlide({
-                  key: `earnings:said-distributors-${q.key}`,
-                  title: `Who mentioned distributors: ${q.label}`,
-                  lines: mentions.map((m) => `${s.companies[m.slug]?.name ?? m.slug}: ${m.quote ? `“${m.quote}”` : m.summary}`),
-                  source: SOURCE,
-                  period: q.label,
-                })
-              : null
-          }
+          // Read on the page only: the user took it out of the deck.
+          deck={null}
         >
           {mentions.length ? (
             <div className="space-y-3">
@@ -724,14 +703,4 @@ function clip(text: string, n: number): string {
 function halves<T>(xs: T[]): T[][] {
   const cut = Math.ceil(xs.length / 2);
   return xs.length > 4 ? [xs.slice(0, cut), xs.slice(cut)] : [xs];
-}
-
-/** The card's bars for the tone of the outlook: the hatched mixed bar as the warm grey between. */
-const TONE_BAR: Record<Tone, string> = { improving: TONE.i2, steady: TONE.steady, weakening: TONE.w2, mixed: "#B9A99B" };
-
-/** The card's bars as slide rows: each label and count, with its bar under it on a shared scale. */
-function barRows(rows: { label: string; value: number; color?: string }[]) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  // A count of none has no bar, rather than a stub.
-  return rows.map((r) => ({ title: r.label, value: String(r.value), ...(r.value > 0 ? { bar: { share: r.value / max, color: r.color ?? VIZ.benchmark } } : {}) }));
 }
