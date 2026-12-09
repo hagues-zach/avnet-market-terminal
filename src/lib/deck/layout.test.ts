@@ -846,6 +846,66 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   assert.ok(((it) => it.kind === "text" && it.runs[0].bold)(runOf("+30.0%")), "and its figures");
   assert.ok(child.kind === "text" && !child.runs[0].bold && !((it) => it.kind === "text" && it.runs[0].bold)(runOf("+61.0%")), "the group plain");
   assert.ok(itemBounds(child).x > itemBounds(total).x + 0.1, "the group set in under its total");
+
+  // A scatter's numbered dots for its key, and Avnet's name with its values, wide enough to read whole.
+  const sc = layoutPanels(
+    [
+      {
+        scatter: {
+          x: { label: "Growth", format: "growth", min: 0, max: 1 },
+          y: { label: "Margin", format: "pct", min: 0, max: 0.5 },
+          points: [
+            { x: 0.2, y: 0.3, color: "#8C8C8C", tag: "1" },
+            { x: 0.95, y: 0.05, color: "#41C363", strong: true, label: "Avnet +83.0%, 4.1%" },
+          ],
+        },
+      },
+    ],
+    box,
+  );
+  inside(sc, "scatter with a key");
+  assert.ok(sc.some((it) => it.kind === "text" && it.runs[0]?.text === "1"), "the crowd dot numbered");
+  const av = itemBounds(sc.find((it) => it.kind === "text" && it.runs[0]?.text.startsWith("Avnet"))!);
+  const avDot = itemBounds(sc.find((it) => it.kind === "dot" && it.color === "#41C363")!);
+  assert.ok(av.w > 0.9 && av.x + av.w <= avDot.x + 1e-6, "Avnet's label whole, turned left at the chart's right edge");
+
+  // A ranking's bars from the column's left, each figure at its bar's end.
+  const ranking = layoutPanels(
+    [
+      {
+        table: {
+          columns: ["Company", "Growth"],
+          align: ["left", "left"],
+          rows: [
+            { label: "1. Micron", cells: [{ text: "+379.3%", bar: { share: 1, color: "#8C8C8C", start: true } }] },
+            { label: "14. Avnet", marker: "#41C363", cells: [{ text: "+81.7%", bar: { share: 0.22, color: "#41C363", start: true } }] },
+          ],
+        },
+      },
+    ],
+    box,
+  );
+  inside(ranking, "ranking");
+  const rb = ranking.filter((it) => it.kind === "rect" && (it.color === "#8C8C8C" || (it.color === "#41C363" && itemBounds(it).w > 0.2))).map(itemBounds);
+  assert.ok(Math.abs(rb[0].x - rb[1].x) < 1e-6, "every bar starts at the same left edge");
+  const rankFig = itemBounds(ranking.find((it) => it.kind === "text" && it.runs[0]?.text === "+81.7%")!);
+  assert.ok(rankFig.x > rb[1].x + rb[1].w && rankFig.x - (rb[1].x + rb[1].w) < 0.12, "the figure just past its bar's end");
+
+  // A short table grows to use the slide, but never so far that a figure wraps onto a second line.
+  const moverRow = (name: string) => ({ label: name, cells: [{ text: "+126.5%", muted: true }, "+257.4%", { change: "+130.9 pts", tone: "good" as const }] });
+  const movers2 = layoutPanels(
+    ["Up the most", "Down the most"].map((kicker) => ({
+      kicker,
+      table: { columns: ["Company", "Before", "Now", "Change"], widths: [1.75, 1.15, 1.2, 1.85], rows: ["Super Micro", "SiTime", "Vicor", "Navitas", "Lattice"].map(moverRow) },
+    })),
+    box,
+  );
+  inside(movers2, "movers tables");
+  for (const it of movers2) {
+    if (it.kind !== "text" || !it.runs[0]?.text.includes("pts")) continue;
+    const need = it.runs.reduce((a, r) => a + (r.text.length * r.size * 0.53) / 72, 0) * 1.15;
+    assert.ok(need <= it.w + 1e-6, "the change fits its column on one line");
+  }
 }
 
 console.log("layout.test.ts: ok");

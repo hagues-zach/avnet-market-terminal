@@ -67,7 +67,7 @@ const PanelCellSchema = z.union([
     bold: z.boolean().optional(),
     muted: z.boolean().optional(),
     marker: Hex.optional(),
-    bar: z.object({ share: z.number().min(0).max(1), color: Hex, track: z.boolean().optional() }).optional(),
+    bar: z.object({ share: z.number().min(0).max(1), color: Hex, track: z.boolean().optional(), start: z.boolean().optional() }).optional(),
     change: text(40).optional(),
     tone: Tone.optional(),
   }),
@@ -180,7 +180,7 @@ export const PreviewSchema = z.object({
           .object({
             x: ScatterAxisSchema,
             y: ScatterAxisSchema,
-            points: z.array(z.object({ x: z.number(), y: z.number(), color: Hex, strong: z.boolean().optional(), label: text(40).optional() })).max(150),
+            points: z.array(z.object({ x: z.number(), y: z.number(), color: Hex, strong: z.boolean().optional(), label: text(40).optional(), tag: text(3).optional() })).max(150),
             medians: z.object({ x: z.number().optional(), y: z.number().optional() }).optional(),
             note: text(120).optional(),
           })

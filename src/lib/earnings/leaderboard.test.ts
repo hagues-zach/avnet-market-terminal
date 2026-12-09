@@ -62,6 +62,16 @@ assert.deepEqual(rank(all, "inventoryDays").map((r) => r.company.slug), ["arrow"
 assert.ok(Math.abs(medianOf(growth)! - 0.2) < 1e-12);
 
 // Movers: biggest change first, companies without a quarter before left out.
-assert.deepEqual(movers(growth, "revenueYoY").map((r) => r.company.slug), ["avnet", "arrow"]);
+assert.deepEqual(movers(growth, "revenueYoY").up.map((r) => r.company.slug), ["avnet", "arrow"]);
+assert.deepEqual(movers(growth, "revenueYoY").down, []);
+// Up and down apart, each biggest first.
+const swing = [
+  { company: co("avnet"), change: 0.3 },
+  { company: co("arrow"), change: -0.5 },
+  { company: co("wesco"), change: 0.1 },
+  { company: co("texas-instruments"), change: -0.2 },
+] as unknown as Parameters<typeof movers>[0];
+assert.deepEqual(movers(swing, "revenueYoY").up.map((r) => r.company.slug), ["avnet", "wesco"]);
+assert.deepEqual(movers(swing, "revenueYoY").down.map((r) => r.company.slug), ["arrow", "texas-instruments"]);
 
 console.log("leaderboard: ok");

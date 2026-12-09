@@ -328,7 +328,10 @@ function placeScatter(s: NonNullable<Panel["scatter"]>, box: { x: number; y: num
   }
   items.push({ kind: "line", x: plot.x, y: plot.y + plot.h, w: plot.w, h: 0, color: PANEL_INK.muted, width: 0.75 });
   for (const v of axisTicks(s.x.min, s.x.max)) {
-    text(xs(v) - z(0.3), plot.y + plot.h + z(0.03), z(0.6), z(0.14), [{ text: axisText(s.x.format, v), size: tick, color: PANEL_INK.muted }], { align: "center" });
+    // Centred on its value, but a tick at either edge stays inside the chart, set flush to it.
+    const tx = Math.max(box.x, Math.min(xs(v) - z(0.3), box.x + box.w - z(0.6)));
+    const align = tx > xs(v) - z(0.3) ? "left" : tx < xs(v) - z(0.3) ? "right" : "center";
+    text(tx, plot.y + plot.h + z(0.03), z(0.6), z(0.14), [{ text: axisText(s.x.format, v), size: tick, color: PANEL_INK.muted }], { align });
   }
   caps(s.x.label, plot.x, plot.y + plot.h + z(0.2), plot.w, "right");
 
@@ -347,11 +350,16 @@ function placeScatter(s: NonNullable<Panel["scatter"]>, box: { x: number; y: num
     const size = pt.strong ? d * 1.3 : d;
     items.push({ kind: "dot", x: cx - size / 2, y: cy - size / 2, w: size, h: size, color: pt.color, ...(pt.strong ? {} : { opacity: 0.6 }) });
     if (pt.strong && pt.label) {
-      const right = cx < plot.x + plot.w - z(0.7);
-      text(right ? cx + size : cx - size - z(0.7), cy - z(0.08), z(0.7), z(0.16), [{ text: pt.label, size: z(8), bold: true, color: pt.color }], {
+      // Wide enough for a name and its values ("Avnet +83.0%, 4.1%"); on the left when the right edge is near.
+      const lw = Math.max(z(0.7), textW(pt.label, z(8)) + z(0.1));
+      const right = cx + size + lw <= plot.x + plot.w;
+      text(right ? cx + size : cx - size - lw, cy - z(0.08), lw, z(0.16), [{ text: pt.label, size: z(8), bold: true, color: pt.color }], {
         align: right ? "left" : "right",
         valign: "middle",
       });
+    } else if (pt.tag) {
+      // A crowd dot's number, matching its row in the key beside the chart.
+      text(cx + size * 0.55, cy - size * 0.55 - z(0.12), z(0.3), z(0.12), [{ text: pt.tag, size: z(6.5), bold: true, color: PANEL_INK.muted }], { valign: "bottom" });
     }
   }
   let end = plot.y + plot.h + z(0.2) + z(0.16);
@@ -814,7 +822,7 @@ function placeAt(
   k: number,
   /** Where every panel's small columns start, so they sit level across the row. */
   barsAt?: number,
-): { items: PanelItem[]; over: number; barsY: number[] } {
+): { items: PanelItem[]; over: number; barsY: number[]; wraps: boolean } {
   const z = (n: number) => n * k;
   const n = Math.max(1, panels.length);
   const gap = PANEL_GAP;
@@ -873,6 +881,8 @@ function placeAt(
   const rule = (x: number, y: number, width = 0.75) => items.push({ kind: "line", x, y, w, h: 0, color: PANEL_INK.line, width });
   let over = -Infinity;
   const barsY: number[] = [];
+  // Whether a table's figure (a value or a change) would wrap onto a second line: the slide stops growing before it does.
+  let wraps = false;
 
   panels.forEach((p, i) => {
     w = widths[i];
@@ -1182,6 +1192,11 @@ function placeAt(
                 : changeRuns(c.change, c.tone, c.period, size);
           // A total row is bold throughout, its change too, as the page sets the whole row.
           const runs = row.strong ? cellRuns.map((r) => ({ ...r, bold: true })) : cellRuns;
+          // A figure reads on one line; with room to spare, since browsers set it wider than textW reckons.
+          if ((typeof c !== "string" && !("text" in c && c.bar)) || (typeof c === "string" && /^[-+\u2212$]?\d/.test(c))) {
+            const one = runs.reduce((a, r) => a + textW(r.text, r.size), 0) * 1.15;
+            if (one > cw - 2 * pad - lead(k + 1)) wraps = true;
+          }
           if (typeof c !== "string" && "text" in c && c.bar?.track) {
             // The page's progress bar: the figure first, at the column's widest figure, then the bar on a grey track.
             const widest = Math.max(
@@ -1195,6 +1210,16 @@ function placeAt(
               if (c.bar.share > 0) items.push({ kind: "rect", x: bx, y: y + rowH / 2 - z(0.04), w: Math.max(0.01, track * c.bar.share), h: z(0.08), color: c.bar.color });
             }
             text(tx, y, widest + z(0.08), rowH, runs, { valign: "middle" });
+            return;
+          }
+          if (typeof c !== "string" && "text" in c && c.bar?.start) {
+            // A ranking's bar, as the page's ranked chart draws it: from the column's left, the figure at its end.
+            const figW = textW("+000.0%", size) + z(0.06);
+            const span = Math.max(z(0.2), cw - 2 * pad - figW);
+            const bx = cx + pad;
+            const bw = Math.max(0.01, span * Math.min(1, c.bar.share));
+            items.push({ kind: "rect", x: bx, y: y + rowH / 2 - z(0.06), w: bw, h: z(0.12), color: c.bar.color });
+            text(bx + bw + z(0.06), y, figW, rowH, runs, { valign: "middle" });
             return;
           }
           if (typeof c !== "string" && "text" in c && c.bar) {
@@ -1316,7 +1341,7 @@ function placeAt(
       over = Math.max(over, top + sparkH - bottom);
     } else over = Math.max(over, y - bottom);
   });
-  return { items, barsY, over };
+  return { items, barsY, over, wraps };
 }
 
 /**
@@ -1346,7 +1371,7 @@ export function layoutPanels(panels: Panel[], box: { x: number; y: number; w: nu
     for (let i = 0; i < 7; i++) {
       const mid = (lo + hi) / 2;
       const t = placePanels(panels, box, mid);
-      if (t.over <= -0.2) {
+      if (t.over <= -0.2 && !t.wraps) {
         lo = mid;
         r = t;
       } else hi = mid;

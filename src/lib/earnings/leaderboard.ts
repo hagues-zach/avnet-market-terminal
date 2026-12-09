@@ -155,13 +155,14 @@ export function rank(all: CompanyEarnings[], measure: Measure): Ranked[] {
 }
 
 /** The biggest changes since the quarter before, either way, largest first. Revenue moves are compared as a share of the quarter before. */
-export function movers(ranked: Ranked[], measure: Measure, n = 5): Ranked[] {
-  const size = (r: Ranked) =>
-    r.change === undefined ? -1 : measure === "revenue" ? (r.previous ? Math.abs(r.change / r.previous) : -1) : Math.abs(r.change);
-  return ranked
-    .filter((r) => r.change !== undefined && r.change !== 0)
-    .sort((a, b) => size(b) - size(a))
-    .slice(0, n);
+/**
+ * The companies that moved most since the quarter before, each against its own: the five up the most and
+ * the five down the most (revenue by its share of the quarter before, so a giant doesn't crowd out the rest).
+ */
+export function movers(ranked: Ranked[], measure: Measure, n = 5): { up: Ranked[]; down: Ranked[] } {
+  const size = (r: Ranked) => (measure === "revenue" ? (r.previous ? Math.abs(r.change! / r.previous) : -1) : Math.abs(r.change!));
+  const moved = ranked.filter((r) => r.change !== undefined && r.change !== 0).sort((a, b) => size(b) - size(a));
+  return { up: moved.filter((r) => r.change! > 0).slice(0, n), down: moved.filter((r) => r.change! < 0).slice(0, n) };
 }
 
 export function medianOf(ranked: Ranked[]): number | undefined {

@@ -378,7 +378,7 @@ export function panelsSlide(b: SlideBase & { panels: Panel[] }): CardSlide {
         points: [...x.scatter.points.filter((pt) => pt.strong), ...x.scatter.points.filter((pt) => !pt.strong)]
           .filter((pt) => Number.isFinite(pt.x) && Number.isFinite(pt.y))
           .slice(0, 150)
-          .map((pt) => defined({ ...pt, label: cut(pt.label, 40) })),
+          .map((pt) => defined({ ...pt, label: cut(pt.label, 40), tag: cut(pt.tag, 3) })),
         note: cut(x.scatter.note, 120),
       },
     }),

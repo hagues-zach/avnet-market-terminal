@@ -444,9 +444,10 @@ export type PanelCell =
       marker?: string;
       /**
        * A share bar, 0 to 1: ahead of the figure, ending at the figure (a comparison); or with `track`,
-       * after the figure on a grey track, as the page draws progress ("6 of 6" ▬▬▬).
+       * after the figure on a grey track, as the page draws progress ("6 of 6" ▬▬▬); or with `start`, from the
+       * column's left with the figure at its end, as the page draws a ranking.
        */
-      bar?: { share: number; color: string; track?: boolean };
+      bar?: { share: number; color: string; track?: boolean; start?: boolean };
       /** A change after the figure, smaller, with its arrow in its tone: "+33.9%  ↑ +4.7 pts". */
       change?: string;
       tone?: PanelTone;
@@ -537,7 +538,8 @@ export interface Panel {
   scatter?: {
     x: ScatterAxis;
     y: ScatterAxis;
-    points: { x: number; y: number; color: string; strong?: boolean; label?: string }[];
+    /** `tag` is a crowd dot's number, matching its row in a key beside the chart. */
+    points: { x: number; y: number; color: string; strong?: boolean; label?: string; tag?: string }[];
     medians?: { x?: number; y?: number };
     /** A grey line under it: "3 companies are off the scale". */
     note?: string;
