@@ -137,7 +137,18 @@ export const PreviewSchema = z.object({
         table: z
           .object({
             columns: z.array(text(40)).max(8),
-            rows: z.array(z.object({ label: text(80), detail: text(120).optional(), marker: Hex.optional(), cells: z.array(PanelCellSchema).max(7) })).max(16),
+            rows: z
+              .array(
+                z.object({
+                  label: text(80),
+                  detail: text(120).optional(),
+                  marker: Hex.optional(),
+                  highlight: z.boolean().optional(),
+                  chip: text(12).optional(),
+                  cells: z.array(PanelCellSchema).max(7),
+                }),
+              )
+              .max(16),
             align: z.array(z.enum(["left", "right"])).max(8).optional(),
             widths: z.array(z.number().min(0.1).max(10)).max(8).optional(),
           })

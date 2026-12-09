@@ -990,6 +990,8 @@ function placeAt(
       const barred = (k: number) => p.table!.rows.some((r) => ((c) => typeof c === "object" && "text" in c && Boolean(c.bar))(r.cells[k - 1]));
       const weight = cols.map((_, k): number => (k === 0 ? 0 : given ? given[k] : barred(k) ? 1.75 : 1));
       const left = (k: number) => (p.table!.align?.[k] ?? (k ? "right" : "left")) === "left";
+      // A left-aligned column after a right-aligned one starts further in, so its text doesn't run up against the figure.
+      const lead = (k: number) => (k && left(k) && !left(k - 1) ? z(0.22) : 0);
       const unit = n > 1 ? (w - first) / weight.reduce((a, b) => a + b, 0) : 0;
       const cws = weight.map((wt) => wt * unit);
       const pad = z(0.06);
@@ -1002,7 +1004,7 @@ function placeAt(
       // The page's header band: grey, a hairline under it, the heads in small capitals.
       items.push({ kind: "rect", x, y, w, h: headH, color: PANEL_INK.band });
       cols.forEach((c, k) =>
-        text(colX(k) + (k && !left(k) ? 0 : pad), y, (k ? cws[k] : first) - (k && left(k) ? 2 * pad : pad), headH, [{ text: c.toUpperCase(), size: label, bold: true, color: PANEL_INK.muted }], {
+        text(colX(k) + (k && !left(k) ? 0 : pad + lead(k)), y, (k ? cws[k] : first) - (k && left(k) ? 2 * pad + lead(k) : pad), headH, [{ text: c.toUpperCase(), size: label, bold: true, color: PANEL_INK.muted }], {
           spaced: true,
           align: left(k) ? "left" : "right",
           valign: "middle",
@@ -1018,13 +1020,26 @@ function placeAt(
         const detailH = row.detail ? tall(row.detail, detailSize, labelW) : 0;
         const cellText = (c: PanelCell) => (typeof c === "string" ? c : "text" in c ? c.text : "");
         const cellH = Math.max(0, ...row.cells.map((c, k) => (cellText(c) ? tall(cellText(c), size, cws[k + 1] - 2 * pad) : 0)));
-        const rowH = Math.max(minRowH, labelH + detailH + z(0.1), cellH + z(0.1));
+        // A chip ("Beta") follows the name on its line when there's room, as the page sets it; otherwise it goes under it.
+        const chipW = row.chip ? textW(row.chip, z(7)) + z(0.16) : 0;
+        const chipH = z(0.17);
+        // Mixed-case names run narrower than textW's allowance, so the chip sits close after the name.
+        const nameW = textW(row.label, size) * 0.88;
+        const chipInline = Boolean(row.chip) && labelH <= (size * 1.3) / 72 && nameW + z(0.08) + chipW <= labelW;
+        const chipBelow = row.chip && !chipInline ? chipH + z(0.04) : 0;
+        const rowH = Math.max(minRowH, labelH + chipBelow + detailH + z(0.1), cellH + z(0.1));
+        // A highlighted row (Avnet's own) takes the page's selected band.
+        if (row.highlight) items.push({ kind: "rect", x, y, w, h: rowH, color: "#EAF8EE" });
         if (row.marker) items.push({ kind: "rect", x: x + pad, y: y + rowH / 2 - z(0.045), w: z(0.09), h: z(0.09), color: row.marker });
-        if (row.detail) {
-          const ty = y + (rowH - labelH - detailH) / 2;
-          text(x + pad + at, ty, labelW, labelH, [{ text: row.label, size }]);
-          text(x + pad + at, ty + labelH, labelW, detailH, [{ text: row.detail, size: detailSize, color: PANEL_INK.muted }]);
-        } else text(x + pad + at, y, labelW, rowH, [{ text: row.label, size }], { valign: "middle" });
+        const ty = y + (rowH - labelH - chipBelow - detailH) / 2;
+        text(x + pad + at, ty, labelW, labelH, [{ text: row.label, size }], { valign: "middle" });
+        if (row.chip) {
+          const cx0 = chipInline ? x + pad + at + nameW + z(0.08) : x + pad + at;
+          const cy0 = chipInline ? ty + labelH / 2 - chipH / 2 : ty + labelH + z(0.04);
+          items.push({ kind: "pill", x: cx0, y: cy0, w: chipW, h: chipH, color: AVNET.yellow, dashed: false });
+          text(cx0, cy0, chipW, chipH, [{ text: row.chip, size: z(7) }], { align: "center", valign: "middle" });
+        }
+        if (row.detail) text(x + pad + at, ty + labelH + chipBelow, labelW, detailH, [{ text: row.detail, size: detailSize, color: PANEL_INK.muted }]);
         row.cells.forEach((c, k) => {
           const cx = colX(k + 1);
           const cw = cws[k + 1];
@@ -1085,7 +1100,7 @@ function placeAt(
             const tw2 = (c.text.length * size * 0.6) / 72;
             items.push({ kind: "rect", x: cx + cw - pad - tw2 - z(0.14), y: y + rowH / 2 - z(0.045), w: z(0.09), h: z(0.09), color: c.marker });
           }
-          if (left(k + 1)) text(cx + pad, y, cw - 2 * pad, rowH, runs, { valign: "middle" });
+          if (left(k + 1)) text(cx + pad + lead(k + 1), y, cw - 2 * pad - lead(k + 1), rowH, runs, { valign: "middle" });
           else text(cx, y, cw - pad, rowH, runs, { align: "right", valign: "middle" });
         });
         y += rowH;

@@ -504,7 +504,8 @@ export interface Panel {
    */
   table?: {
     columns: string[];
-    rows: { label: string; detail?: string; marker?: string; cells: PanelCell[] }[];
+    /** `highlight` sets the row on the page's selected band (Avnet's row); `chip` follows the name in a pill ("Beta"). */
+    rows: { label: string; detail?: string; marker?: string; highlight?: boolean; chip?: string; cells: PanelCell[] }[];
     align?: ("left" | "right")[];
     widths?: number[];
   };

@@ -617,6 +617,34 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   assert.ok(foot.y > Math.max(...pressure.filter((it) => it.kind === "seg").map((it) => itemBounds(it).y + itemBounds(it).h)), "the source runs along the foot, under the chart");
   assert.ok(Math.abs(at("As of Nov 2026").y + at("As of Nov 2026").h - (box.y + box.h)) < 0.05, "the footer ends at the panel's foot");
 
+  // The Companies table: Avnet's row on the selected band, a Beta chip right after a name, text columns left.
+  const companies = layoutPanels(
+    [
+      {
+        table: {
+          columns: ["Company", "Relationship", "Revenue", "Op margin", "Next earnings (est.)"],
+          align: ["left", "left", "right", "right", "left"],
+          rows: [
+            { label: "Avnet", marker: "#41C363", highlight: true, cells: [{ text: "Avnet", muted: true }, "$10.72B", "4.4%", { text: "Jan 27, 2027", muted: true }] },
+            { label: "SK hynix", chip: "Beta", cells: [{ text: "Supplier", muted: true }, "$73.93B", "79.7%", { text: "n/a", muted: true }] },
+          ],
+        },
+      },
+    ],
+    box,
+  );
+  inside(companies, "companies table");
+  const band = companies.find((it) => it.kind === "rect" && it.color === "#EAF8EE");
+  const avnetName = companies.find((it) => it.kind === "text" && it.runs[0]?.text === "Avnet")!;
+  assert.ok(band && itemBounds(band).y <= itemBounds(avnetName).y && itemBounds(band).w > 1, "Avnet's row sits on the selected band, full width");
+  const chip = companies.find((it) => it.kind === "pill")!;
+  const hynix = companies.find((it) => it.kind === "text" && it.runs[0]?.text === "SK hynix")!;
+  assert.ok(itemBounds(chip).x > itemBounds(hynix).x && itemBounds(chip).x < itemBounds(hynix).x + 1, "the chip follows the name on its line");
+  assert.ok(Math.abs(itemBounds(chip).y + itemBounds(chip).h / 2 - (itemBounds(hynix).y + itemBounds(hynix).h / 2)) < 0.03, "the chip is centred on the name's line");
+  const margin = companies.find((it) => it.kind === "text" && it.runs[0]?.text === "4.4%")!;
+  const date = companies.find((it) => it.kind === "text" && it.runs[0]?.text === "Jan 27, 2027")!;
+  assert.ok(itemBounds(date).x - (itemBounds(margin).x + itemBounds(margin).w) > 0.1, "a left column after a figure starts clear of it");
+
   // A level as a rate fits too: utilization between 71% and 80% runs on its own range.
   const level = layoutPanels([{ lines: { labels: months36, series: [{ name: "Utilization", color: "#4273B8", values: months36.map((_, i) => 0.71 + (i % 9) / 100) }], unit: "pct", fit: true, endLabels: true } }], box);
   assert.ok(said(level).includes("70%") && !said(level).includes("0%"), "a fitted rate axis starts near its values");

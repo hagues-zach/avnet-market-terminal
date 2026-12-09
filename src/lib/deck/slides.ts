@@ -255,7 +255,7 @@ function cleanCell(c: PanelCell): PanelCell {
 export function tableSlide(
   b: SlideBase & {
     columns: string[];
-    rows: { label: string; detail?: string; marker?: string; values: PanelCell[] }[];
+    rows: { label: string; detail?: string; marker?: string; highlight?: boolean; chip?: string; values: PanelCell[] }[];
     lines?: string[];
     /** Each column left or right, the label's included; text columns such as a source read left. */
     align?: ("left" | "right")[];
@@ -277,7 +277,7 @@ export function tableSlide(
         table: {
           columns: b.columns.slice(0, width + 1).map((c) => cut(c, 40)!),
           rows: b.rows.slice(0, 16).map((r) =>
-            defined({ label: cut(r.label, 80)!, detail: cut(r.detail, 120), marker: r.marker, cells: Array.from({ length: width }, (_, i) => cleanCell(r.values[i] ?? "")) }),
+            defined({ label: cut(r.label, 80)!, detail: cut(r.detail, 120), marker: r.marker, highlight: r.highlight || undefined, chip: cut(r.chip, 12), cells: Array.from({ length: width }, (_, i) => cleanCell(r.values[i] ?? "")) }),
           ),
           ...(b.align ? { align: b.align.slice(0, width + 1) } : {}),
           ...(b.widths ? { widths: b.widths.slice(0, width + 1) } : {}),
@@ -363,7 +363,7 @@ export function panelsSlide(b: SlideBase & { panels: Panel[] }): CardSlide {
       ),
       table: x.table && {
         columns: x.table.columns.slice(0, 8).map((c) => cut(c, 40)!),
-        rows: x.table.rows.slice(0, 16).map((r) => defined({ ...r, label: cut(r.label, 80)!, detail: cut(r.detail, 120), cells: r.cells.slice(0, 7).map(cleanCell) })),
+        rows: x.table.rows.slice(0, 16).map((r) => defined({ ...r, label: cut(r.label, 80)!, detail: cut(r.detail, 120), chip: cut(r.chip, 12), cells: r.cells.slice(0, 7).map(cleanCell) })),
         ...(x.table.align ? { align: x.table.align.slice(0, 8) } : {}),
         ...(x.table.widths ? { widths: x.table.widths.slice(0, 8).map((v) => Math.max(0.1, Math.min(10, v))) } : {}),
       },
