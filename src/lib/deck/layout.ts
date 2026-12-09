@@ -19,7 +19,7 @@
 
 import { AVNET, VIZ } from "@/lib/colors";
 import { formatFigure } from "./slides";
-import type { ScatterAxis, Chart, Panel, PanelTone, Preview, SeriesWho } from "./outline";
+import type { ScatterAxis, Chart, Panel, PanelCell, PanelTone, Preview, SeriesWho } from "./outline";
 
 /** The slide in inches: the FY27 template's 10 by 5.625. */
 export const SLIDE = { w: 10, h: 5.625 } as const;
@@ -378,6 +378,7 @@ type ChartSpec = NonNullable<Panel["columns"]>;
  */
 function chartAxis(c: ChartSpec, lines: boolean) {
   const pct = c.unit === "pct";
+  const num = c.unit === "num";
   const n = c.labels.length;
   const known = (v: number | null | undefined): v is number => v !== null && v !== undefined && Number.isFinite(v);
   let lo: number;
@@ -387,7 +388,7 @@ function chartAxis(c: ChartSpec, lines: boolean) {
     lo = Math.min(...all);
     hi = Math.max(...all);
     if (!all.length) [lo, hi] = [0, 1];
-    if (pct) [lo, hi] = [Math.min(0, lo), Math.max(0, hi)];
+    if (pct && !c.fit) [lo, hi] = [Math.min(0, lo), Math.max(0, hi)];
   } else {
     // Stacked columns add up, so only positive parts count; a single or clustered series may fall below zero.
     const val = (v: number | null | undefined) => (!known(v) ? 0 : c.stacked ? Math.max(0, v) : v);
@@ -397,11 +398,16 @@ function chartAxis(c: ChartSpec, lines: boolean) {
   }
   const range = hi - lo || Math.abs(hi) || 1;
   const mag = 10 ** Math.floor(Math.log10(range / 5));
-  const step = (pct ? [1, 2, 5, 10] : [1, 2.5, 5, 10]).map((m) => m * mag).find((x) => x >= range / 5) ?? range;
+  const step = (pct ? [1, 2, 5, 10] : num ? [1, 2, 2.5, 5, 10] : [1, 2.5, 5, 10]).map((m) => m * mag).find((x) => x >= range / 5) ?? range;
   const ticks: number[] = [];
   for (let v = Math.floor(lo / step + 1e-9) * step; v < hi + step - 1e-9 * step; v += step) ticks.push(Number(v.toPrecision(12)));
   if (ticks.length < 2) ticks.push(Number(((ticks[0] ?? 0) + step).toPrecision(12)));
-  const text = (v: number) => (pct ? `${v < 0 ? "−" : ""}${Math.round(Math.abs(v) * 100)}%` : axisUsd(v, step));
+  const text = (v: number) =>
+    pct
+      ? `${v < 0 ? "−" : ""}${(Math.abs(v) * 100).toFixed(step * 100 < 1 ? 1 : 0)}%`
+      : num
+        ? `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(step < 1 ? 1 : 0)}`
+        : axisUsd(v, step);
   return { ticks, lo, bottom: ticks[0], top: ticks[ticks.length - 1], text };
 }
 
@@ -442,6 +448,11 @@ function placeChart(
   const axis = chartAxis(c, lines);
   const { bottom, top } = axis;
   const valueText = (v: number) => (pct ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(1)}%` : formatFigure("usd", v));
+  // A line's end label: its name and latest value, a level as it reads (74.4%, 141).
+  const lastKnown = (s: (typeof series)[number]) => [...s.values.slice(0, n)].reverse().find(known);
+  const levelText = (v: number) => (pct ? `${(v * 100).toFixed(1)}%` : c.unit === "num" ? v.toFixed(0) : formatFigure("usd", v));
+  const ends = lines && c.endLabels ? series.filter((s) => lastKnown(s) !== undefined).map((s) => ({ s, text: `${s.name} ${levelText(lastKnown(s)!)}` })) : [];
+  const endW = ends.length ? Math.max(...ends.map((e) => textW(e.text, z(7.5)))) + z(0.16) : 0;
 
   const tick = z(7);
   const named = Boolean(c.legend) && series.length > 1;
@@ -458,7 +469,7 @@ function placeChart(
   const headroom = totalsShown ? z(0.18) : z(0.08);
   // A column below zero carries its figure under it, so the foot needs the same room as the head.
   const footroom = totalsShown && totals.some((t) => t < 0) ? z(0.18) : 0;
-  const plot = { x: box.x + gutter, y: box.y + headroom, w: box.w - gutter, h: Math.max(z(0.5), box.h - headroom - footroom - labelH - rowsH - legendH) };
+  const plot = { x: box.x + gutter, y: box.y + headroom, w: box.w - gutter - endW, h: Math.max(z(0.5), box.h - headroom - footroom - labelH - rowsH - legendH) };
   const ys = (v: number) => plot.y + plot.h - ((v - bottom) / (top - bottom || 1)) * plot.h;
 
   for (const v of axis.ticks) {
@@ -471,6 +482,17 @@ function placeChart(
   const centre = (i: number) => plot.x + (i + 0.5) * slot;
   if (lines) {
     // Each series through its periods' centres; a stretch into a forecast period (or a forecast series) dashed, a gap where a value is missing.
+    // Each line named at its end, the names pushed apart where they would touch, a dot on the last point.
+    const placed = ends.map((e) => ({ ...e, y: ys(lastKnown(e.s)!) })).sort((a, b) => a.y - b.y);
+    const gap = z(0.17);
+    placed.forEach((e, i) => {
+      if (i && e.y - placed[i - 1].y < gap) e.y = placed[i - 1].y + gap;
+    });
+    for (const e of placed) {
+      const at = e.s.values.slice(0, n).map(known).lastIndexOf(true);
+      items.push({ kind: "rect", x: centre(at) - z(0.03), y: ys(lastKnown(e.s)!) - z(0.03), w: z(0.06), h: z(0.06), color: e.s.color });
+      text(plot.x + plot.w + z(0.1), e.y - z(0.08), endW - z(0.1), z(0.16), [{ text: e.text, size: z(7.5) }], { valign: "middle" });
+    }
     for (const s of series) {
       let prev: { x: number; y: number } | null = null;
       c.labels.forEach((_, i) => {
@@ -518,9 +540,14 @@ function placeChart(
     items.push({ kind: "line", x: plot.x, y: ys(0), w: plot.w, h: 0, color: PANEL_INK.muted, width: 0.75 });
   }
 
+  // Many periods (months) are labelled every so often, always ending on the latest.
+  const every = n > 12 ? Math.ceil(n / 8) : 1;
   c.labels.forEach((label, i) => {
     const ly = plot.y + plot.h + footroom + z(0.04);
-    text(plot.x + i * slot, ly, slot, z(0.15), [{ text: label, size: tick, color: PANEL_INK.muted }], { align: "center" });
+    if ((n - 1 - i) % every) return;
+    // Centred on its period, but never past the chart's edges.
+    const lw = Math.min(slot * every, 2 * (box.x + box.w - centre(i)), 2 * (centre(i) - box.x));
+    text(centre(i) - lw / 2, ly, lw, z(0.15), [{ text: label, size: tick, color: PANEL_INK.muted }], { align: "center" });
     if (subH && c.sublabels?.[i]) text(plot.x + i * slot, ly + z(0.14), slot, z(0.13), [{ text: c.sublabels[i], size: z(6.5), color: PANEL_INK.muted }], { align: "center" });
   });
 
@@ -668,19 +695,21 @@ const tilesHeight = (tiles: NonNullable<Panel["tiles"]>, z: (n: number) => numbe
 
 /**
  * Figures in a row along a panel's foot, as the card sets them under its chart: a hairline over the
- * row, a divider between tiles, each label in small capitals over its figure, the change beside the
- * figure and any note under it in grey. Returns where it ends.
+ * row, the tiles equal in width with a divider between each, and each one centred in its tile: the
+ * label in small capitals over its figure, the change beside the figure, any note under it in grey.
+ * Returns where it ends.
  */
 function placeTiles(tiles: NonNullable<Panel["tiles"]>, x: number, y: number, w: number, z: (n: number) => number, items: PanelItem[]): number {
   const text = (tx: number, ty: number, tw: number, h: number, runs: PanelRun[], o: Partial<Extract<PanelItem, { kind: "text" }>> = {}) =>
-    items.push({ kind: "text", x: tx, y: ty, w: tw, h, runs, ...o });
+    items.push({ kind: "text", x: tx, y: ty, w: tw, h, runs, align: "center", ...o });
   const h = tilesHeight(tiles, z);
-  const pad = z(0.16);
+  const pad = z(0.1);
   const tw = w / tiles.length;
   items.push({ kind: "line", x, y, w, h: 0, color: PANEL_INK.line, width: 0.75 });
   tiles.forEach((t, i) => {
-    const tx = x + i * tw + (i ? pad : 0);
-    const inner = tw - (i ? pad : 0) - (i < tiles.length - 1 ? pad : 0);
+    // The same room inside every tile, so each one's centre is its tile's centre.
+    const tx = x + i * tw + pad;
+    const inner = tw - 2 * pad;
     if (i) items.push({ kind: "line", x: x + i * tw, y: y + z(0.08), w: 0, h: h - z(0.12), color: PANEL_INK.line, width: 0.75 });
     text(tx, y + z(0.1), inner, z(0.14), [{ text: t.label.toUpperCase(), size: z(6.5), bold: true, color: PANEL_INK.muted }], { spaced: true });
     text(tx, y + z(0.27), inner, z(0.3), [{ text: t.value, size: z(16), bold: true }, ...(t.change ? [{ text: "  ", size: z(7.5) }, ...changeRuns(t.change, t.tone, t.period, z(7.5))] : [])], {
@@ -930,24 +959,28 @@ function placeAt(
       const cols = p.table.columns;
       const n = cols.length;
       // The label column takes what the others leave: wide beside two or three numbers, narrower beside six.
-      const first = n > 1 ? w * (n <= 3 ? 0.46 : n <= 5 ? 0.34 : 0.26) : w;
+      // Given widths weight every column, the label's included.
+      const given = p.table.widths?.length === n ? p.table.widths : undefined;
+      const first = given ? (w * given[0]) / given.reduce((a, b) => a + b, 0) : n > 1 ? w * (n <= 3 ? 0.46 : n <= 5 ? 0.34 : 0.26) : w;
       // A column with bars in it (the page's bar beside a figure) gets more room than a plain figure.
       const barred = (k: number) => p.table!.rows.some((r) => ((c) => typeof c === "object" && "text" in c && Boolean(c.bar))(r.cells[k - 1]));
-      const weight = cols.map((_, k): number => (k === 0 ? 0 : barred(k) ? 1.75 : 1));
+      const weight = cols.map((_, k): number => (k === 0 ? 0 : given ? given[k] : barred(k) ? 1.75 : 1));
+      const left = (k: number) => (p.table!.align?.[k] ?? (k ? "right" : "left")) === "left";
       const unit = n > 1 ? (w - first) / weight.reduce((a, b) => a + b, 0) : 0;
       const cws = weight.map((wt) => wt * unit);
       const pad = z(0.06);
       const colX = (c: number) => (c === 0 ? x : x + first + cws.slice(1, c).reduce((a, b) => a + b, 0));
       const size = z(9);
-      const rowH = z(0.25);
+      const detailSize = z(7.5);
+      const minRowH = z(0.25);
       const headH = Math.max(z(0.26), ...cols.slice(1).map((c, k) => tall(c, label, cws[k + 1] - pad) + z(0.08)));
       y += z(0.04);
       // The page's header band: grey, a hairline under it, the heads in small capitals.
       items.push({ kind: "rect", x, y, w, h: headH, color: PANEL_INK.band });
       cols.forEach((c, k) =>
-        text(colX(k) + (k ? 0 : pad), y, (k ? cws[k] : first) - pad, headH, [{ text: c.toUpperCase(), size: label, bold: true, color: PANEL_INK.muted }], {
+        text(colX(k) + (k && !left(k) ? 0 : pad), y, (k ? cws[k] : first) - (k && left(k) ? 2 * pad : pad), headH, [{ text: c.toUpperCase(), size: label, bold: true, color: PANEL_INK.muted }], {
           spaced: true,
-          align: k ? "right" : "left",
+          align: left(k) ? "left" : "right",
           valign: "middle",
         }),
       );
@@ -955,11 +988,41 @@ function placeAt(
       rule(x, y);
       for (const row of p.table.rows) {
         const at = row.marker ? z(0.15) : 0;
+        const labelW = first - pad - at - 0.04;
+        // The row grows to its label and detail, and to any text that wraps in its column.
+        const labelH = tall(row.label, size, labelW);
+        const detailH = row.detail ? tall(row.detail, detailSize, labelW) : 0;
+        const cellText = (c: PanelCell) => (typeof c === "string" ? c : "text" in c ? c.text : "");
+        const cellH = Math.max(0, ...row.cells.map((c, k) => (cellText(c) ? tall(cellText(c), size, cws[k + 1] - 2 * pad) : 0)));
+        const rowH = Math.max(minRowH, labelH + detailH + z(0.1), cellH + z(0.1));
         if (row.marker) items.push({ kind: "rect", x: x + pad, y: y + rowH / 2 - z(0.045), w: z(0.09), h: z(0.09), color: row.marker });
-        text(x + pad + at, y, first - pad - at - 0.04, rowH, [{ text: row.label, size }], { valign: "middle" });
+        if (row.detail) {
+          const ty = y + (rowH - labelH - detailH) / 2;
+          text(x + pad + at, ty, labelW, labelH, [{ text: row.label, size }]);
+          text(x + pad + at, ty + labelH, labelW, detailH, [{ text: row.detail, size: detailSize, color: PANEL_INK.muted }]);
+        } else text(x + pad + at, y, labelW, rowH, [{ text: row.label, size }], { valign: "middle" });
         row.cells.forEach((c, k) => {
           const cx = colX(k + 1);
           const cw = cws[k + 1];
+          if (typeof c !== "string" && "spark" in c && c.line) {
+            // The page's sparkline: the series as a thin line across the cell, a dot on the latest.
+            const pts = c.spark.map((v, j) => ({ v, j })).filter((q): q is { v: number; j: number } => q.v !== null);
+            if (pts.length > 1) {
+              const lo = Math.min(...pts.map((q) => q.v));
+              const span = Math.max(...pts.map((q) => q.v)) - lo || 1;
+              const sw = Math.min(cw - 2 * pad, z(1.1));
+              const sx = left(k + 1) ? cx + pad : cx + cw - pad - sw;
+              const sh = Math.min(rowH - z(0.12), z(0.22));
+              const top = y + (rowH - sh) / 2;
+              const px = (j: number) => sx + (j / (c.spark.length - 1)) * sw;
+              const py = (v: number) => top + sh - ((v - lo) / span) * sh;
+              const color = c.color ?? VIZ.arrow;
+              pts.slice(1).forEach((q, j) => items.push({ kind: "seg", x1: px(pts[j].j), y1: py(pts[j].v), x2: px(q.j), y2: py(q.v), color, width: 0.75 }));
+              const end = pts[pts.length - 1];
+              items.push({ kind: "rect", x: px(end.j) - z(0.025), y: py(end.v) - z(0.025), w: z(0.05), h: z(0.05), color });
+            }
+            return;
+          }
           if (typeof c !== "string" && "spark" in c) {
             // Eight quarters as small bars around a zero line, the latest solid, as the page's Spark.
             const vals = c.spark;
@@ -998,7 +1061,8 @@ function placeAt(
             const tw2 = (c.text.length * size * 0.6) / 72;
             items.push({ kind: "rect", x: cx + cw - pad - tw2 - z(0.14), y: y + rowH / 2 - z(0.045), w: z(0.09), h: z(0.09), color: c.marker });
           }
-          text(cx, y, cw - pad, rowH, runs, { align: "right", valign: "middle" });
+          if (left(k + 1)) text(cx + pad, y, cw - 2 * pad, rowH, runs, { valign: "middle" });
+          else text(cx, y, cw - pad, rowH, runs, { align: "right", valign: "middle" });
         });
         y += rowH;
         rule(x, y, 0.5);

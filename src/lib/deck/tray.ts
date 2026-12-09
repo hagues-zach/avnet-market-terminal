@@ -70,20 +70,22 @@ const PanelCellSchema = z.union([
     bar: z.object({ share: z.number().min(0).max(1), color: Hex }).optional(),
   }),
   z.object({ change: text(40), tone: Tone.optional(), period: text(20).optional() }),
-  z.object({ spark: z.array(z.number().nullable()).max(16), color: Hex.optional() }),
+  z.object({ spark: z.array(z.number().nullable()).max(48), color: Hex.optional(), line: z.boolean().optional() }),
 ]);
 
 /** Columns or lines over periods (Panel.columns, Panel.lines). */
 const ChartSpecSchema = z.object({
-  labels: z.array(text(20)).max(12),
-  series: z.array(z.object({ name: text(80), color: Hex, values: z.array(z.number().nullable()).max(12), dashed: z.boolean().optional() })).min(1).max(6),
+  labels: z.array(text(20)).max(48),
+  series: z.array(z.object({ name: text(80), color: Hex, values: z.array(z.number().nullable()).max(48), dashed: z.boolean().optional() })).min(1).max(6),
   stacked: z.boolean().optional(),
-  forecast: z.array(z.boolean()).max(12).optional(),
+  forecast: z.array(z.boolean()).max(48).optional(),
   totals: z.boolean().optional(),
   legend: z.boolean().optional(),
-  unit: z.enum(["usd", "pct"]).optional(),
-  sublabels: z.array(text(20)).max(12).optional(),
-  groups: z.array(text(12)).max(12).optional(),
+  unit: z.enum(["usd", "pct", "num"]).optional(),
+  fit: z.boolean().optional(),
+  endLabels: z.boolean().optional(),
+  sublabels: z.array(text(20)).max(48).optional(),
+  groups: z.array(text(12)).max(48).optional(),
   rows: z
     .array(z.object({ label: text(40), color: Hex.optional(), cells: z.array(z.union([text(20), z.object({ change: text(20), tone: Tone.optional() })])).max(12) }))
     .max(8)
@@ -124,7 +126,9 @@ export const PreviewSchema = z.object({
         table: z
           .object({
             columns: z.array(text(40)).max(8),
-            rows: z.array(z.object({ label: text(80), marker: Hex.optional(), cells: z.array(PanelCellSchema).max(7) })).max(16),
+            rows: z.array(z.object({ label: text(80), detail: text(120).optional(), marker: Hex.optional(), cells: z.array(PanelCellSchema).max(7) })).max(16),
+            align: z.array(z.enum(["left", "right"])).max(8).optional(),
+            widths: z.array(z.number().min(0.1).max(10)).max(8).optional(),
           })
           .optional(),
         bars: z.object({ labels: z.array(text(20)).max(12), values: z.array(z.number().nullable()).max(12), valueLabels: z.array(text(20)).max(12).optional(), color: Hex, forecast: z.array(z.boolean()).max(12).optional() }).optional(),

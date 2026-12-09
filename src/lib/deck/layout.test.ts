@@ -544,6 +544,88 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   assert.ok(itemBounds(keyRow).y > ring.cy + ring.r, "the key sits under the ring");
   assert.ok(Math.abs(itemBounds(keyRow).y + itemBounds(keyRow).h - (box.y + box.h)) < 0.01, "the key ends at the panel's foot");
 
+  // Economic Signals: three years of months as lines, an index axis fitted to the values, each line
+  // named at its end, and the months labelled every so often, ending on the latest.
+  const months36 = Array.from({ length: 36 }, (_, i) => `M${i}`);
+  const climb = (to: number) => months36.map((_, i) => 100 + (i / 35) * (to - 100));
+  const monthly = layoutPanels(
+    [
+      {
+        lines: {
+          labels: months36,
+          series: [
+            { name: "Semiconductors", color: "#4273B8", values: climb(141) },
+            { name: "All industry", color: "#53B8E1", values: climb(103) },
+          ],
+          unit: "num",
+          fit: true,
+          endLabels: true,
+        },
+      },
+    ],
+    box,
+  );
+  inside(monthly, "monthly lines with end labels");
+  assert.ok(said(monthly).includes("Semiconductors 141") && said(monthly).includes("All industry 103"), "each line is named at its end with its latest value");
+  assert.ok(!said(monthly).includes("0") && said(monthly).includes("100") && said(monthly).includes("140"), "the index axis fits the values, without reaching to zero");
+  const shown = said(monthly).filter((t) => /^M\d+$/.test(t));
+  assert.ok(shown.length <= 9 && shown.includes("M35") && !shown.includes("M34"), "months are labelled every so often, ending on the latest");
+  const endName = monthly.find((it) => it.kind === "text" && it.runs[0]?.text === "Semiconductors 141")!;
+  const lastSeg = Math.max(...monthly.filter((it) => it.kind === "seg").map((it) => itemBounds(it).x + itemBounds(it).w));
+  assert.ok(itemBounds(endName).x > lastSeg, "the names sit past the lines' ends");
+
+  // The figures along a chart's foot: equal tiles, each one's label, figure and note centred in it.
+  const footed = layoutPanels(
+    [
+      {
+        lines: { labels: months36, series: [{ name: "Semiconductors", color: "#4273B8", values: climb(141) }], unit: "num", fit: true },
+        tiles: [
+          { label: "Latest", value: "74.4%", note: "Oct 2026" },
+          { label: "On a month", value: "+0.90 pts", note: "Since Sep 2026" },
+          { label: "Range since Nov 23", value: "71.1% to 79.5%", note: "Low Mar 26, high Jan 25" },
+        ],
+      },
+    ],
+    box,
+  );
+  inside(footed, "lines with tiles");
+  const tileTexts = footed.filter((it) => it.kind === "text" && ["LATEST", "74.4%", "Oct 2026", "ON A MONTH", "RANGE SINCE NOV 23"].includes(it.runs[0]?.text));
+  assert.ok(tileTexts.every((it) => it.kind === "text" && it.align === "center"), "every label, figure and note is centred");
+  const mid = (t: string) => ((b) => b.x + b.w / 2)(itemBounds(footed.find((it) => it.kind === "text" && it.runs[0]?.text === t)!));
+  assert.ok(Math.abs(mid("74.4%") - mid("LATEST")) < 1e-6 && Math.abs(mid("Oct 2026") - mid("LATEST")) < 1e-6, "a tile's pieces share its centre");
+  assert.ok(Math.abs(mid("ON A MONTH") - mid("LATEST") - (mid("RANGE SINCE NOV 23") - mid("ON A MONTH"))) < 1e-6, "the tiles are evenly spaced");
+
+  // A level as a rate fits too: utilization between 71% and 80% runs on its own range.
+  const level = layoutPanels([{ lines: { labels: months36, series: [{ name: "Utilization", color: "#4273B8", values: months36.map((_, i) => 0.71 + (i % 9) / 100) }], unit: "pct", fit: true, endLabels: true } }], box);
+  assert.ok(said(level).includes("70%") && !said(level).includes("0%"), "a fitted rate axis starts near its values");
+
+  // The indicators table as the page draws it: a grey detail under each name, text columns left, the trend as a line.
+  const indicators = layoutPanels(
+    [
+      {
+        table: {
+          columns: ["Indicator", "Latest", "1 month", "Trend", "Source"],
+          align: ["left", "right", "right", "left", "left"],
+          widths: [2.7, 0.85, 0.95, 1.25, 1.35],
+          rows: [
+            {
+              label: "Semiconductor and component production",
+              detail: "Index, 2017 = 100, seasonally adjusted",
+              cells: ["195.0", { change: "+2.2%", tone: "good" }, { spark: climb(195), color: "#4273B8", line: true }, { text: "Federal Reserve G.17", muted: true }],
+            },
+          ],
+        },
+      },
+    ],
+    box,
+  );
+  inside(indicators, "indicators table");
+  const said2 = (t: string) => indicators.find((it) => it.kind === "text" && it.runs[0]?.text === t)!;
+  assert.ok(itemBounds(said2("Index, 2017 = 100, seasonally adjusted")).y > itemBounds(said2("Semiconductor and component production")).y, "the detail sits under the name");
+  const source = said2("Federal Reserve G.17");
+  assert.ok(source.kind === "text" && source.align === undefined, "a text column reads left");
+  assert.equal(indicators.filter((it) => it.kind === "seg").length, 35, "the trend is a line through every month");
+
   // A table cell with a bar: the bar ends ahead of its figure, longest for the largest.
   const table = layoutPanels(
     [

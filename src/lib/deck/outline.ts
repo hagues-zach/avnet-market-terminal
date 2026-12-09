@@ -439,7 +439,7 @@ export type PanelCell =
   | string
   | { text: string; bold?: boolean; muted?: boolean; marker?: string; bar?: { share: number; color: string } }
   | { change: string; tone?: PanelTone; period?: string }
-  | { spark: (number | null)[]; color?: string };
+  | { spark: (number | null)[]; color?: string; line?: boolean };
 
 
 /** One column of a panels slide. */
@@ -486,9 +486,16 @@ export interface Panel {
   rowRules?: boolean;
   /**
    * A table as the page draws its tables: column heads in small capitals on a grey band, a hairline
-   * under each row, the first column left and the rest right. A row's label can carry a colour marker.
+   * under each row, the first column left and the rest right. A row's label can carry a colour marker
+   * and a grey detail line under it. `align` sets a column left (text, such as a source) and `widths`
+   * weights the columns, the label's included; text wraps and the row grows to fit.
    */
-  table?: { columns: string[]; rows: { label: string; marker?: string; cells: PanelCell[] }[] };
+  table?: {
+    columns: string[];
+    rows: { label: string; detail?: string; marker?: string; cells: PanelCell[] }[];
+    align?: ("left" | "right")[];
+    widths?: number[];
+  };
   /** Small columns over periods, each labelled under and its value over it: the hyperscalers' capex by quarter. */
   /** `forecast` marks forecast periods, drawn as lighter bars as the page draws a forecast dotted. */
   bars?: { labels: string[]; values: (number | null)[]; valueLabels?: string[]; color: string; forecast?: boolean[] };
@@ -524,8 +531,12 @@ export interface Panel {
     forecast?: boolean[];
     totals?: boolean;
     legend?: boolean;
-    /** Dollars (the default) or a growth rate, which may run below zero. */
-    unit?: "usd" | "pct";
+    /** Dollars (the default), a rate (growth, which may run below zero, or a level), or a plain number (an index). */
+    unit?: "usd" | "pct" | "num";
+    /** Lines only: the axis fits the values without reaching to zero, for a level such as utilization. */
+    fit?: boolean;
+    /** Lines only: each series named at its end with its latest value, as the page labels its lines. */
+    endLabels?: boolean;
     /** A second, smaller line under each period: the page's phase under its quarter. */
     sublabels?: string[];
     /** Each period's group, such as its year: runs of one group get one label under them, divided as the page divides them. */

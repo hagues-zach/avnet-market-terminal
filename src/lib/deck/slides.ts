@@ -226,11 +226,11 @@ export function comparisonSlide(
 function cleanChart<T extends NonNullable<Panel["columns"]>>(c: T): T {
   return {
     ...c,
-    labels: c.labels.slice(0, 12).map((l) => cut(l, 20)!),
-    series: c.series.slice(0, 6).map((s) => ({ ...s, name: cut(s.name, 80)!, values: s.values.slice(0, 12).map((v) => (v !== null && Number.isFinite(v) ? v : null)) })),
-    forecast: c.forecast?.slice(0, 12),
-    sublabels: c.sublabels?.slice(0, 12).map((l) => cut(l, 20)!),
-    groups: c.groups?.slice(0, 12).map((l) => cut(l, 12)!),
+    labels: c.labels.slice(0, 48).map((l) => cut(l, 20)!),
+    series: c.series.slice(0, 6).map((s) => ({ ...s, name: cut(s.name, 80)!, values: s.values.slice(0, 48).map((v) => (v !== null && Number.isFinite(v) ? v : null)) })),
+    forecast: c.forecast?.slice(0, 48),
+    sublabels: c.sublabels?.slice(0, 48).map((l) => cut(l, 20)!),
+    groups: c.groups?.slice(0, 48).map((l) => cut(l, 12)!),
     rows: c.rows?.slice(0, 8).map((r) => ({
       ...r,
       label: cut(r.label, 40)!,
@@ -242,7 +242,7 @@ function cleanChart<T extends NonNullable<Panel["columns"]>>(c: T): T {
 
 function cleanCell(c: PanelCell): PanelCell {
   if (typeof c === "string") return cut(c, 40)!;
-  if ("spark" in c) return { ...c, spark: c.spark.slice(-16).map((v) => (v !== null && Number.isFinite(v) ? v : null)) };
+  if ("spark" in c) return { ...c, spark: c.spark.slice(c.line ? -48 : -16).map((v) => (v !== null && Number.isFinite(v) ? v : null)) };
   if ("text" in c) return { ...c, text: cut(c.text, 40)! };
   return { ...c, change: cut(c.change, 40)! };
 }
@@ -252,7 +252,17 @@ function cleanCell(c: PanelCell): PanelCell {
  * shows in it: the leader in bold, a year ago in grey, a change with its arrow, eight quarters as bars.
  * Up to seven value columns; a wider table keeps the template's own table.
  */
-export function tableSlide(b: SlideBase & { columns: string[]; rows: { label: string; marker?: string; values: PanelCell[] }[]; lines?: string[] }): CardSlide {
+export function tableSlide(
+  b: SlideBase & {
+    columns: string[];
+    rows: { label: string; detail?: string; marker?: string; values: PanelCell[] }[];
+    lines?: string[];
+    /** Each column left or right, the label's included; text columns such as a source read left. */
+    align?: ("left" | "right")[];
+    /** Each column's share of the width, the label's included. */
+    widths?: number[];
+  },
+): CardSlide {
   const width = Math.min(11, Math.max(0, ...b.rows.map((r) => r.values.length)));
   const preview: Preview = {
     ...base(b),
@@ -267,8 +277,10 @@ export function tableSlide(b: SlideBase & { columns: string[]; rows: { label: st
         table: {
           columns: b.columns.slice(0, width + 1).map((c) => cut(c, 40)!),
           rows: b.rows.slice(0, 16).map((r) =>
-            defined({ label: cut(r.label, 80)!, marker: r.marker, cells: Array.from({ length: width }, (_, i) => cleanCell(r.values[i] ?? "")) }),
+            defined({ label: cut(r.label, 80)!, detail: cut(r.detail, 120), marker: r.marker, cells: Array.from({ length: width }, (_, i) => cleanCell(r.values[i] ?? "")) }),
           ),
+          ...(b.align ? { align: b.align.slice(0, width + 1) } : {}),
+          ...(b.widths ? { widths: b.widths.slice(0, width + 1) } : {}),
         },
       },
     ];
@@ -349,7 +361,9 @@ export function panelsSlide(b: SlideBase & { panels: Panel[] }): CardSlide {
       ),
       table: x.table && {
         columns: x.table.columns.slice(0, 8).map((c) => cut(c, 40)!),
-        rows: x.table.rows.slice(0, 16).map((r) => ({ ...r, label: cut(r.label, 80)!, cells: r.cells.slice(0, 7).map(cleanCell) })),
+        rows: x.table.rows.slice(0, 16).map((r) => defined({ ...r, label: cut(r.label, 80)!, detail: cut(r.detail, 120), cells: r.cells.slice(0, 7).map(cleanCell) })),
+        ...(x.table.align ? { align: x.table.align.slice(0, 8) } : {}),
+        ...(x.table.widths ? { widths: x.table.widths.slice(0, 8).map((v) => Math.max(0.1, Math.min(10, v))) } : {}),
       },
       bars: x.bars && { ...x.bars, labels: x.bars.labels.slice(-12), values: x.bars.values.slice(-12).map((v) => (v !== null && Number.isFinite(v) ? v : null)), valueLabels: x.bars.valueLabels?.slice(-12), forecast: x.bars.forecast?.slice(-12) },
       pairs: x.pairs?.slice(0, 12),

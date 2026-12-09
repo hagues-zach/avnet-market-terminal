@@ -7,8 +7,8 @@ import { DataChip } from "@/components/ui/chip";
 import { Panel, SourceLine } from "@/components/ui/panel";
 import { ErrorState, LoadingBlock } from "@/components/ui/states";
 import { SignalLines, type Row } from "./charts";
-import { IndicatorTabs, type Change, type IndicatorGroup } from "./indicators";
-import { seriesSlide, tableSlide } from "@/lib/deck/slides";
+import { IndicatorsPanel, type Change, type IndicatorGroup } from "./indicators";
+import { panelsSlide, tableSlide, type CardSlide } from "@/lib/deck/slides";
 import { cn } from "@/lib/utils";
 import { isHidden } from "@/lib/visibility";
 
@@ -188,6 +188,128 @@ export async function SignalsView() {
       }),
   })).filter((g) => g.rows.length);
 
+  // The slides. Production and utilization as the page draws them, every month labelled at the line's
+  // end, with the figures that matter along the foot; each indicator group as its own table.
+  const lastMonth = months.length ? when(months[months.length - 1]) : "";
+  const rebased = (key: string) => productionRows[productionRows.length - 1]?.[key];
+  const productionSlide: CardSlide | null = months.length
+    ? panelsSlide({
+        key: "signals:us-production",
+        title: "US production",
+        text: `Since ${when(months[0])}, ${production
+          .map((p, i) => {
+            const v = rebased(p.key);
+            const name = p.key === "ip-semis" ? "semiconductor" : p.name.toLowerCase();
+            return typeof v === "number" ? `${name}${i ? "" : " output is"} ${v >= 100 ? "up" : "down"} ${Math.abs(Math.round(v - 100))}%` : "";
+          })
+          .filter(Boolean)
+          .join(", ")
+          .replace(/, ([^,]*)$/, " and $1")}.`,
+        source: "Federal Reserve G.17, seasonally adjusted",
+        period: lastMonth,
+        hookups: ["macro"],
+        panels: [
+          {
+            title: `Industrial production, ${when(months[0])} = 100`,
+            lines: {
+              labels: productionRows.map((r) => String(r.label)),
+              series: production.map((p) => ({ name: p.name, color: p.color, values: productionRows.map((r) => (typeof r[p.key] === "number" ? (r[p.key] as number) : null)) })),
+              unit: "num",
+              fit: true,
+              endLabels: true,
+            },
+            tiles: production.map((p) => {
+              const s = by(p.key)!;
+              const y = change(s, yearChange(s));
+              const v = rebased(p.key);
+              return {
+                label: p.name,
+                value: typeof v === "number" ? v.toFixed(0) : "n/a",
+                ...(y ? { change: y.text, tone: y.tone, period: "on a year" } : {}),
+                note: `Index, ${when(months[0])} = 100`,
+              };
+            }),
+          },
+        ],
+      })
+    : null;
+
+  const utilPts = util?.points ?? [];
+  const utilLow = utilPts.reduce<(typeof utilPts)[number] | undefined>((m, p) => (!m || p.value < m.value ? p : m), undefined);
+  const utilHigh = utilPts.reduce<(typeof utilPts)[number] | undefined>((m, p) => (!m || p.value > m.value ? p : m), undefined);
+  const utilMonth = util ? change(util, monthChange(util)) : undefined;
+  const utilYear = util ? change(util, yearChange(util)) : undefined;
+  const utilSlide: CardSlide | null =
+    util && utilPts.length && utilLow && utilHigh
+      ? panelsSlide({
+          key: "signals:capacity-utilization",
+          title: "Capacity utilization",
+          text: `Chip and component plants ran at ${utilPts[utilPts.length - 1].value.toFixed(1)}% of capacity in ${when(utilPts[utilPts.length - 1].date)}, within ${utilLow.value.toFixed(1)}% to ${utilHigh.value.toFixed(1)}% since ${when(utilPts[0].date)}.`,
+          source: "Federal Reserve G.17, seasonally adjusted",
+          period: when(utilPts[utilPts.length - 1].date),
+          hookups: ["macro"],
+          panels: [
+            {
+              title: "Semiconductors and electronic components, percent of capacity",
+              lines: {
+                labels: utilPts.map((p) => shortMonth(p.date)),
+                series: [{ name: "Utilization", color: VIZ.arrow, values: utilPts.map((p) => p.value / 100) }],
+                unit: "pct",
+                fit: true,
+                endLabels: true,
+              },
+              tiles: [
+                { label: "Latest", value: `${utilPts[utilPts.length - 1].value.toFixed(1)}%`, note: when(utilPts[utilPts.length - 1].date) },
+                { label: "On a month", value: utilMonth?.text ?? "n/a", note: `Since ${when(utilPts[utilPts.length - 2]?.date ?? utilPts[0].date)}` },
+                { label: "On a year", value: utilYear?.text ?? "n/a", note: `Since ${when(utilPts[Math.max(0, utilPts.length - 13)].date)}` },
+                {
+                  label: `Range since ${shortMonth(utilPts[0].date)}`,
+                  value: `${utilLow.value.toFixed(1)}% to ${utilHigh.value.toFixed(1)}%`,
+                  note: `Low ${shortMonth(utilLow.date)}, high ${shortMonth(utilHigh.date)}`,
+                },
+              ],
+            },
+          ],
+        })
+      : null;
+
+  // Each indicator group as the page's table, one slide per tab: the trend as a line, the date and source as written.
+  const READ: Record<string, string | undefined> = {
+    activity: reads.demand ? `Demand reads ${reads.demand.verdict.toLowerCase()}.` : undefined,
+    prices: reads.costs ? `Costs read ${reads.costs.verdict.toLowerCase()}.` : undefined,
+    inputs: reads.costs ? `Costs read ${reads.costs.verdict.toLowerCase()}.` : undefined,
+    rates: reads.financing ? `Financing reads ${reads.financing.verdict.toLowerCase()}.` : undefined,
+    currency: reads.dollar ? `The dollar reads ${reads.dollar.verdict.toLowerCase()}.` : undefined,
+  };
+  const thin = (vals: number[], most: number) =>
+    vals.length <= most ? vals : Array.from({ length: most }, (_, i) => vals[Math.round((i * (vals.length - 1)) / (most - 1))]);
+  const changeCell = (c: Change | undefined) =>
+    // A flat change reads without its sign, so it takes the page's sideways arrow.
+    c
+      ? { change: c.sign === 0 ? c.text.replace(/^[+\u2212-]/, "") : c.text, tone: c.sign === 0 ? ("neutral" as const) : c.tone === "neutral" ? ("plain" as const) : c.tone }
+      : { text: "n/a", muted: true };
+  const indicatorSlides: Record<string, CardSlide> = Object.fromEntries(
+    groups.map((g) => [
+      g.id,
+      tableSlide({
+        key: `signals:indicators:${g.id}`,
+        title: g.label,
+        trayTitle: `All indicators: ${g.label}`,
+        text: `${READ[g.id] ? `${READ[g.id]} ` : ""}Latest value and change on a month and a year ago.`,
+        columns: ["Indicator", "Latest", "1 month", "1 year", "Trend", "As of", "Source"],
+        align: ["left", "right", "right", "right", "left", "left", "left"],
+        widths: [2.7, 0.85, 0.95, 0.95, 1.25, 0.95, 1.35],
+        rows: g.rows.map((r) => ({
+          label: r.label,
+          detail: r.detail,
+          values: [r.latest, changeCell(r.month), changeCell(r.year), { spark: thin(r.spark, 48), color: VIZ.arrow, line: true }, { text: r.asOf, muted: true }, { text: r.source, muted: true }],
+        })),
+        source: [...new Set(g.rows.map((r) => r.source))].join(", "),
+        hookups: ["macro"],
+      }),
+    ]),
+  );
+
   const tenYear = by("ust-10y");
   const funds = by("fed-funds");
 
@@ -235,50 +357,14 @@ export async function SignalsView() {
           footer={
             <SourceLine source="Federal Reserve G.17, seasonally adjusted" asOf={months.length ? when(months[months.length - 1]) : undefined} />
           }
-          deck={
-            months.length
-              ? seriesSlide({
-                  key: "signals:us-production",
-                  title: "US production",
-                  text: `Industrial production, each series rebased to 100 at ${when(months[0])}. ${production
-                    .map((p) => {
-                      const v = productionRows[productionRows.length - 1]?.[p.key];
-                      return typeof v === "number" ? `${p.name} ${Math.round(v)}` : "";
-                    })
-                    .filter(Boolean)
-                    .join(", ")} by ${when(months[months.length - 1])}.`,
-                  unit: "number",
-                  periods: productionRows.map((r) => String(r.label)),
-                  series: production.map((p) => ({ name: p.name, color: p.color, values: productionRows.map((r) => r[p.key] as number | undefined) })),
-                  chartTitle: `Industrial production, ${when(months[0])} = 100`,
-                  source: "Federal Reserve G.17, seasonally adjusted",
-                  period: when(months[months.length - 1]),
-                  hookups: ["macro"],
-                })
-              : null
-          }
+          deck={productionSlide}
         >
           <SignalLines rows={productionRows} series={production} format="index" />
         </Panel>
         <Panel
           title="Capacity utilization"
           subtitle="Semiconductors and electronic components, percent of capacity"
-          deck={
-            util?.points.length
-              ? seriesSlide({
-                  key: "signals:capacity-utilization",
-                  title: "Capacity utilization",
-                  text: `Semiconductors and electronic components ran at ${value(util)} of capacity in ${when(util.points[util.points.length - 1].date)}.`,
-                  unit: "pct",
-                  periods: util.points.map((p) => shortMonth(p.date)),
-                  series: [{ name: "Utilization", color: VIZ.arrow, values: util.points.map((p) => p.value / 100) }],
-                  chartTitle: "Percent of capacity",
-                  source: "Federal Reserve G.17",
-                  period: when(util.points[util.points.length - 1].date),
-                  hookups: ["macro"],
-                })
-              : null
-          }
+          deck={utilSlide}
           footer={
             <>
               <SourceLine source="Federal Reserve G.17" asOf={util?.points.length ? when(util.points[util.points.length - 1].date) : undefined} />
@@ -294,34 +380,7 @@ export async function SignalsView() {
         </Panel>
       </div>
 
-      <Panel
-        title="All indicators"
-        subtitle="Latest value and change on a month and a year ago, by group"
-        bodyClassName="p-0"
-        deck={tableSlide({
-          key: "signals:all-indicators",
-          title: "Economic indicators",
-          text: lead || "Latest value and change on a month and a year ago.",
-          columns: ["Indicator", "Latest", "On a month", "On a year"],
-          // Each change in its colour with its arrow, as the card's table shows it.
-          rows: groups
-            .flatMap((g) => g.rows)
-            .map((r) => ({
-              label: r.label,
-              values: [
-                r.latest,
-                ...[r.month, r.year].map((c) =>
-                  // A flat change reads without its sign, so it takes the page's sideways arrow.
-                  c ? { change: c.sign === 0 ? c.text.replace(/^[+\u2212-]/, "") : c.text, tone: c.sign === 0 ? ("neutral" as const) : c.tone === "neutral" ? ("plain" as const) : c.tone } : { text: "n/a", muted: true },
-                ),
-              ],
-            })),
-          source: "Federal Reserve, BLS, IMF, US Treasury, New York Fed, ECB",
-          hookups: ["macro"],
-        })}
-      >
-        <IndicatorTabs groups={groups} />
-      </Panel>
+      <IndicatorsPanel groups={groups} decks={indicatorSlides} />
 
       <nav aria-label="Related pages" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-body-sm">
         <span className="font-display text-label uppercase text-ink-muted">Related</span>

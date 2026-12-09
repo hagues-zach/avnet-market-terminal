@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { ArrowDown, ArrowRight, ArrowUp } from "lucide-react";
 import { Sparkline } from "@/components/charts/sparkline";
+import { Panel } from "@/components/ui/panel";
+import type { CardSlide } from "@/lib/deck/slides";
 import { VIZ } from "@/lib/colors";
 import { cn } from "@/lib/utils";
 
@@ -53,9 +55,28 @@ function ChangeCell({ c }: { c?: Change }) {
   );
 }
 
-export function IndicatorTabs({ groups }: { groups: IndicatorGroup[] }) {
+/**
+ * The All indicators card. Add to deck takes the tab on show: each group is its own slide, the
+ * table as the card draws it, so the button reads "In deck" only for the tabs already added.
+ */
+export function IndicatorsPanel({ groups, decks }: { groups: IndicatorGroup[]; decks: Record<string, CardSlide> }) {
   const [current, setCurrent] = useState(groups[0]?.id);
   const group = groups.find((g) => g.id === current) ?? groups[0];
+  return (
+    <Panel
+      title="All indicators"
+      subtitle="Latest value and change on a month and a year ago, by group"
+      bodyClassName="p-0"
+      deck={group ? (decks[group.id] ?? null) : null}
+    >
+      <IndicatorTabs groups={groups} current={group?.id} onChange={setCurrent} />
+    </Panel>
+  );
+}
+
+export function IndicatorTabs({ groups, current, onChange }: { groups: IndicatorGroup[]; current?: string; onChange: (id: string) => void }) {
+  const group = groups.find((g) => g.id === current) ?? groups[0];
+  const setCurrent = onChange;
   if (!group) return null;
   return (
     <div>
