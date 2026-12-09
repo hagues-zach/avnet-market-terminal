@@ -796,6 +796,56 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   const key = mixed.find((it) => it.kind === "text" && it.runs[0]?.text === "Inventory days")!;
   const head = mixed.find((it) => it.kind === "text" && it.runs[0]?.text.startsWith("CASH CONVERSION"))!;
   assert.ok(itemBounds(key).y > itemBounds(head).y || itemBounds(key).x >= itemBounds(head).x + itemBounds(head).w - 0.01, "the key clear of a long heading: beside it, or under it");
+
+  // A progress bar after the figure on its grey track, and a change set after a figure in its tone.
+  const season = layoutPanels(
+    [
+      {
+        table: {
+          columns: ["Group", "Filed the quarter", "Median growth"],
+          align: ["left", "left", "right"],
+          rows: [
+            { label: "Distributors", cells: [{ text: "6 of 6", bar: { share: 1, color: "#6B7075", track: true } }, { text: "+33.9%", change: "+4.7 pts", tone: "good" }] },
+            { label: "Large players", cells: [{ text: "3 of 5", bar: { share: 0.6, color: "#6B7075", track: true } }, { text: "+20.9%", change: "\u221229.2 pts", tone: "bad" }] },
+          ],
+        },
+      },
+    ],
+    box,
+  );
+  inside(season, "season by group");
+  const tracks = season.filter((it) => it.kind === "rect" && it.color === "#E3E5E8").map(itemBounds);
+  const fills = season.filter((it) => it.kind === "rect" && it.color === "#6B7075").map(itemBounds);
+  assert.equal(tracks.length, 2, "a grey track per row");
+  assert.ok(Math.abs(fills[0].w - tracks[0].w) < 1e-6 && Math.abs(fills[1].w - tracks[1].w * 0.6) < 1e-6, "the bar a share of its track");
+  const filed = itemBounds(season.find((it) => it.kind === "text" && it.runs[0]?.text === "3 of 5")!);
+  assert.ok(filed.x + filed.w <= tracks[1].x + 1e-6, "the figure ahead of its bar");
+  const grown = season.find((it) => it.kind === "text" && it.runs[0]?.text === "+20.9%")!;
+  assert.ok(grown.kind === "text" && grown.runs.some((r) => r.text.includes("\u2193 \u221229.2 pts") && r.color === "#D7263D"), "the change after the figure, its arrow in its tone");
+
+  // A total row in bold with its group indented under it.
+  const nested = layoutPanels(
+    [
+      {
+        table: {
+          columns: ["Group", "Growth"],
+          rows: [
+            { label: "Suppliers", strong: true, cells: ["+30.0%"] },
+            { label: "Memory & storage", indent: true, cells: ["+61.0%"] },
+          ],
+        },
+      },
+    ],
+    box,
+  );
+  inside(nested, "role totals");
+  const runOf = (t: string) => nested.find((it) => it.kind === "text" && it.runs[0]?.text === t)!;
+  const total = runOf("Suppliers");
+  const child = runOf("Memory & storage");
+  assert.ok(total.kind === "text" && total.runs[0].bold, "the total's name bold");
+  assert.ok(((it) => it.kind === "text" && it.runs[0].bold)(runOf("+30.0%")), "and its figures");
+  assert.ok(child.kind === "text" && !child.runs[0].bold && !((it) => it.kind === "text" && it.runs[0].bold)(runOf("+61.0%")), "the group plain");
+  assert.ok(itemBounds(child).x > itemBounds(total).x + 0.1, "the group set in under its total");
 }
 
 console.log("layout.test.ts: ok");

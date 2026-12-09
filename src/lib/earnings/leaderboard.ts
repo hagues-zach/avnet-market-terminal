@@ -2,7 +2,7 @@
 // company ranked on one measure with who moved since the quarter before. Pure,
 // over each company's filed quarters, so the page and its tests read the same rules.
 
-import { COHORTS, comparableValue, type Cohort, type CompanyEarnings, type Company, type Quarter } from "@/lib/data/live/earnings-model";
+import { COHORTS, ROLE_LABELS, cohortRole, comparableValue, type Cohort, type Role, type CompanyEarnings, type Company, type Quarter } from "@/lib/data/live/earnings-model";
 import { yearAgo } from "./season";
 
 type Metric = keyof Quarter["values"];
@@ -29,13 +29,13 @@ const value = (e: CompanyEarnings, q: Quarter | undefined, m: Metric) => (q ? co
 
 /* ---------- Season by group ---------- */
 
-export interface GroupSeason {
-  cohort: Cohort;
+/** A set of companies' season: how many filed, their medians and the share growing. */
+export interface SeasonStats {
   total: number;
   filed: number;
   /** Median revenue growth on a year ago, among those that filed the season's quarter. */
   medianGrowth?: number;
-  /** The same group's median for the quarter before, across all its companies. */
+  /** The same companies' median for the quarter before, across all of them. */
   priorMedianGrowth?: number;
   /** Share of those filed growing revenue on a year ago. */
   shareGrowing?: number;
@@ -43,31 +43,61 @@ export interface GroupSeason {
   inventoryDaysChange?: number;
 }
 
-export function seasonByGroup(all: CompanyEarnings[], quarter: string): GroupSeason[] {
+export interface GroupSeason extends SeasonStats {
+  cohort: Cohort;
+}
+
+function seasonOf(companies: CompanyEarnings[], quarter: string): SeasonStats {
   const prior = previousQuarter(quarter);
+  const filed = companies.map((e) => ({ e, q: inQuarter(e, quarter) })).filter((x): x is { e: CompanyEarnings; q: Quarter } => x.q !== undefined);
+  const growth = defined(filed.map(({ e, q }) => value(e, q, "revenueYoY")));
+  const invChange = defined(
+    filed.map(({ e, q }) => {
+      const now = value(e, q, "inventoryDays");
+      const then = value(e, yearAgo(e.quarters, q), "inventoryDays");
+      return now === undefined || then === undefined ? undefined : now - then;
+    }),
+  );
+  return {
+    total: companies.length,
+    filed: filed.length,
+    medianGrowth: median(growth),
+    priorMedianGrowth: median(defined(companies.map((e) => value(e, inQuarter(e, prior), "revenueYoY")))),
+    shareGrowing: growth.length ? growth.filter((g) => g > 0).length / growth.length : undefined,
+    inventoryDaysChange: median(invChange),
+  };
+}
+
+export function seasonByGroup(all: CompanyEarnings[], quarter: string): GroupSeason[] {
   return COHORTS.flatMap((cohort) => {
     const group = all.filter((e) => e.company.cohort === cohort);
-    if (!group.length) return [];
-    const filed = group.map((e) => ({ e, q: inQuarter(e, quarter) })).filter((x): x is { e: CompanyEarnings; q: Quarter } => x.q !== undefined);
-    const growth = defined(filed.map(({ e, q }) => value(e, q, "revenueYoY")));
-    const invChange = defined(
-      filed.map(({ e, q }) => {
-        const now = value(e, q, "inventoryDays");
-        const then = value(e, yearAgo(e.quarters, q), "inventoryDays");
-        return now === undefined || then === undefined ? undefined : now - then;
-      }),
-    );
-    return [
-      {
-        cohort,
-        total: group.length,
-        filed: filed.length,
-        medianGrowth: median(growth),
-        priorMedianGrowth: median(defined(group.map((e) => value(e, inQuarter(e, prior), "revenueYoY")))),
-        shareGrowing: growth.length ? growth.filter((g) => g > 0).length / growth.length : undefined,
-        inventoryDaysChange: median(invChange),
-      },
-    ];
+    return group.length ? [{ cohort, ...seasonOf(group, quarter) }] : [];
+  });
+}
+
+/** Distributors first (Avnet's own), then those it buys from, sells to, and the ecosystem around them. */
+const ROLE_ORDER: Role[] = ["competitor", "supplier", "customer", "ecosystem"];
+
+export interface RoleSeason {
+  role: Role;
+  /** "Suppliers": the role's name, for its total row. */
+  label: string;
+  /**
+   * The role's season across all its companies (medians of the companies, not of the groups). Left
+   * out when the role has one group, which says the same: the distributors are their own row.
+   */
+  total?: SeasonStats;
+  groups: GroupSeason[];
+}
+
+/** The season by group, with the groups under their role: suppliers, customers and the ecosystem each totalled. */
+export function seasonByRole(all: CompanyEarnings[], quarter: string): RoleSeason[] {
+  const groups = seasonByGroup(all, quarter);
+  return ROLE_ORDER.flatMap((role) => {
+    const mine = groups.filter((g) => cohortRole(g.cohort) === role);
+    if (!mine.length) return [];
+    const companies = all.filter((e) => cohortRole(e.company.cohort) === role);
+    return [{ role, label: ROLE_LABELS[role], total: mine.length > 1 ? seasonOf(companies, quarter) : undefined, groups: mine }];
   });
 }
 

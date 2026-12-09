@@ -11,7 +11,7 @@ import type { Chart, Panel, PanelCell, Preview, SeriesWho } from "./outline";
 
 /** A table cell as plain text, for a slide's facts and its notes. */
 const cellText = (c: PanelCell): string =>
-  typeof c === "string" ? c : "text" in c ? c.text : "change" in c ? `${c.change}${c.period ? ` ${c.period}` : ""}` : "";
+  typeof c === "string" ? c : "text" in c ? (c.change ? `${c.text} (${c.change})` : c.text) : "change" in c ? `${c.change}${c.period ? ` ${c.period}` : ""}` : "";
 
 /** The slide a card makes: its tray id, the title the tray shows, and the slide. */
 export interface CardSlide {
@@ -246,7 +246,7 @@ function cleanChart<T extends NonNullable<Panel["columns"]>>(c: T): T {
 function cleanCell(c: PanelCell): PanelCell {
   if (typeof c === "string") return cut(c, 40)!;
   if ("spark" in c) return { ...c, spark: c.spark.slice(c.line ? -48 : -16).map((v) => (v !== null && Number.isFinite(v) ? v : null)) };
-  if ("text" in c) return { ...c, text: cut(c.text, 40)! };
+  if ("text" in c) return defined({ ...c, text: cut(c.text, 40)!, change: cut(c.change, 40), bar: c.bar && { ...c.bar, share: clamp01(c.bar.share) } });
   return { ...c, change: cut(c.change, 40)! };
 }
 
@@ -258,7 +258,7 @@ function cleanCell(c: PanelCell): PanelCell {
 export function tableSlide(
   b: SlideBase & {
     columns: string[];
-    rows: { label: string; detail?: string; marker?: string; highlight?: boolean; chip?: string; values: PanelCell[] }[];
+    rows: { label: string; detail?: string; marker?: string; highlight?: boolean; chip?: string; strong?: boolean; indent?: boolean; values: PanelCell[] }[];
     lines?: string[];
     /** Each column left or right, the label's included; text columns such as a source read left. */
     align?: ("left" | "right")[];
@@ -280,7 +280,7 @@ export function tableSlide(
         table: {
           columns: b.columns.slice(0, width + 1).map((c) => cut(c, 40)!),
           rows: b.rows.slice(0, 16).map((r) =>
-            defined({ label: cut(r.label, 80)!, detail: cut(r.detail, 120), marker: r.marker, highlight: r.highlight || undefined, chip: cut(r.chip, 12), cells: Array.from({ length: width }, (_, i) => cleanCell(r.values[i] ?? "")) }),
+            defined({ label: cut(r.label, 80)!, detail: cut(r.detail, 120), marker: r.marker, highlight: r.highlight || undefined, chip: cut(r.chip, 12), strong: r.strong || undefined, indent: r.indent || undefined, cells: Array.from({ length: width }, (_, i) => cleanCell(r.values[i] ?? "")) }),
           ),
           ...(b.align ? { align: b.align.slice(0, width + 1) } : {}),
           ...(b.widths ? { widths: b.widths.slice(0, width + 1) } : {}),

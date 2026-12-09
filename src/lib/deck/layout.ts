@@ -1099,7 +1099,8 @@ function placeAt(
       y += headH;
       rule(x, y);
       for (const row of p.table.rows) {
-        const at = row.marker ? z(0.15) : 0;
+        // An indented row sits in under its total, as the page nests a group under its role.
+        const at = (row.marker ? z(0.15) : 0) + (row.indent ? z(0.18) : 0);
         const labelW = first - pad - at - 0.04;
         // The row grows to its label and detail, and to any text that wraps in its column.
         const labelH = tall(row.label, size, labelW);
@@ -1116,9 +1117,9 @@ function placeAt(
         const rowH = Math.max(minRowH, labelH + chipBelow + detailH + z(0.1), cellH + z(0.1));
         // A highlighted row (Avnet's own) takes the page's selected band.
         if (row.highlight) items.push({ kind: "rect", x, y, w, h: rowH, color: "#EAF8EE" });
-        if (row.marker) items.push({ kind: "rect", x: x + pad, y: y + rowH / 2 - z(0.045), w: z(0.09), h: z(0.09), color: row.marker });
+        if (row.marker) items.push({ kind: "rect", x: x + pad + (row.indent ? z(0.18) : 0), y: y + rowH / 2 - z(0.045), w: z(0.09), h: z(0.09), color: row.marker });
         const ty = y + (rowH - labelH - chipBelow - detailH) / 2;
-        text(x + pad + at, ty, labelW, labelH, [{ text: row.label, size }], { valign: "middle" });
+        text(x + pad + at, ty, labelW, labelH, [{ text: row.label, size, ...(row.strong ? { bold: true } : {}) }], { valign: "middle" });
         if (row.chip) {
           const cx0 = chipInline ? x + pad + at + nameW + z(0.08) : x + pad + at;
           const cy0 = chipInline ? ty + labelH / 2 - chipH / 2 : ty + labelH + z(0.04);
@@ -1169,12 +1170,33 @@ function placeAt(
             }
             return;
           }
-          const runs: PanelRun[] =
+          const cellRuns: PanelRun[] =
             typeof c === "string"
               ? [{ text: c, size }]
-              : "change" in c
-                ? changeRuns(c.change, c.tone, c.period, size)
-                : [{ text: c.text, size, bold: c.bold, color: c.muted ? PANEL_INK.muted : undefined }];
+              : "text" in c
+                ? [
+                    { text: c.text, size, bold: c.bold, color: c.muted ? PANEL_INK.muted : undefined },
+                    // The change follows the figure in caption type, as the page sets its Delta beside it.
+                    ...(c.change ? [{ text: "  ", size: z(7.5) }, ...changeRuns(c.change, c.tone, undefined, z(7.5))] : []),
+                  ]
+                : changeRuns(c.change, c.tone, c.period, size);
+          // A total row is bold throughout, its change too, as the page sets the whole row.
+          const runs = row.strong ? cellRuns.map((r) => ({ ...r, bold: true })) : cellRuns;
+          if (typeof c !== "string" && "text" in c && c.bar?.track) {
+            // The page's progress bar: the figure first, at the column's widest figure, then the bar on a grey track.
+            const widest = Math.max(
+              ...p.table!.rows.map((r) => ((d) => (typeof d === "object" && "text" in d ? textW(d.text, size) : 0))(r.cells[k])),
+            );
+            const tx = cx + pad + lead(k + 1);
+            const bx = tx + widest + z(0.12);
+            const track = Math.min(z(1.3), cx + cw - pad - bx);
+            if (track > z(0.2)) {
+              items.push({ kind: "rect", x: bx, y: y + rowH / 2 - z(0.04), w: track, h: z(0.08), color: PANEL_INK.line });
+              if (c.bar.share > 0) items.push({ kind: "rect", x: bx, y: y + rowH / 2 - z(0.04), w: Math.max(0.01, track * c.bar.share), h: z(0.08), color: c.bar.color });
+            }
+            text(tx, y, widest + z(0.08), rowH, runs, { valign: "middle" });
+            return;
+          }
           if (typeof c !== "string" && "text" in c && c.bar) {
             // The page's trackless bar ahead of the figure: a fixed track, the bar ending at its right edge.
             const figW = Math.min(cw * 0.5, textW("$000.0B", size) + z(0.04));

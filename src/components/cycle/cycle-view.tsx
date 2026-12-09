@@ -179,7 +179,7 @@ export async function CycleView() {
             unit: "days",
             periods: labels,
             series: [
-              { name: "Manufacturers", values: labels.map((l) => at(group("manufacturer").points, l)?.inventoryDays) },
+              { name: "Broad-line chips", values: labels.map((l) => at(group("manufacturer").points, l)?.inventoryDays) },
               { name: "Distributors", values: labels.map((l) => at(dist.points, l)?.inventoryDays) },
               { name: "Contract manufacturers", values: labels.map((l) => at(group("ems").points, l)?.inventoryDays) },
             ],
@@ -191,11 +191,11 @@ export async function CycleView() {
         >
           <InventoryLines
             fill
-            series={["Manufacturers", "Distributors", "Contract manufacturers"]}
+            series={["Broad-line chips", "Distributors", "Contract manufacturers"]}
             short={{ "Contract manufacturers": "Contract mfrs" }}
             rows={labels.map((label) => ({
               label,
-              Manufacturers: at(group("manufacturer").points, label)?.inventoryDays,
+              "Broad-line chips": at(group("manufacturer").points, label)?.inventoryDays,
               Distributors: at(dist.points, label)?.inventoryDays,
               "Contract manufacturers": at(group("ems").points, label)?.inventoryDays,
             }))}

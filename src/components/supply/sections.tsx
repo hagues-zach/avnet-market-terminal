@@ -313,11 +313,11 @@ export async function ChainInventory() {
     >
       <InventoryLines
         fill
-        series={["Manufacturers", "Distributors", "Contract manufacturers"]}
+        series={["Broad-line chips", "Distributors", "Contract manufacturers"]}
         short={{ "Contract manufacturers": "Contract mfrs" }}
         rows={cycle.labels.map((label) => ({
           label,
-          Manufacturers: group("manufacturer").points.find((p) => p.label === label)?.inventoryDays,
+          "Broad-line chips": group("manufacturer").points.find((p) => p.label === label)?.inventoryDays,
           Distributors: group("distributor").points.find((p) => p.label === label)?.inventoryDays,
           "Contract manufacturers": group("ems").points.find((p) => p.label === label)?.inventoryDays,
         }))}

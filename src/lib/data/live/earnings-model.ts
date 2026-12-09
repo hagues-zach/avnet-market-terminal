@@ -19,7 +19,7 @@ export type Cohort =
 
 export const COHORT_LABELS: Record<Cohort, string> = {
   distributor: "Distributors",
-  manufacturer: "Manufacturers",
+  manufacturer: "Broad-line chips",
   platform: "Large players",
   connectivity: "AI & connectivity",
   memory: "Memory & storage",
@@ -232,6 +232,9 @@ const ROLE_OF_COHORT: Record<Cohort, Role> = {
   auto: "customer",
   industrial: "customer",
 };
+
+/** The role a whole group plays: the Earnings season groups its rows under these. */
+export const cohortRole = (c: Cohort): Role => ROLE_OF_COHORT[c];
 
 export const roleOf = (c: Company): Role => (c.slug === "avnet" ? "avnet" : ROLE_OF_COHORT[c.cohort]);
 

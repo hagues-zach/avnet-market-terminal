@@ -17,7 +17,7 @@ const pctText = (v: number, signed: boolean) => {
   return signed && p > 0 ? `+${p.toFixed(1)}%` : p < 0 ? `−${(-p).toFixed(1)}%` : `${p.toFixed(1)}%`;
 };
 const cellText = (c: PanelCell): string =>
-  typeof c === "string" ? c : "text" in c ? c.text : "change" in c ? `${c.change}${c.period ? ` ${c.period}` : ""}` : "";
+  typeof c === "string" ? c : "text" in c ? (c.change ? `${c.text} (${c.change})` : c.text) : "change" in c ? `${c.change}${c.period ? ` ${c.period}` : ""}` : "";
 const join = (parts: (string | undefined | false)[], sep = ", ") => parts.filter(Boolean).join(sep);
 
 function panelText(p: Panel): string[] {

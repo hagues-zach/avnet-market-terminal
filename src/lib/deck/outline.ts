@@ -437,7 +437,20 @@ export interface PanelRow {
  */
 export type PanelCell =
   | string
-  | { text: string; bold?: boolean; muted?: boolean; marker?: string; bar?: { share: number; color: string } }
+  | {
+      text: string;
+      bold?: boolean;
+      muted?: boolean;
+      marker?: string;
+      /**
+       * A share bar, 0 to 1: ahead of the figure, ending at the figure (a comparison); or with `track`,
+       * after the figure on a grey track, as the page draws progress ("6 of 6" ▬▬▬).
+       */
+      bar?: { share: number; color: string; track?: boolean };
+      /** A change after the figure, smaller, with its arrow in its tone: "+33.9%  ↑ +4.7 pts". */
+      change?: string;
+      tone?: PanelTone;
+    }
   | { change: string; tone?: PanelTone; period?: string }
   | { spark: (number | null)[]; color?: string; line?: boolean };
 
@@ -504,8 +517,11 @@ export interface Panel {
    */
   table?: {
     columns: string[];
-    /** `highlight` sets the row on the page's selected band (Avnet's row); `chip` follows the name in a pill ("Beta"). */
-    rows: { label: string; detail?: string; marker?: string; highlight?: boolean; chip?: string; cells: PanelCell[] }[];
+    /**
+     * `highlight` sets the row on the page's selected band (Avnet's row); `chip` follows the name in a pill ("Beta").
+     * `strong` sets a total row in bold, and `indent` sets a row in under it, as the page nests groups under a total.
+     */
+    rows: { label: string; detail?: string; marker?: string; highlight?: boolean; chip?: string; strong?: boolean; indent?: boolean; cells: PanelCell[] }[];
     align?: ("left" | "right")[];
     widths?: number[];
   };
