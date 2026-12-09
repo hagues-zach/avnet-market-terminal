@@ -237,6 +237,9 @@ function cleanChart<T extends NonNullable<Panel["columns"]>>(c: T): T {
       cells: r.cells.slice(0, 12).map((x) => (typeof x === "string" ? cut(x, 20)! : { ...x, change: cut(x.change, 20)! })),
     })),
     rowsTitle: cut(c.rowsTitle, 60),
+    rowsHead: c.rowsHead?.slice(0, 12).map((l) => cut(l, 20)!),
+    heading: cut(c.heading, 80),
+    labelLast: typeof c.labelLast === "string" ? cut(c.labelLast, 20) : c.labelLast,
   };
 }
 

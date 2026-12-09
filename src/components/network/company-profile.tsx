@@ -185,19 +185,7 @@ export async function ProfileKeyFacts({ company }: { company: Company }) {
   return (
     <Panel
       title="Key facts"
-      deck={tableSlide({
-        key: `profile:${company.slug}:key-facts`,
-        title: `${company.name}: key facts`,
-        columns: [],
-        rows: [
-          { label: "Next earnings", values: [next ? `${next.status === "due" ? "Expected around " : ""}${longDate(next.date)} (estimate)` : "Not known"] },
-          { label: "Latest filing", values: [filing ? `${filing.form}, ${longDate(filing.filed)}` : "Not found"] },
-          ...(q ? [{ label: company.cadence === "half" ? "Latest half" : "Latest quarter", values: [`${q.fiscalLabel}, ended ${longDate(q.end)}`] }] : []),
-          { label: "Role", values: [ROLE_SINGULAR[roleOf(company)]] },
-          { label: "Cohort", values: [COHORT_LABELS[company.cohort]] },
-        ],
-        source: sourceOf(company).filings,
-      })}
+      deck={null}
     >
       <dl className="divide-y divide-hairline">
         {rows.map((r) => (
@@ -271,13 +259,7 @@ export async function ProfileOverview({ company }: { company: Company }) {
         <Panel
           title="In brief"
           subtitle="Plain facts from the filings, for opening a conversation"
-          deck={linesSlide({
-            key: `profile:${company.slug}:in-brief`,
-            title: `${company.name} in brief`,
-            text: "Plain facts from the filings, for opening a conversation.",
-            lines,
-            source: sourceOf(company).filings,
-          })}
+          deck={null}
         >
           <ul className="list-disc space-y-1 pl-5 text-body text-ink marker:text-ink-muted">
             {lines.map((line) => (
@@ -302,13 +284,7 @@ export async function ProfileInBrief({ company }: { company: Company }) {
     <Panel
       title="In brief"
       subtitle="Plain facts from the filings, for opening a conversation"
-      deck={linesSlide({
-        key: `profile:${company.slug}:in-brief`,
-        title: `${company.name} in brief`,
-        text: "Plain facts from the filings, for opening a conversation.",
-        lines,
-        source: sourceOf(company).filings,
-      })}
+      deck={null}
     >
       <ul className="list-disc space-y-1 pl-5 text-body text-ink marker:text-ink-muted">
         {lines.map((line) => (

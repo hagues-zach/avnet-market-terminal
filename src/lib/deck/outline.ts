@@ -539,13 +539,25 @@ export interface Panel {
   columns?: {
     labels: string[];
     /** `dashed` draws a whole series as a forecast: WSTS's quarterly forecast beside the reported quarters. */
-    series: { name: string; color: string; values: (number | null)[]; dashed?: boolean }[];
+    /** `mark` draws one series the other way: a line over columns (free cash flow over cash flow), or columns in the lines slot. */
+    series: { name: string; color: string; values: (number | null)[]; dashed?: boolean; mark?: "bar" | "line" }[];
+    /** Stacked parts below zero (a deduction, such as payable days) stack down from it. */
     stacked?: boolean;
     forecast?: boolean[];
     totals?: boolean;
     legend?: boolean;
     /** Dollars (the default), a rate (growth, which may run below zero, or a level), or a plain number (an index). */
-    unit?: "usd" | "pct" | "num";
+    unit?: "usd" | "pct" | "num" | "eps";
+    /** A small capitals label over the chart with its key beside it, as the page's chart view heads each pane ("REVENUE ■ Revenue"). */
+    heading?: string;
+    /** A dot on every point of its lines. */
+    dots?: boolean;
+    /** No periods under it: the chart under it labels the periods they share. */
+    bare?: boolean;
+    /** Its share of the panel's height against the chart it shares the panel with. */
+    weight?: number;
+    /** The latest column's value over it, as the page labels its latest bar; a string says it as the page does ("$10.72B"). */
+    labelLast?: boolean | string;
     /** Lines only: the axis fits the values without reaching to zero, for a level such as utilization. */
     fit?: boolean;
     /** Lines only: each series named at its end with its latest value, as the page labels its lines. */
@@ -555,9 +567,14 @@ export interface Panel {
     /** Each period's group, such as its year: runs of one group get one label under them, divided as the page divides them. */
     groups?: string[];
     /** A data table under the chart, one cell under each period: each region's growth under the years. Names the series in place of a legend. */
-    rows?: { label: string; color?: string; cells: (string | { change: string; tone?: PanelTone })[] }[];
-    /** The table's heading, in small capitals over it. */
+    /** `mark` draws the row's key as its series is drawn: a square for columns, a line, or a dashed line. */
+    rows?: { label: string; color?: string; mark?: "bar" | "line" | "dashed"; cells: (string | { change: string; tone?: PanelTone })[] }[];
+    /** The table's heading, in small capitals over it; with `rowsHead`, the head of its label column. */
     rowsTitle?: string;
+    /** A head over each period's cells, in small capitals ("FY25 Q2"), as the page heads its table's columns. */
+    rowsHead?: string[];
+    /** The latest period's head and cells in bold, as the page sets its latest quarter. */
+    strongLast?: boolean;
   };
   /**
    * A line chart in the same form as columns (a line per series through each period, gaps where a

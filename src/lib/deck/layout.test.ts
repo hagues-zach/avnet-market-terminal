@@ -698,6 +698,104 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   assert.ok(big.w > small.w * 5 && Math.abs(big.x + big.w - (small.x + small.w)) < 1e-6, "bars share a right edge and scale with the value");
   const fig = table.find((it) => it.kind === "text" && it.runs[0]?.text === "$295.9B")!;
   assert.ok(itemBounds(fig).x + itemBounds(fig).w > big.x + big.w, "the figure sits to the right of its bar");
+
+  // A chart view's tab, as the modal draws it: revenue columns over growth lines, a key by each heading,
+  // the periods only under the lower pane, and the table of every series under both.
+  const qs = ["Q2", "Q3", "Q4", "Q1", "Q2", "Q3", "Q4", "Q1"];
+  const fy = ["FY25", "FY25", "FY25", "FY26", "FY26", "FY26", "FY26", "FY27"];
+  const view = layoutPanels(
+    [
+      {
+        columns: {
+          labels: qs,
+          groups: fy,
+          unit: "usd",
+          heading: "Revenue",
+          bare: true,
+          weight: 3,
+          series: [{ name: "Revenue", color: "#41C363", mark: "bar", values: [5.66e9, 5.32e9, 5.62e9, 5.9e9, 6.32e9, 7.12e9, 8.3e9, 10.72e9] }],
+        },
+        lines: {
+          labels: qs,
+          groups: fy,
+          unit: "pct",
+          heading: "Growth",
+          dots: true,
+          weight: 2,
+          series: [
+            { name: "Year on year", color: "#4273B8", mark: "line", values: [-0.087, -0.06, 0.01, 0.053, 0.116, 0.339, 0.477, 0.817] },
+            { name: "Quarter on quarter", color: "#E0823D", mark: "line", dashed: true, values: [0.011, -0.061, 0.057, 0.05, 0.071, 0.127, 0.165, 0.292] },
+          ],
+          rows: [
+            { label: "Revenue", color: "#41C363", mark: "bar", cells: ["$5.66B", "$5.32B", "$5.62B", "$5.90B", "$6.32B", "$7.12B", "$8.30B", "$10.72B"] },
+            { label: "Year on year", color: "#4273B8", mark: "line", cells: ["−8.7%", "−6.0%", "+1.0%", "+5.3%", "+11.6%", "+33.9%", "+47.7%", "+81.7%"] },
+            { label: "Quarter on quarter", color: "#E0823D", mark: "dashed", cells: ["+1.1%", "−6.1%", "+5.7%", "+5.0%", "+7.1%", "+12.7%", "+16.5%", "+29.2%"] },
+          ],
+          rowsTitle: "Line item",
+          rowsHead: ["FY25 Q2", "FY25 Q3", "FY25 Q4", "FY26 Q1", "FY26 Q2", "FY26 Q3", "FY26 Q4", "FY27 Q1"],
+          strongLast: true,
+        },
+      },
+    ],
+    box,
+  );
+  inside(view, "chart view tab");
+  const vt = (t: string) => view.filter((it) => it.kind === "text" && it.runs[0]?.text === t);
+  assert.equal(vt("Q2").length, 2, "the quarters are labelled once, under the lower pane");
+  assert.equal(vt("FY26").length, 1);
+  assert.equal(vt("REVENUE").length, 1, "each pane under its heading");
+  assert.equal(vt("Revenue").length, 2, "named in the heading's key and the table");
+  const latest = vt("$10.72B")[0];
+  assert.ok(latest.kind === "text" && latest.runs[0].bold, "the latest quarter in bold");
+  assert.ok(!(vt("$5.66B")[0] as { runs: { bold?: boolean }[] }).runs[0].bold);
+  assert.equal(view.filter((it) => it.kind === "dot").length, 16, "a dot on every point of the lines");
+  assert.ok(view.some((it) => it.kind === "seg" && it.dashed && it.color === "#E0823D"), "quarter on quarter dashed");
+  const revBars = view.filter((it) => it.kind === "rect" && it.color === "#41C363" && itemBounds(it).h > 0.2);
+  assert.equal(revBars.length, 8);
+  const growthTop = Math.min(...view.filter((it) => it.kind === "dot").map((it) => itemBounds(it).y));
+  assert.ok(Math.max(...revBars.map((b) => itemBounds(b).y + itemBounds(b).h)) < growthTop, "revenue sits over growth");
+  assert.ok(itemBounds(vt("FY27 Q1")[0]).y > itemBounds(vt("FY27")[0]).y, "the table under the years");
+
+  // The latest bar's label sits centred over it, even as the last column at the chart's edge.
+  const trend = layoutPanels(
+    [{ columns: { labels: ["Q2", "Q3", "Q4", "Q1"], unit: "usd", labelLast: "$10.72B", series: [{ name: "Revenue", color: "#41C363", values: [6.2e9, 5.7e9, 8.3e9, 10.72e9] }] } }],
+    box,
+  );
+  inside(trend, "trend columns");
+  const lastBar = trend.filter((it) => it.kind === "rect" && it.color === "#41C363").map(itemBounds).at(-1)!;
+  const lbl = itemBounds(trend.find((it) => it.kind === "text" && it.runs[0]?.text === "$10.72B")!);
+  assert.ok(Math.abs(lbl.x + lbl.w / 2 - (lastBar.x + lastBar.w / 2)) < 0.005, "the label centred on its column");
+
+  // Bars and a line on one axis, and parts below zero stacking down from it.
+  const mixed = layoutPanels(
+    [
+      {
+        columns: {
+          labels: ["Q1", "Q2", "Q3"],
+          unit: "num",
+          stacked: true,
+          heading: "Cash conversion cycle: inventory and receivable days, less payable days",
+          series: [
+            { name: "Inventory days", color: "#4273B8", mark: "bar", values: [90, 85, 77] },
+            { name: "Receivable days", color: "#E0823D", mark: "bar", values: [70, 72, 75] },
+            { name: "Payable days", color: "#8FB4E3", mark: "bar", values: [-60, -62, -65] },
+            { name: "Cash cycle", color: "#8C8C8C", mark: "line", values: [100, 95, 87] },
+          ],
+        },
+      },
+    ],
+    box,
+  );
+  inside(mixed, "stacked days with the cycle line");
+  const bar = (c: string) => mixed.filter((it) => it.kind === "rect" && it.color === c).map(itemBounds).filter((b) => b.h > 0.15);
+  const pay = bar("#8FB4E3");
+  const inv = bar("#4273B8");
+  assert.equal(pay.length, 3, "payable days drawn below zero");
+  assert.ok(pay[0].y >= inv[0].y + inv[0].h - 1e-6, "below the parts above zero");
+  assert.equal(mixed.filter((it) => it.kind === "seg" && it.color === "#8C8C8C").length, 3, "the cycle a line over the columns, and its key");
+  const key = mixed.find((it) => it.kind === "text" && it.runs[0]?.text === "Inventory days")!;
+  const head = mixed.find((it) => it.kind === "text" && it.runs[0]?.text.startsWith("CASH CONVERSION"))!;
+  assert.ok(itemBounds(key).y > itemBounds(head).y || itemBounds(key).x >= itemBounds(head).x + itemBounds(head).w - 0.01, "the key clear of a long heading: beside it, or under it");
 }
 
 console.log("layout.test.ts: ok");

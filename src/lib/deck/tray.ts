@@ -76,21 +76,38 @@ const PanelCellSchema = z.union([
 /** Columns or lines over periods (Panel.columns, Panel.lines). */
 const ChartSpecSchema = z.object({
   labels: z.array(text(20)).max(48),
-  series: z.array(z.object({ name: text(80), color: Hex, values: z.array(z.number().nullable()).max(48), dashed: z.boolean().optional() })).min(1).max(6),
+  series: z
+    .array(z.object({ name: text(80), color: Hex, values: z.array(z.number().nullable()).max(48), dashed: z.boolean().optional(), mark: z.enum(["bar", "line"]).optional() }))
+    .min(1)
+    .max(6),
   stacked: z.boolean().optional(),
   forecast: z.array(z.boolean()).max(48).optional(),
   totals: z.boolean().optional(),
   legend: z.boolean().optional(),
-  unit: z.enum(["usd", "pct", "num"]).optional(),
+  unit: z.enum(["usd", "pct", "num", "eps"]).optional(),
+  heading: text(80).optional(),
+  dots: z.boolean().optional(),
+  bare: z.boolean().optional(),
+  weight: z.number().min(0.1).max(10).optional(),
+  labelLast: z.union([z.boolean(), text(20)]).optional(),
   fit: z.boolean().optional(),
   endLabels: z.boolean().optional(),
   sublabels: z.array(text(20)).max(48).optional(),
   groups: z.array(text(12)).max(48).optional(),
   rows: z
-    .array(z.object({ label: text(40), color: Hex.optional(), cells: z.array(z.union([text(20), z.object({ change: text(20), tone: Tone.optional() })])).max(12) }))
+    .array(
+      z.object({
+        label: text(40),
+        color: Hex.optional(),
+        mark: z.enum(["bar", "line", "dashed"]).optional(),
+        cells: z.array(z.union([text(20), z.object({ change: text(20), tone: Tone.optional() })])).max(12),
+      }),
+    )
     .max(8)
     .optional(),
   rowsTitle: text(60).optional(),
+  rowsHead: z.array(text(20)).max(12).optional(),
+  strongLast: z.boolean().optional(),
 });
 
 export const PreviewSchema = z.object({

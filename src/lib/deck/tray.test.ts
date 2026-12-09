@@ -2,6 +2,7 @@
 // Run with: npx tsx src/lib/deck/tray.test.ts
 import assert from "node:assert/strict";
 import type { ChartData } from "@/lib/chart-view/model";
+import { VIZ } from "@/lib/colors";
 import { chartSlideTitle, chartViewToPreview } from "@/lib/chart-view/to-preview";
 import type { Hookup } from "@/lib/hookups";
 import {
@@ -149,29 +150,38 @@ const earnings: ChartData = {
 const p = chartViewToPreview(earnings, "revenue");
 assert.equal(p.headline, "Microchip: Income statement, revenue");
 assert.equal(p.text, "Revenue was $1.40B in Q4 2026, up 16.7% on a year ago.");
-assert.equal(p.chart?.kind, "column");
-assert.equal(p.chart?.format, "usd");
-assert.equal(p.chart?.series.length, 1, "the chart is the first pane only: one axis");
-assert.equal(p.chart?.series[0].who, "company", "Microchip's own series is grey, never Avnet Green");
-assert.equal(p.chart?.series[0].points.length, 8, "the latest eight quarters");
-assert.equal(p.chart?.series[0].points.at(-1)?.label, "Q4 2026");
-assert.deepEqual(p.columns, ["Q1 2026", "Q2 2026", "Q3 2026", "Q4 2026"]);
+assert.equal(p.chart, undefined, "drawn as the view draws it, as panels");
+const panel = p.panels?.[0];
+assert.ok(panel?.columns && panel.lines, "a pane over a pane, as the view stacks them");
+assert.equal(panel.columns.heading, "Revenue");
+assert.equal(panel.columns.bare, true, "the upper pane leaves the periods to the one under it");
+assert.equal(panel.columns.series[0].mark, "bar");
+assert.notEqual(panel.columns.series[0].color, VIZ.avnet, "Microchip's own series is never Avnet Green");
+assert.deepEqual(panel.columns.labels, ["Q1", "Q2", "Q3", "Q4", "Q1", "Q2", "Q3", "Q4"], "the latest eight quarters, split as the axis splits them");
+assert.deepEqual(panel.columns.groups?.slice(-2), ["2026", "2026"]);
+assert.equal(panel.lines.series[0].mark, "line");
+assert.equal(panel.lines.dots, true);
 assert.deepEqual(
-  p.facts?.map((f) => f.label),
-  ["Revenue", "Growth on a year ago"],
-  "every series in the tab is a row of figures",
+  panel.lines.rows?.map((r) => [r.label, r.mark]),
+  [
+    ["Revenue", "bar"],
+    ["Growth on a year ago", "line"],
+  ],
+  "every series in the tab is a row of the table under the panes",
 );
-assert.equal(p.facts?.[0].values.length, 4);
+assert.equal(panel.lines.rows?.[0].cells.at(-1), "$1.40B");
+assert.equal(panel.lines.rowsHead?.at(-1), "Q4 2026");
+assert.equal(panel.lines.strongLast, true);
 assert.equal(p.period, "latest Q4 2026");
 assert.equal(p.hookups, undefined);
 assert.ok(PreviewSchema.safeParse(p).success, "the adapter's output passes the tray's schema");
 
 const e = chartViewToPreview(earnings, "eps");
-assert.equal(e.chart?.kind, "column", "EPS is charted, as columns");
-assert.equal(e.chart?.format, "eps", "in dollars and cents");
-assert.equal(e.chart?.title, "Diluted EPS", "titled by its pane");
+assert.equal(e.panels?.[0].columns?.unit, "eps", "EPS in dollars and cents");
+assert.equal(e.panels?.[0].columns?.heading, "Diluted EPS", "headed by its pane");
+assert.equal(e.panels?.[0].lines, undefined, "one pane");
 assert.equal(e.text, undefined, "no takeaway, no sentence");
-assert.equal(e.facts?.[0].values.at(-1), "$0.66");
+assert.equal(e.panels?.[0].columns?.rows?.[0].cells.at(-1), "$0.66");
 
 const pair: ChartData = {
   eyebrow: "Avnet vs Arrow · Scorecard",
@@ -201,17 +211,17 @@ const pair: ChartData = {
 };
 const g = chartViewToPreview(pair);
 assert.equal(g.headline, "Avnet vs Arrow: Gross margin", "one tab named like the view adds nothing to the title");
-assert.equal(g.chart?.kind, "line");
 assert.deepEqual(
-  g.chart?.series.map((s) => s.who),
-  ["avnet", "arrow"],
+  g.panels?.[0].columns?.series.map((s) => s.values),
+  [
+    [0.105, null, 0.108],
+    [0.11, 0.111, 0.112],
+  ],
+  "a gap where a quarter isn't reported",
 );
-assert.deepEqual(
-  g.chart?.series[0].points.map((x) => x.label),
-  ["Q1 2026", "Q3 2026"],
-  "only quarters both report",
-);
-assert.equal(g.facts?.[0].values[1], "n/a", "a gap in the figures reads n/a");
+assert.equal(g.panels?.[0].lines?.rows?.[0].cells[1], "n/a", "a gap in the table reads n/a");
+assert.equal(g.panels?.[0].lines?.rows?.[2].cells[0], "−0.5", "points read bare in the table, as the view's do");
+assert.ok(PreviewSchema.safeParse(g).success);
 
 const share: ChartData = {
   eyebrow: "Share by segment · Mock",

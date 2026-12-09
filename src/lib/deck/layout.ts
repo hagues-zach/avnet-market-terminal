@@ -371,34 +371,39 @@ const textW = (s: string, size: number) => (s.length * size * 0.53) / 72;
 
 type ChartSpec = NonNullable<Panel["columns"]>;
 
+/** Whether a series is drawn as a line: its own mark, else the chart's. */
+const isLine = (s: ChartSpec["series"][number], lines: boolean) => (s.mark ? s.mark === "line" : lines);
+
 /**
  * A chart's value axis: round steps, about five over the range, running to the first tick at or
  * past each end, as the page's do: 1, 2.5 or 5 for dollars (the page's $250B), 1, 2 or 5 for rates
  * (its 20%). Columns start at zero; lines fit their values, as the page's line charts do.
  */
-function chartAxis(c: ChartSpec, lines: boolean) {
+function chartAxis(c: ChartSpec, lines: boolean, steps = 5) {
   const pct = c.unit === "pct";
   const num = c.unit === "num";
+  const eps = c.unit === "eps";
   const n = c.labels.length;
   const known = (v: number | null | undefined): v is number => v !== null && v !== undefined && Number.isFinite(v);
+  const lineVals = c.series.filter((s) => isLine(s, lines)).flatMap((s) => s.values.slice(0, n).filter(known));
+  const bars = c.series.filter((s) => !isLine(s, lines));
   let lo: number;
   let hi: number;
-  if (lines) {
-    const all = c.series.flatMap((s) => s.values.slice(0, n).filter(known));
-    lo = Math.min(...all);
-    hi = Math.max(...all);
-    if (!all.length) [lo, hi] = [0, 1];
+  if (!bars.length) {
+    lo = Math.min(...lineVals);
+    hi = Math.max(...lineVals);
+    if (!lineVals.length) [lo, hi] = [0, 1];
     if (pct && !c.fit) [lo, hi] = [Math.min(0, lo), Math.max(0, hi)];
   } else {
-    // Stacked columns add up, so only positive parts count; a single or clustered series may fall below zero.
-    const val = (v: number | null | undefined) => (!known(v) ? 0 : c.stacked ? Math.max(0, v) : v);
-    const totals = c.labels.map((_, i) => (c.stacked ? c.series.reduce((a, s) => a + val(s.values[i]), 0) : Math.max(0, ...c.series.map((s) => val(s.values[i])))));
-    hi = Math.max(0, ...totals);
-    lo = c.stacked ? 0 : Math.min(0, ...c.series.flatMap((s) => c.labels.map((_, i) => val(s.values[i]))));
+    // Stacked columns add up, the parts above zero up from it and the parts below down; a single or clustered series may fall below zero.
+    const sum = (i: number, sign: 1 | -1) => bars.reduce((a, s) => a + (known(s.values[i]) && Math.sign(s.values[i]!) === sign ? s.values[i]! : 0), 0);
+    const each = (i: number) => bars.map((s) => s.values[i]).filter(known);
+    hi = Math.max(0, ...c.labels.map((_, i) => (c.stacked ? sum(i, 1) : Math.max(0, ...each(i)))), ...lineVals);
+    lo = Math.min(0, ...c.labels.map((_, i) => (c.stacked ? sum(i, -1) : Math.min(0, ...each(i)))), ...lineVals);
   }
   const range = hi - lo || Math.abs(hi) || 1;
-  const mag = 10 ** Math.floor(Math.log10(range / 5));
-  const step = (pct ? [1, 2, 5, 10] : num ? [1, 2, 2.5, 5, 10] : [1, 2.5, 5, 10]).map((m) => m * mag).find((x) => x >= range / 5) ?? range;
+  const mag = 10 ** Math.floor(Math.log10(range / steps));
+  const step = (pct ? [1, 2, 5, 10] : num || eps ? [1, 2, 2.5, 5, 10] : [1, 2.5, 5, 10]).map((m) => m * mag).find((x) => x >= range / steps) ?? range;
   const ticks: number[] = [];
   for (let v = Math.floor(lo / step + 1e-9) * step; v < hi + step - 1e-9 * step; v += step) ticks.push(Number(v.toPrecision(12)));
   if (ticks.length < 2) ticks.push(Number(((ticks[0] ?? 0) + step).toPrecision(12)));
@@ -407,7 +412,9 @@ function chartAxis(c: ChartSpec, lines: boolean) {
       ? `${v < 0 ? "−" : ""}${(Math.abs(v) * 100).toFixed(step * 100 < 1 ? 1 : 0)}%`
       : num
         ? `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(step < 1 ? 1 : 0)}`
-        : axisUsd(v, step);
+        : eps
+          ? `${v < 0 ? "−" : ""}$${Math.abs(v).toFixed(step < 0.1 ? 2 : step < 1 ? 1 : 0)}`
+          : axisUsd(v, step);
   return { ticks, lo, bottom: ticks[0], top: ticks[ticks.length - 1], text };
 }
 
@@ -417,15 +424,16 @@ const chartGutter = (c: ChartSpec, lines: boolean, z: (n: number) => number) =>
     z(0.42),
     ...chartAxis(c, lines).ticks.map((v) => textW(chartAxis(c, lines).text(v), z(7)) + z(0.1)),
     // A table under the chart names its rows in the gutter, so the gutter fits the longest name.
-    ...(c.rows ?? []).map((r) => textW(r.label, z(7.5)) + (r.color ? z(0.16) : 0) + z(0.12)),
+    ...(c.rows ?? []).map((r) => textW(r.label, z(7.5)) + (r.color ? z(0.2) : 0) + z(0.12)),
   );
 
 /**
  * Columns or lines over periods in their box, as the page's charts draw them: the value axis's ticks
  * on the left with light gridlines; a column per period (stacked, or side by side when clustered) or a
- * line per series through each period's centre; forecast periods (or a forecast series) dashed; the
- * totals over the columns; the periods under them, a phase under each and the years below; and the
- * legend along the foot. Returns where it ends.
+ * line per series through each period's centre, or both on the one axis; forecast periods (or a
+ * forecast series) dashed; the totals over the columns; the periods under them, a phase under each
+ * and the years below; a table under it; and the key along the foot, or beside a heading over it.
+ * Returns where it ends.
  */
 function placeChart(
   c: ChartSpec,
@@ -439,48 +447,137 @@ function placeChart(
   const lines = Boolean(o.lines);
   const n = Math.max(1, c.labels.length);
   const series = c.series;
+  const lineS = series.filter((s) => isLine(s, lines));
+  const barS = series.filter((s) => !isLine(s, lines));
   const pct = c.unit === "pct";
   const isForecast = (i: number) => Boolean(c.forecast?.[i]);
   const anyForecast = c.labels.some((_, i) => isForecast(i)) || series.some((s) => s.dashed);
   const known = (v: number | null | undefined): v is number => v !== null && v !== undefined && Number.isFinite(v);
-  const val = (v: number | null | undefined) => (!known(v) ? 0 : c.stacked ? Math.max(0, v) : v);
-  const totals = c.labels.map((_, i) => (c.stacked ? series.reduce((a, s) => a + val(s.values[i]), 0) : series.length === 1 ? val(series[0].values[i]) : 0));
-  const axis = chartAxis(c, lines);
-  const { bottom, top } = axis;
-  const valueText = (v: number) => (pct ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(1)}%` : formatFigure("usd", v));
+  const val = (v: number | null | undefined) => (!known(v) ? 0 : v);
+  const totals = c.labels.map((_, i) =>
+    c.stacked ? barS.reduce((a, s) => a + Math.max(0, val(s.values[i])), 0) : barS.length === 1 ? val(barS[0].values[i]) : 0,
+  );
+  let axis = chartAxis(c, lines);
+  const valueText = (v: number) =>
+    pct ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(1)}%` : c.unit === "eps" ? formatFigure("eps", v) : c.unit === "num" ? levelText(v) : formatFigure("usd", v);
   // A line's end label: its name and latest value, a level as it reads (74.4%, 141).
   const lastKnown = (s: (typeof series)[number]) => [...s.values.slice(0, n)].reverse().find(known);
-  const levelText = (v: number) => (pct ? `${(v * 100).toFixed(1)}%` : c.unit === "num" ? v.toFixed(Math.abs(v) >= 100 ? 0 : 1) : formatFigure("usd", v));
-  const ends = lines && c.endLabels ? series.filter((s) => lastKnown(s) !== undefined).map((s) => ({ s, text: `${s.name} ${levelText(lastKnown(s)!)}` })) : [];
+  const levelText = (v: number): string =>
+    pct ? `${(v * 100).toFixed(1)}%` : c.unit === "num" ? v.toFixed(Math.abs(v) >= 100 ? 0 : 1) : c.unit === "eps" ? formatFigure("eps", v) : formatFigure("usd", v);
+  const ends = lineS.length && c.endLabels ? lineS.filter((s) => lastKnown(s) !== undefined).map((s) => ({ s, text: `${s.name} ${levelText(lastKnown(s)!)}` })) : [];
   const endW = ends.length ? Math.max(...ends.map((e) => textW(e.text, z(7.5)))) + z(0.16) : 0;
 
   const tick = z(7);
-  const named = Boolean(c.legend) && series.length > 1;
+  function gutterOf() {
+    return o.gutter ?? chartGutter(c, lines, z);
+  }
+  // A heading carries the key beside it; without one, several series are keyed along the foot.
+  // A long heading puts its key on a line of its own.
+  // Spaced small capitals run wider than plain text.
+  const headW = c.heading ? textW(c.heading.toUpperCase(), z(7)) * 1.4 + z(0.2) : 0;
+  const keysW = series.reduce((a, s) => a + (isLine(s, lines) ? z(0.16) : z(0.1)) + z(0.28) + textW(s.name, z(7.5)), 0);
+  const keyBelow = Boolean(c.heading) && Math.max(headW, gutterOf()) + keysW > box.w;
+  const headH = c.heading ? (keyBelow ? z(0.44) : z(0.26)) : 0;
+  const named = Boolean(c.legend) && series.length > 1 && !c.heading;
   // One series is the card's own chart, whose labels say forecast; several need the key.
   const forecastKey = anyForecast && series.length > 1 && !series.some((s) => s.dashed);
   const legendH = named || forecastKey ? z(0.26) : 0;
-  const subH = c.sublabels?.some(Boolean) ? z(0.14) : 0;
-  const groupH = c.groups?.some(Boolean) ? z(0.24) : 0;
-  const labelH = z(0.2) + subH + groupH;
+  const subH = !c.bare && c.sublabels?.some(Boolean) ? z(0.14) : 0;
+  const groupH = !c.bare && c.groups?.some(Boolean) ? z(0.24) : 0;
+  const labelH = c.bare ? z(0.04) : z(0.2) + subH + groupH;
   const rowH = z(0.2);
-  const rowsH = c.rows?.length ? z(0.08) + (c.rowsTitle ? z(0.18) : 0) + c.rows.length * rowH : 0;
-  const gutter = o.gutter ?? chartGutter(c, lines, z);
-  const totalsShown = Boolean(c.totals) && !lines && totals.some((t) => t !== 0);
-  const headroom = totalsShown ? z(0.18) : z(0.08);
+  const headRow = Boolean(c.rowsHead?.length);
+  const rowsH = c.rows?.length ? z(0.08) + (headRow ? rowH : c.rowsTitle ? z(0.18) : 0) + c.rows.length * rowH : 0;
+  const gutter = gutterOf();
+  const totalsShown = Boolean(c.totals) && barS.length > 0 && totals.some((t) => t !== 0);
+  const lastShown = Boolean(c.labelLast) && barS.length === 1 && known(barS[0].values[n - 1]);
+  const headroom = headH + (totalsShown || lastShown ? z(0.18) : z(0.08));
   // A column below zero carries its figure under it, so the foot needs the same room as the head.
-  const footroom = totalsShown && totals.some((t) => t < 0) ? z(0.18) : 0;
+  const footroom = (totalsShown && totals.some((t) => t < 0)) || (lastShown && barS[0].values[n - 1]! < 0) ? z(0.18) : 0;
   const plot = { x: box.x + gutter, y: box.y + headroom, w: box.w - gutter - endW, h: Math.max(z(0.5), box.h - headroom - footroom - labelH - rowsH - legendH) };
+  // A short chart (a pane of a stacked view) takes fewer, wider steps, so its ticks don't crowd.
+  const fits = Math.floor(plot.h / z(0.3));
+  if (fits < 5) axis = chartAxis(c, lines, Math.max(3, fits));
+  const { bottom, top } = axis;
   const ys = (v: number) => plot.y + plot.h - ((v - bottom) / (top - bottom || 1)) * plot.h;
+
+  // A series' key as it is drawn: a square for columns, a stroke for a line, dashed for a dashed one.
+  const keyMark = (x: number, y: number, m: number, color: string, mark: "bar" | "line" | "dashed") =>
+    mark === "bar"
+      ? items.push({ kind: "rect", x, y, w: m, h: m, color })
+      : items.push({ kind: "seg", x1: x, y1: y + m / 2, x2: x + m * 1.6, y2: y + m / 2, color, width: 1.75, ...(mark === "dashed" ? { dashed: true } : {}) });
+  const markOf = (s: (typeof series)[number]) => (!isLine(s, lines) ? "bar" : s.dashed ? "dashed" : "line");
+
+  if (c.heading) {
+    const hy = box.y;
+    const size = z(7.5);
+    const label = c.heading.toUpperCase();
+    text(box.x, hy, Math.min(box.w, headW), z(0.18), [{ text: label, size: z(7), bold: true, color: PANEL_INK.muted }], { spaced: true, valign: "middle" });
+    let lx = keyBelow ? box.x : box.x + Math.max(gutter, headW);
+    const ky = keyBelow ? hy + z(0.19) : hy;
+    const m = z(0.1);
+    for (const s of series) {
+      const mark = markOf(s);
+      keyMark(lx, ky + z(0.09) - m / 2, m, s.color, mark);
+      const kw = mark === "bar" ? m : m * 1.6;
+      text(lx + kw + z(0.06), ky, textW(s.name, size) + z(0.1), z(0.18), [{ text: s.name, size }], { valign: "middle" });
+      lx += kw + z(0.06) + textW(s.name, size) + z(0.22);
+    }
+  }
 
   for (const v of axis.ticks) {
     const at = ys(v);
-    if (v !== 0 || lines) items.push({ kind: "line", x: plot.x, y: at, w: plot.w, h: 0, color: PANEL_INK.line, width: 0.5 });
+    if (v !== 0 || !barS.length) items.push({ kind: "line", x: plot.x, y: at, w: plot.w, h: 0, color: PANEL_INK.line, width: 0.5 });
     text(box.x, at - z(0.07), gutter - z(0.08), z(0.14), [{ text: axis.text(v), size: tick, color: PANEL_INK.muted }], { align: "right", valign: "middle" });
   }
 
   const slot = plot.w / n;
   const centre = (i: number) => plot.x + (i + 0.5) * slot;
-  if (lines) {
+  if (barS.length) {
+    const clustered = !c.stacked && barS.length > 1;
+    const groupW = slot * (clustered ? 0.84 : 0.66);
+    const bw = clustered ? groupW / barS.length : groupW;
+    c.labels.forEach((_, i) => {
+      const sx = plot.x + i * slot + (slot - groupW) / 2;
+      // Clustered, the period's columns sit side by side and centred, with no gap for a series it lacks.
+      const present = barS.filter((s) => val(s.values[i]) !== 0);
+      const cx0 = plot.x + i * slot + (slot - bw * present.length) / 2;
+      let up = 0;
+      let down = 0;
+      barS.forEach((s) => {
+        const v = val(s.values[i]);
+        if (!v) return;
+        const x0 = clustered ? cx0 + present.indexOf(s) * bw : sx;
+        const cw = clustered ? bw * 0.86 : bw;
+        let from = 0;
+        let to = v;
+        if (c.stacked) {
+          from = v > 0 ? up : down;
+          to = from + v;
+          if (v > 0) up = to;
+          else down = to;
+        }
+        const y0 = ys(Math.max(from, to));
+        const h = Math.abs(ys(from) - ys(to));
+        // A forecast is outlined and dashed, as the page draws it; among several series it keeps a light fill so each still reads.
+        if (isForecast(i) || s.dashed) items.push({ kind: "frame", x: x0, y: y0, w: cw, h, color: s.color, width: 1.25, dashed: true, ...(barS.length > 1 ? { fill: s.color, opacity: 0.28 } : {}) });
+        else items.push({ kind: "rect", x: x0, y: y0, w: cw, h, color: s.color });
+      });
+      // The total centred in the column's own slot; or the latest column's value alone, in bold.
+      const figure = totalsShown ? totals[i] : lastShown && i === n - 1 ? totals[i] : 0;
+      const bold = !totalsShown;
+      // The latest label as the page writes it, when given ("$10.72B"); else the figure, short.
+      const said = bold && typeof c.labelLast === "string" ? c.labelLast : valueText(figure);
+      // Centred on its column: a wider box for the latest alone, narrowed (still centred) so it never passes the chart's edge.
+      const lw = bold ? Math.min(slot * 2, 2 * (box.x + box.w - centre(i)), 2 * (centre(i) - box.x)) : slot;
+      const lx = centre(i) - lw / 2;
+      if (figure > 0) text(lx, ys(figure) - z(0.17), lw, z(0.15), [{ text: said, size: z(7.5), bold }], { align: "center", valign: "bottom" });
+      else if (figure < 0) text(lx, ys(figure) + z(0.02), lw, z(0.15), [{ text: said, size: z(7.5), bold }], { align: "center" });
+    });
+    // The axis at zero, as the page draws its reference line.
+    items.push({ kind: "line", x: plot.x, y: ys(0), w: plot.w, h: 0, color: PANEL_INK.muted, width: 0.75 });
+  }
+  if (lineS.length) {
     // Each series through its periods' centres; a stretch into a forecast period (or a forecast series) dashed, a gap where a value is missing.
     // Each line named at its end, the names pushed apart where they would touch, a dot on the last point.
     const placed = ends.map((e) => ({ ...e, y: ys(lastKnown(e.s)!) })).sort((a, b) => a.y - b.y);
@@ -490,10 +587,10 @@ function placeChart(
     });
     for (const e of placed) {
       const at = e.s.values.slice(0, n).map(known).lastIndexOf(true);
-      items.push({ kind: "rect", x: centre(at) - z(0.03), y: ys(lastKnown(e.s)!) - z(0.03), w: z(0.06), h: z(0.06), color: e.s.color });
+      if (!c.dots) items.push({ kind: "rect", x: centre(at) - z(0.03), y: ys(lastKnown(e.s)!) - z(0.03), w: z(0.06), h: z(0.06), color: e.s.color });
       text(plot.x + plot.w + z(0.1), e.y - z(0.08), endW - z(0.1), z(0.16), [{ text: e.text, size: z(7.5) }], { valign: "middle" });
     }
-    for (const s of series) {
+    for (const s of lineS) {
       let prev: { x: number; y: number } | null = null;
       c.labels.forEach((_, i) => {
         const v = s.values[i];
@@ -503,54 +600,30 @@ function placeChart(
         }
         const pt = { x: centre(i), y: ys(v) };
         if (prev) items.push({ kind: "seg", x1: prev.x, y1: prev.y, x2: pt.x, y2: pt.y, color: s.color, width: 1.75, ...(isForecast(i) || s.dashed ? { dashed: true } : {}) });
-        else if (!known(s.values[i + 1])) items.push({ kind: "rect", x: pt.x - z(0.03), y: pt.y - z(0.03), w: z(0.06), h: z(0.06), color: s.color });
+        else if (!c.dots && !known(s.values[i + 1])) items.push({ kind: "rect", x: pt.x - z(0.03), y: pt.y - z(0.03), w: z(0.06), h: z(0.06), color: s.color });
         prev = pt;
       });
+      if (c.dots)
+        c.labels.forEach((_, i) => {
+          const v = s.values[i];
+          if (known(v)) items.push({ kind: "dot", x: centre(i) - z(0.04), y: ys(v) - z(0.04), w: z(0.08), h: z(0.08), color: s.color });
+        });
     }
-  } else {
-    const clustered = !c.stacked && series.length > 1;
-    const groupW = slot * (clustered ? 0.84 : 0.66);
-    const bw = clustered ? groupW / series.length : groupW;
-    c.labels.forEach((_, i) => {
-      const sx = plot.x + i * slot + (slot - groupW) / 2;
-      // Clustered, the period's columns sit side by side and centred, with no gap for a series it lacks.
-      const present = series.filter((s) => val(s.values[i]) !== 0);
-      const cx0 = plot.x + i * slot + (slot - bw * present.length) / 2;
-      let acc = 0;
-      series.forEach((s) => {
-        const v = val(s.values[i]);
-        if (!v) return;
-        const x0 = clustered ? cx0 + present.indexOf(s) * bw : sx;
-        const cw = clustered ? bw * 0.86 : bw;
-        const from = c.stacked ? acc : 0;
-        acc = c.stacked ? acc + v : v;
-        const y0 = ys(Math.max(from, acc));
-        const h = Math.abs(ys(from) - ys(acc));
-        // A forecast is outlined and dashed, as the page draws it; among several series it keeps a light fill so each still reads.
-        if (isForecast(i) || s.dashed) items.push({ kind: "frame", x: x0, y: y0, w: cw, h, color: s.color, width: 1.25, dashed: true, ...(series.length > 1 ? { fill: s.color, opacity: 0.28 } : {}) });
-        else items.push({ kind: "rect", x: x0, y: y0, w: cw, h, color: s.color });
-      });
-      // The total centred in the column's own slot.
-      if (totalsShown && totals[i] > 0)
-        text(plot.x + i * slot, ys(totals[i]) - z(0.17), slot, z(0.15), [{ text: valueText(totals[i]), size: z(7.5) }], { align: "center", valign: "bottom" });
-      else if (totalsShown && totals[i] < 0)
-        text(plot.x + i * slot, ys(totals[i]) + z(0.02), slot, z(0.15), [{ text: valueText(totals[i]), size: z(7.5) }], { align: "center" });
-    });
-    // The axis at zero, as the page draws its reference line.
-    items.push({ kind: "line", x: plot.x, y: ys(0), w: plot.w, h: 0, color: PANEL_INK.muted, width: 0.75 });
   }
 
-  // Many periods (months) are labelled every so often, always ending on the latest.
-  const most = Math.max(3, Math.min(8, Math.floor(plot.w / z(0.75))));
-  const every = n > 12 ? Math.ceil(n / most) : 1;
-  c.labels.forEach((label, i) => {
-    const ly = plot.y + plot.h + footroom + z(0.04);
-    if ((n - 1 - i) % every) return;
-    // Centred on its period, but never past the chart's edges.
-    const lw = Math.min(slot * every, 2 * (box.x + box.w - centre(i)), 2 * (centre(i) - box.x));
-    text(centre(i) - lw / 2, ly, lw, z(0.15), [{ text: label, size: tick, color: PANEL_INK.muted }], { align: "center" });
-    if (subH && c.sublabels?.[i]) text(plot.x + i * slot, ly + z(0.14), slot, z(0.13), [{ text: c.sublabels[i], size: z(6.5), color: PANEL_INK.muted }], { align: "center" });
-  });
+  if (!c.bare) {
+    // Many periods (months) are labelled every so often, always ending on the latest.
+    const most = Math.max(3, Math.min(8, Math.floor(plot.w / z(0.75))));
+    const every = n > 12 ? Math.ceil(n / most) : 1;
+    c.labels.forEach((label, i) => {
+      const ly = plot.y + plot.h + footroom + z(0.04);
+      if ((n - 1 - i) % every) return;
+      // Centred on its period, but never past the chart's edges.
+      const lw = Math.min(slot * every, 2 * (box.x + box.w - centre(i)), 2 * (centre(i) - box.x));
+      text(centre(i) - lw / 2, ly, lw, z(0.15), [{ text: label, size: tick, color: PANEL_INK.muted }], { align: "center" });
+      if (subH && c.sublabels?.[i]) text(plot.x + i * slot, ly + z(0.14), slot, z(0.13), [{ text: c.sublabels[i], size: z(6.5), color: PANEL_INK.muted }], { align: "center" });
+    });
+  }
 
   // The groups (the years): each run of periods gets its name under it, with a divider between runs.
   if (groupH && c.groups) {
@@ -567,18 +640,29 @@ function placeChart(
   // The data table under the chart: a row per series, its name in the gutter, a cell under each period.
   if (rowsH && c.rows) {
     let ry = plot.y + plot.h + footroom + labelH + z(0.08);
-    if (c.rowsTitle) {
+    const strong = (i: number) => Boolean(c.strongLast) && i === n - 1;
+    if (headRow) {
+      // A head per column, in small capitals, as the page heads its table.
+      if (c.rowsTitle) text(box.x, ry, gutter - z(0.06), rowH, [{ text: c.rowsTitle.toUpperCase(), size: z(6.5), bold: true, color: PANEL_INK.muted }], { spaced: true, valign: "middle" });
+      c.rowsHead!.slice(0, n).forEach((h, i) =>
+        text(plot.x + i * slot, ry, slot, rowH, [{ text: h.toUpperCase(), size: z(6.5), bold: true, color: strong(i) ? undefined : PANEL_INK.muted }], { align: "center", valign: "middle" }),
+      );
+      ry += rowH;
+    } else if (c.rowsTitle) {
       text(box.x, ry, box.w, z(0.16), [{ text: c.rowsTitle.toUpperCase(), size: z(6.5), bold: true, color: PANEL_INK.muted }], { spaced: true, valign: "middle" });
       ry += z(0.18);
     }
     for (const r of c.rows) {
       items.push({ kind: "line", x: box.x, y: ry, w: box.w, h: 0, color: PANEL_INK.line, width: 0.5 });
-      const at = r.color ? z(0.16) : 0;
-      if (r.color) items.push({ kind: "rect", x: box.x, y: ry + rowH / 2 - z(0.045), w: z(0.09), h: z(0.09), color: r.color });
+      const m = z(0.09);
+      const kw = r.color ? (r.mark === "line" || r.mark === "dashed" ? m * 1.6 : m) : 0;
+      if (r.color) keyMark(box.x, ry + rowH / 2 - m / 2, m, r.color, r.mark ?? "bar");
+      const at = r.color ? kw + z(0.08) : 0;
       text(box.x + at, ry, gutter - at - z(0.06), rowH, [{ text: r.label, size: z(7.5) }], { valign: "middle" });
       r.cells.slice(0, n).forEach((cell, i) => {
         if (cell === "" || cell === null) return;
-        const runs: PanelRun[] = typeof cell === "string" ? [{ text: cell, size: z(7.5) }] : changeRuns(cell.change, cell.tone, undefined, z(7.5));
+        const runs: PanelRun[] =
+          typeof cell === "string" ? [{ text: cell, size: z(7.5), ...(strong(i) ? { bold: true } : {}) }] : changeRuns(cell.change, cell.tone, undefined, z(7.5));
         text(plot.x + i * slot, ry, slot, rowH, runs, { align: "center", valign: "middle" });
       });
       ry += rowH;
@@ -591,25 +675,27 @@ function placeChart(
     const m = z(0.1);
     const size = z(7.5);
     let lx = plot.x;
-    const key = (name: string, mark: () => void) => {
+    const key = (name: string, mark: () => void, kw = m) => {
       mark();
-      text(lx + m + z(0.06), ly - z(0.02), textW(name, size) + z(0.1), z(0.15), [{ text: name, size }], { valign: "middle" });
-      lx += m + z(0.06) + textW(name, size) + z(0.22);
+      text(lx + kw + z(0.06), ly - z(0.02), textW(name, size) + z(0.1), z(0.15), [{ text: name, size }], { valign: "middle" });
+      lx += kw + z(0.06) + textW(name, size) + z(0.22);
     };
     if (named)
       for (const s of series)
-        key(s.name, () =>
-          lines
-            ? items.push({ kind: "seg", x1: lx, y1: ly + m / 2, x2: lx + m, y2: ly + m / 2, color: s.color, width: 1.75, ...(s.dashed ? { dashed: true } : {}) })
-            : s.dashed
-              ? items.push({ kind: "frame", x: lx, y: ly, w: m, h: m, color: s.color, width: 0.75, dashed: true, fill: s.color, opacity: 0.28 })
-              : items.push({ kind: "rect", x: lx, y: ly, w: m, h: m, color: s.color }),
+        key(
+          s.name,
+          () =>
+            isLine(s, lines)
+              ? items.push({ kind: "seg", x1: lx, y1: ly + m / 2, x2: lx + m, y2: ly + m / 2, color: s.color, width: 1.75, ...(s.dashed ? { dashed: true } : {}) })
+              : s.dashed
+                ? items.push({ kind: "frame", x: lx, y: ly, w: m, h: m, color: s.color, width: 0.75, dashed: true, fill: s.color, opacity: 0.28 })
+                : items.push({ kind: "rect", x: lx, y: ly, w: m, h: m, color: s.color }),
         );
     if (forecastKey)
       key("Forecast", () =>
-        lines
-          ? items.push({ kind: "seg", x1: lx, y1: ly + m / 2, x2: lx + m, y2: ly + m / 2, color: PANEL_INK.muted, width: 1.25, dashed: true })
-          : items.push({ kind: "frame", x: lx, y: ly, w: m, h: m, color: PANEL_INK.muted, width: 0.75, dashed: true }),
+        barS.length
+          ? items.push({ kind: "frame", x: lx, y: ly, w: m, h: m, color: PANEL_INK.muted, width: 0.75, dashed: true })
+          : items.push({ kind: "seg", x1: lx, y1: ly + m / 2, x2: lx + m, y2: ly + m / 2, color: PANEL_INK.muted, width: 1.25, dashed: true }),
       );
   }
   return plot.y + plot.h + footroom + labelH + rowsH + legendH;
@@ -1157,7 +1243,21 @@ function placeAt(
     const hasLines = Boolean(p.lines?.labels.length && p.lines.series.length);
     const gutter = hasCols && hasLines ? Math.max(chartGutter(p.columns!, false, z), chartGutter(p.lines!, true, z)) : undefined;
     const room = bottom - y - z(0.04) - tilesH;
-    if (hasCols) y = placeChart(p.columns!, { x, y: y + z(0.04), w, h: hasLines ? room * 0.56 : room }, z, items, { gutter });
+    const share = p.columns?.weight && p.lines?.weight ? p.columns.weight / (p.columns.weight + p.lines.weight) : 0.56;
+    // What each chart takes besides its plot (its heading, periods, table and key), found by placing it with no room:
+    // the plots share what is left, so a table under the lower chart never pushes it off the slide.
+    const chrome = (c: ChartSpec, lines: boolean) => placeChart(c, { x, y: 0, w, h: 0 }, z, [], { lines, gutter }) - z(0.5);
+    const colsH =
+      hasCols && hasLines && p.columns!.weight && p.lines!.weight
+        ? (() => {
+            const fixedC = chrome(p.columns!, false);
+            const fixedL = chrome(p.lines!, true) + z(0.14) + (p.lines!.title ? z(0.21) : 0) + (p.lines!.detail ? tall(p.lines!.detail, z(8)) + z(0.04) : 0);
+            return fixedC + Math.max(z(0.5) * 2, room - fixedC - fixedL) * share;
+          })()
+        : hasLines
+          ? room * share
+          : room;
+    if (hasCols) y = placeChart(p.columns!, { x, y: y + z(0.04), w, h: colsH }, z, items, { gutter });
     if (hasLines) {
       const l = p.lines!;
       y += hasCols ? z(0.14) : z(0.04);
