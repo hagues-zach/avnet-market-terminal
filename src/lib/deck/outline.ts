@@ -464,7 +464,19 @@ export interface Panel {
   /** One line under the title: "Electronic components distribution. 6 of 6 reported". */
   detail?: string;
   /** A large figure and the line under it, which may end in a change: "World semiconductor sales, +22.5% on 2024". */
-  figure?: { value: string; note?: string; change?: string; tone?: PanelTone; period?: string };
+  figure?: {
+    value: string;
+    note?: string;
+    change?: string;
+    tone?: PanelTone;
+    period?: string;
+    /** Grey text on the figure's own line, as a card sets its year-ago change beside its figure. */
+    beside?: string;
+    /** A grey sentence under the figure: how to read it. */
+    caption?: string;
+  };
+  /** The card's footer: a hairline at the panel's foot over its lines in grey ("Source: …", "As of Nov 2026"). */
+  foot?: string[];
   /**
    * Measures, each under a hairline: a label in capitals, the value, and its change
    * ("+1.2 pts", with its arrow drawn from the sign) and the period it is on, muted.

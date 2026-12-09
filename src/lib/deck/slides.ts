@@ -334,6 +334,8 @@ export function panelsSlide(b: SlideBase & { panels: Panel[] }): CardSlide {
       lede: cut(x.lede, 300),
       paragraphs: x.paragraphs?.slice(0, 6).map((g) => defined({ ...g, text: cut(g.text, 400)! })),
       detail: cut(x.detail, 200),
+      figure: x.figure && defined({ ...x.figure, value: cut(x.figure.value, 40)!, beside: cut(x.figure.beside, 80), caption: cut(x.figure.caption, 300) }),
+      foot: x.foot?.slice(0, 3).map((l) => cut(l, 160)!),
       metrics: x.metrics?.slice(0, 5),
       notes: x.notes?.slice(0, 3).map((n) => defined({ ...n, text: cut(n.text, 160) })),
       spark: x.spark && { ...x.spark, values: x.spark.values.filter(Number.isFinite).slice(-16) },

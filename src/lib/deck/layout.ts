@@ -450,7 +450,7 @@ function placeChart(
   const valueText = (v: number) => (pct ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(1)}%` : formatFigure("usd", v));
   // A line's end label: its name and latest value, a level as it reads (74.4%, 141).
   const lastKnown = (s: (typeof series)[number]) => [...s.values.slice(0, n)].reverse().find(known);
-  const levelText = (v: number) => (pct ? `${(v * 100).toFixed(1)}%` : c.unit === "num" ? v.toFixed(0) : formatFigure("usd", v));
+  const levelText = (v: number) => (pct ? `${(v * 100).toFixed(1)}%` : c.unit === "num" ? v.toFixed(Math.abs(v) >= 100 ? 0 : 1) : formatFigure("usd", v));
   const ends = lines && c.endLabels ? series.filter((s) => lastKnown(s) !== undefined).map((s) => ({ s, text: `${s.name} ${levelText(lastKnown(s)!)}` })) : [];
   const endW = ends.length ? Math.max(...ends.map((e) => textW(e.text, z(7.5)))) + z(0.16) : 0;
 
@@ -541,7 +541,8 @@ function placeChart(
   }
 
   // Many periods (months) are labelled every so often, always ending on the latest.
-  const every = n > 12 ? Math.ceil(n / 8) : 1;
+  const most = Math.max(3, Math.min(8, Math.floor(plot.w / z(0.75))));
+  const every = n > 12 ? Math.ceil(n / most) : 1;
   c.labels.forEach((label, i) => {
     const ly = plot.y + plot.h + footroom + z(0.04);
     if ((n - 1 - i) % every) return;
@@ -758,6 +759,11 @@ function placeAt(
   const fits = (s: string, size: number) => s.length * size * 0.55 <= w * 72;
   // One size for every title and figure, and one height for the details, so the columns read as a row.
   const titleSize = [12, 11, 10, 9].map(z).find((sz) => panels.every((p) => !p.title || fits(p.title, sz))) ?? z(9);
+  // A title too long for one line even at the smallest size wraps, as the card's does; every title takes the tallest's room.
+  const titleH = Math.max((titleSize * 1.25) / 72, ...panels.map((p) => (p.title ? tall(p.title, titleSize, w - (p.marker ? z(0.16) : 0)) : 0)));
+  const captionH = Math.max(0, ...panels.map((p) => (p.figure?.caption ? tall(p.figure.caption, z(8.5)) : 0)));
+  const footLine = z(0.15);
+  const footH = (p: Panel) => (p.foot?.length ? p.foot.length * footLine + z(0.14) : 0);
   const figureSize = [26, 22, 18].map(z).find((sz) => panels.every((p) => !p.figure || fits(p.figure.value, sz * 0.95))) ?? z(18);
   const large = z(19);
   const small = z(11.5);
@@ -787,6 +793,12 @@ function placeAt(
     const x = lefts[i];
     if (i) items.push({ kind: "line", x: x - gap / 2, y: box.y, w: 0, h: box.h, color: PANEL_INK.line, width: 0.75 });
     let y = box.y;
+    // The card's footer along the panel's foot; what's above it stops short of it.
+    const bottom = box.y + box.h - footH(p);
+    if (p.foot?.length) {
+      rule(x, bottom + z(0.06));
+      p.foot.forEach((l, j) => text(x, bottom + z(0.12) + j * footLine, w, footLine, [{ text: l, size: z(7.5), color: PANEL_INK.muted }], { valign: "middle" }));
+    }
     const tagW = p.tag ? Math.min(1.3, 0.16 + p.tag.length * 0.052) * k : 0;
     if (p.tag) {
       items.push({ kind: "pill", x: x + w - tagW, y, w: tagW, h: z(0.18), color: p.tagMock ? AVNET.yellow : PANEL_INK.line, dashed: Boolean(p.tagMock) });
@@ -796,15 +808,20 @@ function placeAt(
       text(x, y, w - tagW - 0.05, z(0.18), [{ text: p.kicker.toUpperCase(), size: z(7.5), bold: true, color: PANEL_INK.muted }], { spaced: true, valign: "middle" });
       y += z(0.24);
     }
+    // The title, the detail right under it; what follows starts level across the row, below the tallest of them.
+    let headY = y;
     if (p.title) {
-      const h = (titleSize * 1.25) / 72;
       const at = p.marker ? z(0.16) : 0;
-      if (p.marker) items.push({ kind: "rect", x, y: y + h / 2 - z(0.05), w: z(0.1), h: z(0.1), color: p.marker });
-      text(x + at, y, w - at - (p.kicker ? 0 : tagW + 0.05), h, [{ text: p.title, size: titleSize, bold: true }]);
-      y += h + z(0.04);
+      const tw = w - at - (p.kicker ? 0 : tagW + 0.05);
+      const line = (titleSize * 1.25) / 72;
+      const own = Math.max(line, tall(p.title, titleSize, tw));
+      if (p.marker) items.push({ kind: "rect", x, y: y + line / 2 - z(0.05), w: z(0.1), h: z(0.1), color: p.marker });
+      text(x + at, y, tw, own, [{ text: p.title, size: titleSize, bold: true }]);
+      headY = y + own + z(0.04);
+      y += titleH + z(0.04);
     }
     if (detailH) {
-      if (p.detail) text(x, y, w, detailH, [{ text: p.detail, size: z(8), color: PANEL_INK.muted }]);
+      if (p.detail) text(x, headY, w, detailH, [{ text: p.detail, size: z(8), color: PANEL_INK.muted }]);
       y += detailH + z(0.04);
     }
     if (p.donut?.slices.some((s) => s.value > 0)) y = placeDonut(p.donut, x, y + z(0.06), w, z, items, tall, box.y + box.h);
@@ -819,8 +836,15 @@ function placeAt(
       y += h + z(0.06);
     }
     if (p.figure) {
-      text(x, y, w, (figureSize * 1.15) / 72, [{ text: p.figure.value, size: figureSize, bold: true }]);
+      text(x, y, w, (figureSize * 1.15) / 72, [
+        { text: p.figure.value, size: figureSize, bold: true },
+        ...(p.figure.beside ? [{ text: `   ${p.figure.beside}`, size: z(9), color: PANEL_INK.muted }] : []),
+      ]);
       y += figureSize / 72 + z(0.12);
+      if (captionH) {
+        if (p.figure.caption) text(x, y, w, captionH, [{ text: p.figure.caption, size: z(8.5), color: PANEL_INK.muted }]);
+        y += captionH + z(0.06);
+      }
       if (p.figure.note || p.figure.change) {
         text(x, y, w, noteH, [...(p.figure.note ? [{ text: p.figure.note + (p.figure.change ? " " : ""), size: z(9.5) }] : []), ...changeRuns(p.figure.change, p.figure.tone, p.figure.period, z(8.5))]);
       }

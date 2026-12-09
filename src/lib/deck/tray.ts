@@ -109,7 +109,18 @@ export const PreviewSchema = z.object({
         tag: text(40).optional(),
         tagMock: z.boolean().optional(),
         detail: text(200).optional(),
-        figure: z.object({ value: text(40), note: text(200).optional(), change: text(40).optional(), tone: Tone.optional(), period: text(40).optional() }).optional(),
+        figure: z
+          .object({
+            value: text(40),
+            note: text(200).optional(),
+            change: text(40).optional(),
+            tone: Tone.optional(),
+            period: text(40).optional(),
+            beside: text(80).optional(),
+            caption: text(300).optional(),
+          })
+          .optional(),
+        foot: z.array(text(160)).max(3).optional(),
         metrics: z
           .array(z.object({ label: text(60), value: text(40), change: text(60).optional(), tone: Tone.optional(), period: text(40).optional(), large: z.boolean().optional() }))
           .max(5)

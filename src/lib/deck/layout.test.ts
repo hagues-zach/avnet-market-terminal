@@ -595,6 +595,28 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   assert.ok(Math.abs(mid("74.4%") - mid("LATEST")) < 1e-6 && Math.abs(mid("Oct 2026") - mid("LATEST")) < 1e-6, "a tile's pieces share its centre");
   assert.ok(Math.abs(mid("ON A MONTH") - mid("LATEST") - (mid("RANGE SINCE NOV 23") - mid("ON A MONTH"))) < 1e-6, "the tiles are evenly spaced");
 
+  // Supply pressure: three cards side by side as the page sets them, a long title wrapping, each detail
+  // right under its own title, the year-ago change beside the figure, and the source along each foot.
+  const card = (title: string, foot: string): Panel => ({
+    title,
+    detail: "Standard deviations from the long-run average",
+    figure: { value: "+1.08", beside: "+1.23 on a year ago", caption: "Above zero means more supply-chain pressure than usual." },
+    lines: { labels: months36, series: [{ name: "Latest", color: "#4273B8", values: months36.map((_, i) => Math.sin(i / 4)) }], unit: "num", endLabels: true },
+    foot: [foot, "As of Nov 2026"],
+  });
+  const pressure = layoutPanels([card("Global supply chain pressure", "Source: GSCPI"), card("Delivery times", "Source: Philadelphia Fed"), card("Unfilled orders, computers and electronic products, US manufacturers", "Source: Census M3")], box);
+  inside(pressure, "three cards with footers");
+  const at = (t: string) => itemBounds(pressure.find((it) => it.kind === "text" && it.runs.some((r) => r.text.trim() === t))!);
+  const details = pressure.filter((it) => it.kind === "text" && it.runs[0]?.text === "Standard deviations from the long-run average").map(itemBounds);
+  assert.ok(Math.abs(details[0].y - (at("Global supply chain pressure").y + at("Global supply chain pressure").h)) < 0.06, "a short title's detail sits right under it");
+  assert.ok(details[2].y > details[0].y, "a wrapped title pushes its own detail down");
+  const figures = pressure.filter((it) => it.kind === "text" && it.runs[0]?.text === "+1.08");
+  assert.equal(new Set(figures.map((it) => itemBounds(it).y.toFixed(3))).size, 1, "the figures sit level across the row");
+  assert.ok(figures.every((it) => it.kind === "text" && it.runs.some((r) => r.text.includes("on a year ago"))), "the year-ago change is on the figure's line");
+  const foot = at("Source: GSCPI");
+  assert.ok(foot.y > Math.max(...pressure.filter((it) => it.kind === "seg").map((it) => itemBounds(it).y + itemBounds(it).h)), "the source runs along the foot, under the chart");
+  assert.ok(Math.abs(at("As of Nov 2026").y + at("As of Nov 2026").h - (box.y + box.h)) < 0.05, "the footer ends at the panel's foot");
+
   // A level as a rate fits too: utilization between 71% and 80% runs on its own range.
   const level = layoutPanels([{ lines: { labels: months36, series: [{ name: "Utilization", color: "#4273B8", values: months36.map((_, i) => 0.71 + (i % 9) / 100) }], unit: "pct", fit: true, endLabels: true } }], box);
   assert.ok(said(level).includes("70%") && !said(level).includes("0%"), "a fitted rate axis starts near its values");
