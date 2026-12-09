@@ -350,9 +350,18 @@ export function panelsSlide(b: SlideBase & { panels: Panel[] }): CardSlide {
         ...(x.donut.keyBelow ? { keyBelow: true } : {}),
         ...(x.donut.center ? { center: defined({ value: cut(x.donut.center.value, 20)!, label: cut(x.donut.center.label, 30) }) } : {}),
       },
-      tiles: x.tiles
-        ?.slice(0, 4)
-        .map((t) => defined({ ...t, label: cut(t.label, 60)!, value: cut(t.value, 30)!, change: cut(t.change, 40), period: cut(t.period, 30), note: cut(t.note, 80) })),
+      tiles: x.tiles?.slice(0, x.tiles.some((t) => t.spark) ? 8 : 4).map((t) =>
+        defined({
+          ...t,
+          label: cut(t.label, 60)!,
+          value: cut(t.value, 30)!,
+          change: cut(t.change, 40),
+          period: cut(t.period, 30),
+          note: cut(t.note, 80),
+          mark: cut(t.mark, 3),
+          spark: t.spark && { ...t.spark, values: t.spark.values.slice(-16).map((v) => (v !== null && Number.isFinite(v) ? v : null)) },
+        }),
+      ),
       bar: x.bar && { ...x.bar, share: clamp01(x.bar.share) },
       rows: x.rows?.slice(0, 10).map((r) =>
         defined({
@@ -365,10 +374,10 @@ export function panelsSlide(b: SlideBase & { panels: Panel[] }): CardSlide {
         }),
       ),
       table: x.table && {
-        columns: x.table.columns.slice(0, 8).map((c) => cut(c, 40)!),
-        rows: x.table.rows.slice(0, 16).map((r) => defined({ ...r, label: cut(r.label, 80)!, detail: cut(r.detail, 120), chip: cut(r.chip, 12), cells: r.cells.slice(0, 7).map(cleanCell) })),
-        ...(x.table.align ? { align: x.table.align.slice(0, 8) } : {}),
-        ...(x.table.widths ? { widths: x.table.widths.slice(0, 8).map((v) => Math.max(0.1, Math.min(10, v))) } : {}),
+        columns: x.table.columns.slice(0, 10).map((c) => cut(c, 40)!),
+        rows: x.table.rows.slice(0, 16).map((r) => defined({ ...r, label: cut(r.label, 80)!, detail: cut(r.detail, 120), chip: cut(r.chip, 12), cells: r.cells.slice(0, 9).map(cleanCell) })),
+        ...(x.table.align ? { align: x.table.align.slice(0, 10) } : {}),
+        ...(x.table.widths ? { widths: x.table.widths.slice(0, 10).map((v) => Math.max(0.1, Math.min(10, v))) } : {}),
       },
       bars: x.bars && { ...x.bars, labels: x.bars.labels.slice(-12), values: x.bars.values.slice(-12).map((v) => (v !== null && Number.isFinite(v) ? v : null)), valueLabels: x.bars.valueLabels?.slice(-12), forecast: x.bars.forecast?.slice(-12) },
       pairs: x.pairs?.slice(0, 12),

@@ -448,6 +448,9 @@ export type PanelCell =
        * column's left with the figure at its end, as the page draws a ranking.
        */
       bar?: { share: number; color: string; track?: boolean; start?: boolean };
+      /** The cell filled in a colour, its text centred, as the page's heat grid draws a cell; `light` sets white text on a dark fill. */
+      fill?: string;
+      light?: boolean;
       /** A change after the figure, smaller, with its arrow in its tone: "+33.9%  ↑ +4.7 pts". */
       change?: string;
       tone?: PanelTone;
@@ -610,8 +613,22 @@ export interface Panel {
     center?: { value: string; label?: string };
     keyBelow?: boolean;
   };
-  /** Figures in a row along the panel's foot, each with its label in capitals: the card's figures under its chart. */
-  tiles?: { label: string; value: string; change?: string; tone?: PanelTone; period?: string; note?: string }[];
+  /**
+   * Figures in a row along the panel's foot, each with its label in capitals: the card's figures under its chart.
+   * Tiles with a `spark` are the page's topic tiles instead: four to a row, set left, the figure (grey when `muted`,
+   * followed by its `mark`, "▲"), the note, then the series as a line between `lo` and `hi` around a zero line, a dot on the latest.
+   */
+  tiles?: {
+    label: string;
+    value: string;
+    change?: string;
+    tone?: PanelTone;
+    period?: string;
+    note?: string;
+    mark?: string;
+    muted?: boolean;
+    spark?: { values: (number | null)[]; lo: number; hi: number };
+  }[];
 }
 
 /** What a slide shows: a headline, a sentence, its figures, and where they came from. */

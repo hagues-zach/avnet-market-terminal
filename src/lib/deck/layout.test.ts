@@ -906,6 +906,50 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
     const need = it.runs.reduce((a, r) => a + (r.text.length * r.size * 0.53) / 72, 0) * 1.15;
     assert.ok(need <= it.w + 1e-6, "the change fits its column on one line");
   }
+
+  // The topic tiles: four to a row, each with its line; nothing past the box, and no note wraps.
+  const topics = ["Net tone", "Demand", "Inventory", "Lead times", "Pricing", "Channel", "Guidance", "End markets"];
+  const tiles8 = layoutPanels(
+    [{ tiles: topics.map((label, i) => ({ label, value: "+86", mark: "▲", muted: i === 2 || undefined, note: "−33 pts, only 3 gave a direction", spark: { values: [40, 60, 80, 70, 86], lo: -100, hi: 100 } })) }],
+    box,
+  );
+  inside(tiles8, "topic tiles");
+  const heads = tiles8.filter((it): it is Extract<typeof it, { kind: "text" }> => it.kind === "text" && topics.map((t) => t.toUpperCase()).includes(it.runs[0]?.text));
+  assert.equal(heads.length, 8, "every topic has its tile");
+  assert.equal(new Set(heads.map((it) => it.y.toFixed(3))).size, 2, "in two rows of four");
+  assert.ok(tiles8.filter((it) => it.kind === "seg").length >= 8 * 4, "each tile draws its line");
+  assert.equal(tiles8.filter((it) => it.kind === "dot").length, 8, "with a dot on the latest");
+  const muted = tiles8.find((it) => it.kind === "text" && it.runs[0]?.text === "+86" && it.runs[0].color);
+  assert.ok(muted, "a thin topic's figure is grey");
+  for (const it of tiles8) {
+    if (it.kind !== "text" || !it.runs[0]?.text.startsWith("−33")) continue;
+    assert.ok((it.runs[0].text.length * it.runs[0].size * 0.53) / 72 <= it.w * 1.02, "a tile's note fits on one line");
+  }
+
+  // The heat grid: each cell filled in its colour, the figure centred over it, white on the dark steps.
+  const heatT = layoutPanels(
+    [
+      {
+        table: {
+          columns: ["Group", "Q4 24", "Q1 25", "Q2 25"],
+          rows: [
+            { label: "All companies", strong: true, cells: [{ text: "+2", fill: "#9C3F8F", light: true }, { text: "0", fill: "#E2E1DC" }, { text: " ", fill: "#F4F5F6" }] },
+            { label: "Distributors", cells: [{ text: "−1", fill: "#EC9A4C" }, { text: "+3", fill: "#68205F", light: true }, { text: "+1", fill: "#C98BC0" }] },
+          ],
+        },
+      },
+    ],
+    box,
+  );
+  inside(heatT, "heat grid");
+  const heatFills = heatT.filter((it): it is Extract<typeof it, { kind: "rect" }> => it.kind === "rect" && ["#9C3F8F", "#E2E1DC", "#EC9A4C", "#68205F", "#C98BC0"].includes(it.color));
+  assert.equal(heatFills.length, 5, "each cell is filled");
+  const plus2 = heatT.find((it) => it.kind === "text" && it.runs[0]?.text === "+2");
+  assert.ok(plus2 && plus2.kind === "text" && plus2.align === "center" && plus2.runs[0].color === "#FFFFFF", "a dark cell's figure is white and centred");
+  const q1 = heatT.find((it) => it.kind === "text" && it.runs[0]?.text === "Q1 25");
+  assert.ok(q1 && q1.kind === "text" && q1.align === "center", "a heat column's head is centred over it");
+  const fill2 = heatFills.find((it) => it.color === "#9C3F8F")!;
+  assert.ok(plus2 && fill2.x > plus2.x && fill2.x + fill2.w < plus2.x + plus2.w, "the fill sits inside its cell, a hairline of white around it");
 }
 
 console.log("layout.test.ts: ok");

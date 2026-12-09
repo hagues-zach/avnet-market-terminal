@@ -786,7 +786,10 @@ function placeDonut(
 }
 
 /** The height of a row of tiles at scale z. */
-const tilesHeight = (tiles: NonNullable<Panel["tiles"]>, z: (n: number) => number) => z(0.62) + (tiles.some((t) => t.note) ? z(0.16) : 0);
+const tilesHeight = (tiles: NonNullable<Panel["tiles"]>, z: (n: number) => number) =>
+  tiles.some((t) => t.spark) ? Math.ceil(tiles.length / 4) * TOPIC_ROW(z) : z(0.62) + (tiles.some((t) => t.note) ? z(0.16) : 0);
+/** A row of the page's topic tiles: label, figure, note and spark. */
+const TOPIC_ROW = (z: (n: number) => number) => z(1.12);
 
 /**
  * Figures in a row along a panel's foot, as the card sets them under its chart: a hairline over the
@@ -794,11 +797,54 @@ const tilesHeight = (tiles: NonNullable<Panel["tiles"]>, z: (n: number) => numbe
  * label in small capitals over its figure, the change beside the figure, any note under it in grey.
  * Returns where it ends.
  */
-function placeTiles(tiles: NonNullable<Panel["tiles"]>, x: number, y: number, w: number, z: (n: number) => number, items: PanelItem[]): number {
+function placeTiles(tiles: NonNullable<Panel["tiles"]>, x: number, y: number, w: number, z: (n: number) => number, items: PanelItem[], room = 0): number {
   const text = (tx: number, ty: number, tw: number, h: number, runs: PanelRun[], o: Partial<Extract<PanelItem, { kind: "text" }>> = {}) =>
     items.push({ kind: "text", x: tx, y: ty, w: tw, h, runs, align: "center", ...o });
-  const h = tilesHeight(tiles, z);
+  let h = tilesHeight(tiles, z);
   const pad = z(0.1);
+  if (tiles.some((t) => t.spark)) {
+    // The page's topic tiles: four to a row in a hairline grid, each set left, its series as a line under it.
+    const per = Math.min(4, tiles.length);
+    const tw = w / per;
+    // With the panel to themselves, the rows take the room under them (to no more than 1.9 inches), and the lines grow into it.
+    const nRows = Math.ceil(tiles.length / per);
+    const rh = Math.max(TOPIC_ROW(z), Math.min(1.9, room / nRows));
+    h = rh * nRows;
+    items.push({ kind: "line", x, y, w, h: 0, color: PANEL_INK.line, width: 0.75 });
+    tiles.forEach((t, i) => {
+      const col = i % per;
+      const ty = y + Math.floor(i / per) * rh;
+      const tx = x + col * tw + pad;
+      const inner = tw - 2 * pad;
+      if (col) items.push({ kind: "line", x: x + col * tw, y: ty, w: 0, h: rh, color: PANEL_INK.line, width: 0.75 });
+      if (!col && i) items.push({ kind: "line", x, y: ty, w, h: 0, color: PANEL_INK.line, width: 0.75 });
+      text(tx, ty + z(0.1), inner, z(0.15), [{ text: t.label.toUpperCase(), size: z(7), color: "#000000" }], { align: "left", spaced: true });
+      text(tx, ty + z(0.25), inner, z(0.34), [{ text: t.value, size: z(19), color: t.muted ? PANEL_INK.muted : undefined }, ...(t.mark ? [{ text: ` ${t.mark}`, size: z(7.5), color: t.muted ? PANEL_INK.muted : undefined }] : [])], {
+        align: "left",
+        valign: "bottom",
+      });
+      if (t.note) text(tx, ty + z(0.6), inner, z(0.15), [{ text: t.note, size: z(7.5), color: PANEL_INK.muted }], { align: "left" });
+      if (t.spark) {
+        const sy = ty + z(0.8);
+        const sh = rh - z(0.88);
+        const span = t.spark.hi - t.spark.lo || 1;
+        const vals = t.spark.values;
+        const px = (j: number) => tx + (j / Math.max(1, vals.length - 1)) * inner;
+        const py = (v: number) => sy + sh - ((Math.max(t.spark!.lo, Math.min(t.spark!.hi, v)) - t.spark!.lo) / span) * sh;
+        if (t.spark.lo < 0 && t.spark.hi > 0) items.push({ kind: "line", x: tx, y: py(0), w: inner, h: 0, color: PANEL_INK.line, width: 0.75 });
+        for (let j = 1; j < vals.length; j++) {
+          const a = vals[j - 1];
+          const b = vals[j];
+          if (a !== null && b !== null) items.push({ kind: "seg", x1: px(j - 1), y1: py(a), x2: px(j), y2: py(b), color: "#000000", width: 1.25 });
+        }
+        const last = vals.length - 1;
+        const end = vals[last];
+        if (end !== null) items.push({ kind: "dot", x: px(last) - z(0.035), y: py(end) - z(0.035), w: z(0.07), h: z(0.07), color: "#000000" });
+      }
+    });
+    items.push({ kind: "line", x, y: y + h, w, h: 0, color: PANEL_INK.line, width: 0.75 });
+    return y + h;
+  }
   const tw = w / tiles.length;
   items.push({ kind: "line", x, y, w, h: 0, color: PANEL_INK.line, width: 0.75 });
   tiles.forEach((t, i) => {
@@ -1099,12 +1145,16 @@ function placeAt(
       y += z(0.04);
       // The page's header band: grey, a hairline under it, the heads in small capitals.
       items.push({ kind: "rect", x, y, w, h: headH, color: PANEL_INK.band });
+      // A heat grid's column (every cell filled) centres its head over its cells.
+      const heatCol = (k: number) => k > 0 && p.table!.rows.every((r) => ((c) => typeof c === "object" && "text" in c && Boolean(c.fill))(r.cells[k - 1]));
       cols.forEach((c, k) =>
-        text(colX(k) + (k && !left(k) ? 0 : pad + lead(k)), y, (k ? cws[k] : first) - (k && left(k) ? 2 * pad + lead(k) : pad), headH, [{ text: c.toUpperCase(), size: label, bold: true, color: PANEL_INK.muted }], {
-          spaced: true,
-          align: left(k) ? "left" : "right",
-          valign: "middle",
-        }),
+        heatCol(k)
+          ? text(colX(k), y, cws[k], headH, [{ text: c.toUpperCase(), size: label, bold: true, color: PANEL_INK.muted }], { spaced: true, align: "center", valign: "middle" })
+          : text(colX(k) + (k && !left(k) ? 0 : pad + lead(k)), y, (k ? cws[k] : first) - (k && left(k) ? 2 * pad + lead(k) : pad), headH, [{ text: c.toUpperCase(), size: label, bold: true, color: PANEL_INK.muted }], {
+              spaced: true,
+              align: left(k) ? "left" : "right",
+              valign: "middle",
+            }),
       );
       y += headH;
       rule(x, y);
@@ -1196,6 +1246,13 @@ function placeAt(
           if ((typeof c !== "string" && !("text" in c && c.bar)) || (typeof c === "string" && /^[-+\u2212$]?\d/.test(c))) {
             const one = runs.reduce((a, r) => a + textW(r.text, r.size), 0) * 1.15;
             if (one > cw - 2 * pad - lead(k + 1)) wraps = true;
+          }
+          if (typeof c !== "string" && "text" in c && c.fill) {
+            // The page's heat grid: the cell filled in its step's colour, a hairline of white around it, the figure centred.
+            const g = z(0.025);
+            items.push({ kind: "rect", x: cx + g, y: y + g, w: cw - 2 * g, h: rowH - 2 * g, color: c.fill });
+            text(cx, y, cw, rowH, runs.map((r) => ({ ...r, color: c.light ? "#FFFFFF" : r.color })), { align: "center", valign: "middle" });
+            return;
           }
           if (typeof c !== "string" && "text" in c && c.bar?.track) {
             // The page's progress bar: the figure first, at the column's widest figure, then the bar on a grey track.
@@ -1320,7 +1377,13 @@ function placeAt(
       }
       y = placeChart(l, { x, y, w, h: bottom - y - tilesH }, z, items, { lines: true, gutter });
     }
-    if (p.tiles?.length) y = placeTiles(p.tiles, x, y + z(0.12), w, z, items);
+    if (p.tiles?.length) {
+      // A topic tile's note reads on one line, so the slide stops growing before it would wrap.
+      const per = p.tiles.some((t) => t.spark) ? Math.min(4, p.tiles.length) : p.tiles.length;
+      if (p.tiles.some((t) => t.spark && t.note && textW(t.note, z(7.5)) * 1.1 > w / per - z(0.2))) wraps = true;
+      const alone = !p.columns && !p.lines && !p.table && !p.rows?.length;
+      y = placeTiles(p.tiles, x, y + z(0.12), w, z, items, alone ? bottom - y - z(0.2) : 0);
+    }
     if (sparkH && p.spark && p.spark.values.length > 1) {
       // Along the foot, as on the page: bars around a zero line, negatives below it, the latest solid.
       const top = Math.max(y + z(0.06), bottom - sparkH);

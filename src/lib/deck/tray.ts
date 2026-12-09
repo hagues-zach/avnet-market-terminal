@@ -68,6 +68,8 @@ const PanelCellSchema = z.union([
     muted: z.boolean().optional(),
     marker: Hex.optional(),
     bar: z.object({ share: z.number().min(0).max(1), color: Hex, track: z.boolean().optional(), start: z.boolean().optional() }).optional(),
+    fill: Hex.optional(),
+    light: z.boolean().optional(),
     change: text(40).optional(),
     tone: Tone.optional(),
   }),
@@ -155,7 +157,7 @@ export const PreviewSchema = z.object({
         rowRules: z.boolean().optional(),
         table: z
           .object({
-            columns: z.array(text(40)).max(8),
+            columns: z.array(text(40)).max(10),
             rows: z
               .array(
                 z.object({
@@ -166,12 +168,12 @@ export const PreviewSchema = z.object({
                   chip: text(12).optional(),
                   strong: z.boolean().optional(),
                   indent: z.boolean().optional(),
-                  cells: z.array(PanelCellSchema).max(7),
+                  cells: z.array(PanelCellSchema).max(9),
                 }),
               )
               .max(16),
-            align: z.array(z.enum(["left", "right"])).max(8).optional(),
-            widths: z.array(z.number().min(0.1).max(10)).max(8).optional(),
+            align: z.array(z.enum(["left", "right"])).max(10).optional(),
+            widths: z.array(z.number().min(0.1).max(10)).max(10).optional(),
           })
           .optional(),
         bars: z.object({ labels: z.array(text(20)).max(12), values: z.array(z.number().nullable()).max(12), valueLabels: z.array(text(20)).max(12).optional(), color: Hex, forecast: z.array(z.boolean()).max(12).optional() }).optional(),
@@ -197,8 +199,20 @@ export const PreviewSchema = z.object({
           })
           .optional(),
         tiles: z
-          .array(z.object({ label: text(60), value: text(30), change: text(40).optional(), tone: Tone.optional(), period: text(30).optional(), note: text(80).optional() }))
-          .max(4)
+          .array(
+            z.object({
+              label: text(60),
+              value: text(30),
+              change: text(40).optional(),
+              tone: Tone.optional(),
+              period: text(30).optional(),
+              note: text(80).optional(),
+              mark: text(3).optional(),
+              muted: z.boolean().optional(),
+              spark: z.object({ values: z.array(z.number().nullable()).max(16), lo: z.number(), hi: z.number() }).optional(),
+            }),
+          )
+          .max(8)
           .optional(),
       }),
     )
