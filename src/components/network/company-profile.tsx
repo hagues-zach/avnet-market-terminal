@@ -33,7 +33,8 @@ import { BetaChip, Chip, DataChip } from "@/components/ui/chip";
 import { HookupMarker } from "@/components/ui/hookup-marker";
 import { EmptyState, LoadingBlock } from "@/components/ui/states";
 import { RevenueSwitch } from "./revenue-switch";
-import { figuresSlide, linesSlide, tableSlide } from "@/lib/deck/slides";
+import { tableSlide } from "@/lib/deck/slides";
+import { avnetBusinessSlide, commentarySlide, newsSlide } from "@/lib/network/profile-slides";
 import { format, longDate } from "@/components/earnings/format";
 
 const DAY = 86_400_000;
@@ -318,14 +319,7 @@ export async function ProfileCommentary({ company }: { company: Company }) {
       actions={c.digest ? <Chip>Written by Claude</Chip> : undefined}
       deck={
         c.digest
-          ? linesSlide({
-              key: `profile:${company.slug}:commentary`,
-              title: `What ${company.name}'s management said`,
-              text: c.digest.headline,
-              lines: [...covered.map((t) => `${t.label}: ${c.digest![t.key]}`), ...c.digest.takeaways.map((t) => `To raise: ${t}`)],
-              source: c.filed ? `${company.name}'s earnings press release, filed ${longDate(c.filed)}` : `${company.name}'s latest earnings press release`,
-              claude: "Written by Claude from the press release",
-            })
+          ? commentarySlide(company, { digest: c.digest, filedLabel: c.filed ? longDate(c.filed) : undefined })
           : null
       }
       footer={
@@ -459,12 +453,10 @@ export async function ProfileNews({ company }: { company: Company }) {
       subtitle={`Stories and filings that name ${company.name}`}
       deck={
         articles.length
-          ? linesSlide({
-              key: `profile:${company.slug}:news`,
-              title: `${company.name} in the news`,
-              lines: articles.slice(0, 8).map((a) => `${a.title} (${a.outlet}, ${short(a.publishedAt)})`),
-              source: "Market News feed",
-            })
+          ? newsSlide(
+              company,
+              articles.map((a) => ({ title: a.title, outlet: a.outlet, kind: a.kind, date: short(a.publishedAt), summary: a.summary })),
+            )
           : null
       }
       footer={
@@ -505,6 +497,7 @@ export async function avnetBusiness(company: Company) {
   return {
     supplier,
     status,
+    figures: f,
     rows: f
       ? [
           { label: "Billings, last 12 months", value: `$${f.billings.toFixed(1)}M` },
@@ -517,16 +510,17 @@ export async function avnetBusiness(company: Company) {
 }
 
 export async function ProfileAvnetBusiness({ company }: { company: Company }) {
-  const { supplier, rows, hookups, status } = await avnetBusiness(company);
+  const { supplier, rows, hookups, status, figures } = await avnetBusiness(company);
   return (
     <Panel
       title="Avnet business"
       subtitle={supplier ? `${company.name} as a supplier to Avnet` : `${company.name} as an Avnet customer`}
       actions={<DataChip status={status} />}
-      deck={figuresSlide({
-        key: `profile:${company.slug}:avnet-business`,
-        title: supplier ? `${company.name} as a supplier to Avnet` : `${company.name} as an Avnet customer`,
-        figures: rows.map((r) => ({ label: r.label, value: r.value })),
+      deck={avnetBusinessSlide(company, {
+        supplier,
+        billings: figures?.billings,
+        backlog: figures?.backlog,
+        open: supplier ? figures?.openRegistrations : figures?.openQuotes,
         source: status === "mock" ? "Mock model of Avnet" : "Avnet data",
         hookups,
       })}

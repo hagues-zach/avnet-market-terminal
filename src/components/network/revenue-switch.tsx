@@ -5,7 +5,30 @@ import type { Quarter } from "@/lib/data/live/earnings-model";
 import { GrowthChart, RevenueChart } from "@/components/charts/earnings-charts";
 import { Panel } from "@/components/ui/panel";
 import { Segmented } from "@/components/ui/tabs";
-import { seriesSlide } from "@/lib/deck/slides";
+import type { CardSlide } from "@/lib/deck/slides";
+import { trendSlide } from "@/lib/earnings/trend-slides";
+
+/**
+ * The view's slide, drawn as the profile Trend card draws its Revenue and Growth tabs (the
+ * same builder), in this card's own colour, and in halves for half-yearly reporters.
+ */
+function switchSlide(view: "revenue" | "growth", company: { slug: string; name: string }, quarters: Quarter[], color: string, period: "quarter" | "half"): CardSlide | null {
+  const slide = trendSlide(view, company, quarters.slice(-8));
+  if (!slide) return null;
+  const recolour = <T extends { color: string }>(s: T) => ({ ...s, color });
+  const panels = slide.preview.panels?.map((p) => ({
+    ...p,
+    ...(p.columns ? { columns: { ...p.columns, series: p.columns.series.map(recolour) } } : {}),
+    ...(p.lines ? { lines: { ...p.lines, series: p.lines.series.map(recolour) } } : {}),
+    ...(period === "half" && p.tiles ? { tiles: p.tiles.map((t) => ({ ...t, label: t.label.replace(/quarters/, "halves") })) } : {}),
+  }));
+  return {
+    ...slide,
+    id: `card:profile-${company.slug}-revenue-${view}`,
+    title: view === "revenue" ? `${company.name}: revenue by fiscal ${period}` : `${company.name}: revenue growth, year over year`,
+    preview: { ...slide.preview, headline: period === "half" ? slide.preview.headline.replace(/quarters$/, "halves") : slide.preview.headline, panels },
+  };
+}
 
 /** One chart card for revenue and its year-over-year growth, with a switch between them. */
 export function RevenueSwitch({
@@ -41,23 +64,7 @@ export function RevenueSwitch({
       footer={footer}
       deck={
         company && quarters.length
-          ? seriesSlide({
-              key: `profile:${company.slug}:revenue-${view}`,
-              title: view === "revenue" ? `${company.name}: revenue by fiscal ${period}` : `${company.name}: revenue growth, year over year`,
-              unit: view === "revenue" ? "usd" : "pct",
-              kind: "column",
-              periods: quarters.map((q) => q.fiscalLabel),
-              series: [
-                {
-                  name: company.slug === "avnet" ? "Avnet" : company.name,
-                  color,
-                  values: quarters.map((q) => (view === "revenue" ? q.values.revenue : q.values.revenueYoY)),
-                },
-              ],
-              chartTitle: view === "revenue" ? "Revenue, $" : "Revenue growth on a year ago, %",
-              source: "SEC filings, GAAP as reported",
-              period: quarters.at(-1)?.fiscalLabel,
-            })
+          ? switchSlide(view, company, quarters, color, period)
           : null
       }
     >
