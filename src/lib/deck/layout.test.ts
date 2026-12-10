@@ -645,6 +645,27 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   const date = companies.find((it) => it.kind === "text" && it.runs[0]?.text === "Jan 27, 2027")!;
   assert.ok(itemBounds(date).x - (itemBounds(margin).x + itemBounds(margin).w) > 0.1, "a left column after a figure starts clear of it");
 
+  // Whole numbers end their lines without a decimal (87 days, not 87.0); a fraction keeps one.
+  const days = layoutPanels(
+    [
+      {
+        lines: {
+          labels: ["Q1", "Q2", "Q3"],
+          series: [
+            { name: "Contract manufacturers", color: "#4273B8", values: [80, 84, 87] },
+            { name: "Index", color: "#E8853D", values: [1.2, 1.5, 1.8] },
+          ],
+          unit: "num",
+          fit: true,
+          endLabels: true,
+        },
+      },
+    ],
+    box,
+  );
+  assert.ok(said(days).includes("Contract manufacturers 87") && !said(days).includes("87.0"), "a whole number ends without a decimal");
+  assert.ok(said(days).includes("Index 1.8"), "a fraction keeps its decimal");
+
   // A level as a rate fits too: utilization between 71% and 80% runs on its own range.
   const level = layoutPanels([{ lines: { labels: months36, series: [{ name: "Utilization", color: "#4273B8", values: months36.map((_, i) => 0.71 + (i % 9) / 100) }], unit: "pct", fit: true, endLabels: true } }], box);
   assert.ok(said(level).includes("70%") && !said(level).includes("0%"), "a fitted rate axis starts near its values");

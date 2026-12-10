@@ -468,10 +468,11 @@ function placeChart(
   let axis = chartAxis(c, lines);
   const valueText = (v: number) =>
     pct ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(1)}%` : c.unit === "eps" ? formatFigure("eps", v) : c.unit === "num" ? levelText(v) : formatFigure("usd", v);
-  // A line's end label: its name and latest value, a level as it reads (74.4%, 141).
+  // A line's end label: its name and latest value, a level as it reads (74.4%, 141, 87): a whole
+  // number below 100 drops its ".0", so days read as the axis reads them.
   const lastKnown = (s: (typeof series)[number]) => [...s.values.slice(0, n)].reverse().find(known);
   const levelText = (v: number): string =>
-    pct ? `${(v * 100).toFixed(1)}%` : c.unit === "num" ? v.toFixed(Math.abs(v) >= 100 ? 0 : 1) : c.unit === "eps" ? formatFigure("eps", v) : formatFigure("usd", v);
+    pct ? `${(v * 100).toFixed(1)}%` : c.unit === "num" ? v.toFixed(Math.abs(v) >= 100 ? 0 : 1).replace(/\.0$/, "") : c.unit === "eps" ? formatFigure("eps", v) : formatFigure("usd", v);
   const ends = lineS.length && c.endLabels ? lineS.filter((s) => lastKnown(s) !== undefined).map((s) => ({ s, text: `${s.name} ${levelText(lastKnown(s)!)}` })) : [];
   const endW = ends.length ? Math.max(...ends.map((e) => textW(e.text, z(7.5)))) + z(0.16) : 0;
 
