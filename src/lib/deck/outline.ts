@@ -639,6 +639,8 @@ export interface Chart {
   kind: "bar" | "column" | "line";
   /** usd: dollars; pct: a share or rate; days: a count of days; eps: dollars and cents per share; number: an index or count. */
   format: "usd" | "pct" | "days" | "eps" | "number";
+  /** Places for a plain number (one by default): a ratio such as book-to-bill to two. */
+  decimals?: number;
   /** What it measures, with the unit where the name doesn't carry it: "Gross margin, % of revenue". */
   title?: string;
   /** `color` (a #RRGGBB hex) is the series' colour in the view it came from; without it, `who` picks one. */

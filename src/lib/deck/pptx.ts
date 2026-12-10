@@ -62,6 +62,7 @@ function numberFormat(c: Chart): string {
   if (c.format === "pct") return "0.0%";
   if (c.format === "days") return "0";
   if (c.format === "eps") return "$0.00";
+  if (c.format === "number" && c.decimals !== undefined) return c.decimals ? `0.${"0".repeat(c.decimals)}` : "0";
   if (c.format === "number") return Math.max(...c.series.flatMap((s) => s.points.map((p) => Math.abs(p.value)))) >= 100 ? "0" : "0.0";
   const max = Math.max(...c.series.flatMap((s) => s.points.map((p) => Math.abs(p.value))));
   // Three figures, as on screen: $412B, $77.2B, $1.62B, $850M.

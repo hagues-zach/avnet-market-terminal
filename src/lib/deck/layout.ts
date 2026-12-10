@@ -585,11 +585,15 @@ function placeChart(
       const bold = !totalsShown;
       // The latest label as the page writes it, when given ("$10.72B"); else the figure, short.
       const said = bold && typeof c.labelLast === "string" ? c.labelLast : valueText(figure);
-      // Centred on its column: a wider box for the latest alone, narrowed (still centred) so it never passes the chart's edge.
-      const lw = bold ? Math.min(slot * 2, 2 * (box.x + box.w - centre(i)), 2 * (centre(i) - box.x)) : slot;
-      const lx = centre(i) - lw / 2;
-      if (figure > 0) text(lx, ys(figure) - z(0.17), lw, z(0.15), [{ text: said, size: z(7.5), bold }], { align: "center", valign: "bottom" });
-      else if (figure < 0) text(lx, ys(figure) + z(0.02), lw, z(0.15), [{ text: said, size: z(7.5), bold }], { align: "center" });
+      // Centred on its column, in a wider box for the latest alone. At the chart's edge the box stays
+      // inside it and the label sets against that edge, so a long label ("$10.60B") never wraps.
+      const room = bold ? Math.min(slot * 2, 2 * (box.x + box.w - centre(i)), 2 * (centre(i) - box.x)) : slot;
+      const need = textW(said, z(7.5)) * 1.15 + z(0.06);
+      const lw = bold && need > room ? Math.min(need, box.w) : room;
+      const lx = Math.max(box.x, Math.min(centre(i) - lw / 2, box.x + box.w - lw));
+      const align = lx > centre(i) - lw / 2 + 0.001 ? "left" : lx < centre(i) - lw / 2 - 0.001 ? "right" : "center";
+      if (figure > 0) text(lx, ys(figure) - z(0.17), lw, z(0.15), [{ text: said, size: z(7.5), bold }], { align, valign: "bottom" });
+      else if (figure < 0) text(lx, ys(figure) + z(0.02), lw, z(0.15), [{ text: said, size: z(7.5), bold }], { align });
     });
     // The axis at zero, as the page draws its reference line.
     items.push({ kind: "line", x: plot.x, y: ys(0), w: plot.w, h: 0, color: PANEL_INK.muted, width: 0.75 });

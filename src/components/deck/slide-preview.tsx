@@ -50,18 +50,19 @@ const usePx = () => {
 };
 
 /** A value as the chart writes it. `decimals` sets a percentage's places, for axis ticks on a narrow range. */
-function fmt(format: Chart["format"], v: number, decimals = 1): string {
+function fmt(format: Chart["format"], v: number, decimals = 1, places?: number): string {
   if (format === "pct") return `${v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(decimals)}%`;
   // Days: whole numbers (the chart's title says days). EPS: dollars and cents.
   if (format === "days") return `${v < 0 ? "−" : ""}${Math.round(Math.abs(v))}`;
   if (format === "eps") return `${v < 0 ? "−" : ""}$${Math.abs(v).toFixed(2)}`;
-  if (format === "number") return Math.abs(v) >= 100 ? String(Math.round(v)) : v.toFixed(1);
+  if (format === "number") return places !== undefined ? v.toFixed(places) : Math.abs(v) >= 100 ? String(Math.round(v)) : v.toFixed(1);
   const s = usdShort(Math.abs(v));
   return v < 0 ? `−${s}` : s;
 }
 
 /** An axis tick: short, so it fits beside the plot. Dollars drop trailing zeros ($12B, $1.5B, $850M). */
-function tickFmt(format: Chart["format"], v: number, decimals: number): string {
+function tickFmt(format: Chart["format"], v: number, decimals: number, places?: number): string {
+  if (format === "number" && places !== undefined) return v.toFixed(places);
   if (format === "number") return Math.abs(v) >= 10 ? String(Math.round(v)) : v.toFixed(1);
   if (format !== "usd") return fmt(format, v, decimals);
   const a = Math.abs(v);
@@ -75,7 +76,7 @@ function tickFmt(format: Chart["format"], v: number, decimals: number): string {
 export function PreviewChart({ c, plan }: { c: Chart; plan?: Pick<SlidePlan, "labels" | "range"> }) {
   const px = usePx();
   const labels = plan?.labels ?? true;
-  const label = (v: unknown) => fmt(c.format, Number(v));
+  const label = (v: unknown) => fmt(c.format, Number(v), 1, c.decimals);
   const tick = { fontSize: px(9), fill: MUTED, fontFamily: ARIAL };
   const valueStyle = { fontSize: px(9), fill: INK, fontFamily: ARIAL };
   const described = c.series.map((s) => `${s.name}: ${s.points.map((p) => `${p.label} ${label(p.value)}`).join(", ")}`).join("; ");
@@ -122,7 +123,7 @@ export function PreviewChart({ c, plan }: { c: Chart; plan?: Pick<SlidePlan, "la
   const yAxis = labels ? (
     <YAxis hide domain={domain} />
   ) : (
-    <YAxis domain={domain} tick={tick} tickFormatter={(v) => tickFmt(c.format, Number(v), tickDecimals)} axisLine={false} tickLine={false} width={px(40)} tickCount={5} />
+    <YAxis domain={domain} tick={tick} tickFormatter={(v) => tickFmt(c.format, Number(v), tickDecimals, c.decimals)} axisLine={false} tickLine={false} width={px(40)} tickCount={5} />
   );
   const grid = !labels && <CartesianGrid vertical={false} stroke={LINE} strokeWidth={0.75} />;
   const legend = many && <Legend iconSize={px(8)} wrapperStyle={{ fontSize: px(9), fontFamily: ARIAL, color: INK }} />;

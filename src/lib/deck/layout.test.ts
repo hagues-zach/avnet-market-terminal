@@ -970,6 +970,25 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   inside(regions, "clustered columns");
   const colLabels = regions.filter((it) => it.kind === "text" && /^\$\d/.test(it.runs[0]?.text ?? "") && it.runs[0].size < 9);
   assert.ok(colLabels.length >= 6, "each of the six columns is labelled");
+
+  // Three narrow panels of eight columns each (the order-book flow): the latest label
+  // ("$10.60B") is wider than its slot at the chart's edge, so it sets against the edge
+  // on one line, inside the panel, rather than wrapping.
+  const flow = layoutPanels(
+    ["$7.17B", "$6.58B", "$10.60B"].map((said, k) => ({
+      kicker: "Step",
+      next: k < 2,
+      figure: { value: said, note: "Figure" },
+      columns: { labels: ["25 Q2", "25 Q3", "25 Q4", "26 Q1", "26 Q2", "26 Q3", "26 Q4", "27 Q1"], labelLast: said, series: [{ name: "S", color: "#41C363", values: [5, 5.2, 5.4, 5.7, 6, 6.3, 6.9, 7.2].map((v) => v * 1e9) }] },
+    })),
+    box,
+  );
+  inside(flow, "order-book flow");
+  const flowLabel = flow.find((it) => it.kind === "text" && it.runs[0]?.text === "$10.60B" && it.runs[0].size < 9)!;
+  const fb = itemBounds(flowLabel);
+  const size = flowLabel.kind === "text" ? flowLabel.runs[0].size : 7.5;
+  assert.ok(("$10.60B".length * size * 0.53) / 72 * 1.15 <= fb.w, "the latest label fits on one line");
+  assert.ok(fb.x + fb.w <= box.x + box.w + 1e-6, "and stays inside the chart");
 }
 
 console.log("layout.test.ts: ok");

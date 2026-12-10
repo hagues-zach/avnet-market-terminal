@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getCompanyEarnings } from "@/lib/data/live/earnings";
 import { getSegmentHistory } from "@/lib/data/live/segment-history";
-import { VIZ } from "@/lib/colors";
+import { VIZ, chartSeriesColor } from "@/lib/colors";
 import { getAvnet } from "@/lib/avnet";
 import { fmtM } from "@/lib/avnet/format";
 import { fullQuarter } from "@/lib/share/peers";
@@ -15,7 +15,11 @@ import { HookupMarker } from "@/components/ui/hookup-marker";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/ui/states";
 import { BillingsBookingsChart, BookToBillChart, Key, SegmentRevenueChart } from "./charts";
 import { RegionTable } from "./region-table";
-import { formatGrowth, panelsSlide, seriesSlide, tableSlide, toneOf } from "@/lib/deck/slides";
+import { formatGrowth, panelsSlide, seriesSlide, toneOf } from "@/lib/deck/slides";
+import { regionTrend } from "@/lib/avnet/derive";
+
+/** The regions' colours in the stack, in the app's non-Avnet chart order: all four are Avnet's own. */
+const REGION_COLORS = [0, 1, 2, 3].map((i) => chartSeriesColor(i));
 
 // Avnet's own numbers come from src/lib/avnet (mock until AVNET_DATA points at
 // Avnet's tables). "What Avnet reports" is live SEC data, kept in its own section.
@@ -121,6 +125,7 @@ export async function DemandRow() {
             periods: m.performance.map((p) => p.quarter),
             series: [{ name: "Book-to-bill", color: VIZ.avnet, values: m.performance.map((p) => p.bookToBill) }],
             chartTitle: "Bookings divided by billings",
+            decimals: 2,
             source: m.status === "mock" ? "Mock model of Avnet" : "Avnet bookings and billings",
             period: quarter,
             hookups: ["billings", "bookings"],
@@ -143,6 +148,7 @@ export async function RegionCard() {
   const total = m.regionPerformance.reduce((s, r) => s + r.billings, 0);
   const rows = m.regionPerformance.map((r) => ({ ...r, share: r.billings / total }));
   const fastest = [...rows].sort((a, b) => b.growth - a.growth)[0];
+  const trend = regionTrend(m.performance.slice(-8), m.regionPerformance);
   return (
     <div className="space-y-2">
       <Panel
@@ -150,16 +156,41 @@ export async function RegionCard() {
         subtitle={`${fastest.region} is growing fastest, ${Math.round(fastest.growth * 100)}% on a year ago`}
         bodyClassName="px-0 pb-0"
         footer={<SourceLine source="Avnet billings, bookings and backlog by region, in US dollars at constant rates" asOf={quarter} />}
-        deck={tableSlide({
+        deck={panelsSlide({
           key: "performance:by-region",
           title: "Avnet by region",
           text: `${fastest.region} is growing fastest, ${Math.round(fastest.growth * 100)}% on a year ago.`,
-          columns: ["Region", "Billings", "Share", "Growth YoY", "Book-to-bill", "Backlog"],
-          rows: rows.map((r) => ({
-            label: r.region,
-            values: [fmtM(r.billings), `${Math.round(r.share * 100)}%`, { change: formatGrowth(r.growth), tone: toneOf(r.growth) }, r.bookToBill.toFixed(2), fmtM(r.backlog)],
-          })),
-          source: m.status === "mock" ? "Mock model of Avnet" : "Avnet billings, bookings and backlog by region",
+          // The trend the table can't show: each quarter's billings stacked by region, beside the
+          // card's table for the latest quarter, each region keyed to its colour in the stack.
+          panels: [
+            {
+              title: "Billings by region",
+              detail: "By fiscal quarter",
+              width: 1.25,
+              columns: {
+                labels: trend.map((q) => q.quarter),
+                series: m.regionPerformance.map((r, i) => ({ name: r.region, color: REGION_COLORS[i], values: trend.map((q) => q.values[i].billings * 1e6) })),
+                stacked: true,
+                totals: true,
+                legend: true,
+              },
+            },
+            {
+              title: quarter,
+              detail: "Billings, growth on a year ago, book-to-bill and backlog",
+              table: {
+                columns: ["Region", "Billings", "Growth", "Book-to-bill", "Backlog"],
+                widths: [1.5, 1, 1, 1.3, 1],
+                rows: rows.map((r, i) => ({
+                  label: r.region,
+                  marker: REGION_COLORS[i],
+                  detail: `${Math.round(r.share * 100)}% of billings`,
+                  cells: [fmtM(r.billings), { change: formatGrowth(r.growth), tone: toneOf(r.growth) }, r.bookToBill.toFixed(2), fmtM(r.backlog)],
+                })),
+              },
+            },
+          ],
+          source: m.status === "mock" ? "Mock model of Avnet; earlier quarters split by each region's growth" : "Avnet billings, bookings and backlog by region",
           period: quarter,
           hookups: ["billings", "bookings", "backlog", "fx-rates"],
         })}

@@ -17,6 +17,8 @@ import { COMPANIES } from "@/lib/data/live/earnings-model";
 import { avnetBusiness } from "@/components/network/company-profile";
 import { getAvnet } from "@/lib/avnet";
 import { fmtM } from "@/lib/avnet/format";
+import { formatPctSigned } from "@/lib/format";
+import { VIZ } from "@/lib/colors";
 import { lead as scenarioLead, money, pct, project, type Assumptions } from "@/lib/scenario/model";
 import {
   PRIMER_SEGMENT,
@@ -124,6 +126,54 @@ async function talking(s: Start, write: boolean): Promise<Preview> {
   };
 }
 
+/**
+ * Avnet's order book as a flow, left to right: orders taken, orders shipped and billed,
+ * and what is still to ship. Each step is its figure and change on a year ago, one
+ * measure that reads it, and its last eight quarters as columns, the latest labelled.
+ */
+function performanceFlow(avnet: Awaited<ReturnType<typeof getAvnet>>, source: string): Preview {
+  const p = avnet.performance;
+  const now = p[p.length - 1];
+  const ago = p[p.length - 5];
+  const recent = p.slice(-8);
+  let aboveOne = 0;
+  for (let i = p.length - 1; i >= 0 && p[i].bookToBill > 1; i--) aboveOne++;
+  const growth = (a: number, b: number) => {
+    const g = a / b - 1;
+    return { change: formatPctSigned(g), tone: (g > 0 ? "good" : g < 0 ? "bad" : "neutral") as "good" | "bad" | "neutral", period: "on a year ago" };
+  };
+  const months = now.backlog / (now.billings / 3);
+  const step = (kicker: string, value: number, note: string, before: number, color: string, values: number[], last: boolean) => ({
+    kicker,
+    next: !last,
+    figure: { value: fmtM(value), note, ...growth(value, before) },
+    columns: { labels: recent.map((q) => q.quarter.replace(/^FY(\d\d) /, "$1 ")), series: [{ name: note, color, values: values.map((v) => v * 1e6) }], labelLast: fmtM(value) },
+  });
+  return {
+    headline: `Avnet booked ${fmtM(now.bookings)} and billed ${fmtM(now.billings)} in ${now.quarter}, leaving ${fmtM(now.backlog)} to ship`,
+    text: aboveOne
+      ? `Orders have run ahead of billings for ${count(aboveOne)} ${aboveOne === 1 ? "quarter" : "quarters"}, so the backlog keeps building.`
+      : "Orders are running behind billings, so the backlog is being worked down.",
+    panels: [
+      {
+        ...step("Orders in", now.bookings, "Bookings", ago.bookings, VIZ.avnet2, recent.map((q) => q.bookings), false),
+        metrics: [{ label: "Book-to-bill", value: now.bookToBill.toFixed(2), change: aboveOne ? `above 1 for ${aboveOne} quarters` : "below 1" }],
+      },
+      {
+        ...step("Shipped and billed", now.billings, "Billings", ago.billings, VIZ.avnet, recent.map((q) => q.billings), false),
+        metrics: [{ label: "Last 12 months", value: fmtM(avnet.ttmBillings), ...growth(avnet.ttmBillings, avnet.ttmBillingsYearAgo) }],
+      },
+      {
+        ...step("Still to ship", now.backlog, "Backlog", ago.backlog, VIZ.avnet2, recent.map((q) => q.backlog), true),
+        metrics: [{ label: "Months of billings", value: months.toFixed(1), change: "at this quarter's rate" }],
+      },
+    ],
+    source,
+    period: now.quarter,
+    hookups: ["billings", "bookings", "backlog"],
+  };
+}
+
 async function build(id: SlideId, s: Start, company: () => Promise<Answer>, write: boolean): Promise<Preview> {
   const name = s.company?.name;
   const avnet = await getAvnet();
@@ -207,7 +257,7 @@ async function build(id: SlideId, s: Start, company: () => Promise<Answer>, writ
     case "supply":
       return fromAnswer(await answer("Is supply tightening?"));
     case "performance":
-      return fromAnswer(await answer("How is Avnet's business?"));
+      return performanceFlow(avnet, avnetLabel);
     case "technology": {
       const p = s.primer!;
       const makers = p.makers.map((m) => COMPANIES.find((c) => c.slug === m)?.name).filter((x): x is string => Boolean(x));

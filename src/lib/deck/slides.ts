@@ -74,7 +74,7 @@ export function usdShort(v: number): string {
 }
 
 /** A value as a slide writes it, in its unit. */
-export function formatFigure(unit: SlideUnit, v: number | null | undefined): string {
+export function formatFigure(unit: SlideUnit, v: number | null | undefined, places?: number): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "n/a";
   switch (unit) {
     case "usd":
@@ -86,6 +86,7 @@ export function formatFigure(unit: SlideUnit, v: number | null | undefined): str
     case "eps":
       return `${v < 0 ? "−" : ""}$${Math.abs(v).toFixed(2)}`;
     case "number":
+      if (places !== undefined) return v.toFixed(places);
       return Math.abs(v) >= 100 ? String(Math.round(v)) : v.toFixed(1);
   }
 }
@@ -122,7 +123,16 @@ export interface SeriesInput {
  * twelve points so a slide stays readable.
  */
 export function seriesSlide(
-  b: SlideBase & { unit: SlideUnit; periods: string[]; series: SeriesInput[]; kind?: "column" | "line"; chartTitle?: string; lines?: string[] },
+  b: SlideBase & {
+    unit: SlideUnit;
+    periods: string[];
+    series: SeriesInput[];
+    kind?: "column" | "line";
+    chartTitle?: string;
+    lines?: string[];
+    /** Places for a plain number, on the chart and in the figures: 2 for book-to-bill. */
+    decimals?: number;
+  },
 ): CardSlide {
   const series = b.series.filter((s) => s.values.some((v) => v !== null && v !== undefined && Number.isFinite(v))).slice(0, 6);
   let idx = b.periods.map((_, i) => i).filter((i) => series.every((s) => Number.isFinite(s.values[i] as number)));
@@ -141,6 +151,7 @@ export function seriesSlide(
       ? defined({
           kind: idx.length === 1 ? ("bar" as const) : kind,
           format: b.unit,
+          decimals: b.unit === "number" ? b.decimals : undefined,
           title: cut(b.chartTitle, 120),
           series: series.map((s, k) => ({
             name: cut(s.name, 80)!,
@@ -159,7 +170,7 @@ export function seriesSlide(
     ...(cols.length
       ? {
           columns: cols.map((i) => cut(b.periods[i], 40)!),
-          facts: series.slice(0, 12).map((s) => ({ label: cut(s.name, 80)!, values: cols.map((i) => formatFigure(b.unit, s.values[i])) })),
+          facts: series.slice(0, 12).map((s) => ({ label: cut(s.name, 80)!, values: cols.map((i) => formatFigure(b.unit, s.values[i], b.decimals)) })),
         }
       : {}),
     ...linesOf(b.lines),
