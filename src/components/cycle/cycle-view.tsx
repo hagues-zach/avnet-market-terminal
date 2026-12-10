@@ -9,12 +9,63 @@ import { Panel, SourceLine } from "@/components/ui/panel";
 import { ErrorState, LoadingBlock, Skeleton } from "@/components/ui/states";
 import { CapexBars, GrowthBars, InventoryLines } from "./charts";
 import { Spark } from "./spark";
-import { changeCell, comparisonSlide, formatFigure, panelsSlide, seriesSlide, tableSlide, toneOf } from "@/lib/deck/slides";
+import { changeCell, comparisonSlide, formatFigure, panelsSlide, tableSlide, toneOf } from "@/lib/deck/slides";
+import { splitPeriod } from "@/lib/chart-view/to-preview";
 import type { PanelTone } from "@/lib/deck/outline";
 import { VIZ, chartSeriesColor } from "@/lib/colors";
 import { cn } from "@/lib/utils";
 
 const at = (points: GroupPoint[], label: string) => points.find((p) => p.label === label);
+
+/** The card's colours: the three groups' lines on the page. */
+const INVENTORY_COLORS = [VIZ.arrow, VIZ.orange, VIZ.blueLight];
+
+/**
+ * Inventory in the chain as the card draws it, each group's line named at its end, the years under
+ * the quarters, with each group's latest days and its change on a year ago along the foot (fewer is better).
+ */
+function inventorySlide(groups: { name: string; points: GroupPoint[] }[], labels: string[], latest: string) {
+  const split = labels.map((l) => splitPeriod(l));
+  const yearAgo = labels[labels.length - 5];
+  const days = (g: { points: GroupPoint[] }, l: string | undefined) => (l ? at(g.points, l)?.inventoryDays : undefined);
+  const dist = groups.find((g) => g.name === "Distributors");
+  const d = dist && days(dist, latest);
+  const was = dist && days(dist, yearAgo);
+  return panelsSlide({
+    key: "cycle:inventory-in-the-chain",
+    title: "Inventory in the chain",
+    text:
+      d !== undefined
+        ? `Distributors held a median ${Math.round(d)} days of inventory in ${latest}${was !== undefined ? `, ${Math.round(d) === Math.round(was) ? "level with" : `${Math.abs(Math.round(d - was))} days ${d > was ? "more than" : "fewer than"}`} a year ago` : ""}.`
+        : "Median days of inventory, by calendar quarter.",
+    panels: [
+      {
+        title: "Median days of inventory",
+        lines: {
+          labels: split.map((x) => x.label),
+          ...(split.every((x) => x.group) ? { groups: split.map((x) => x.group!) } : {}),
+          unit: "num",
+          series: groups.map((g, i) => ({ name: g.name, color: INVENTORY_COLORS[i], values: labels.map((l) => { const v = days(g, l); return v === undefined ? null : Math.round(v); }) })),
+          fit: true,
+          endLabels: true,
+        },
+        tiles: groups.map((g) => {
+          const now = days(g, latest);
+          const ago = days(g, yearAgo);
+          const c = now !== undefined && ago !== undefined ? changeCell(Math.round(now) - Math.round(ago), (v) => `${v} days`, true) : undefined;
+          return {
+            label: `${g.name}, ${latest}`,
+            value: now === undefined ? NA : `${Math.round(now)} days`,
+            ...(c && typeof c === "object" && "change" in c ? { change: c.change, tone: c.tone, period: "on a year ago" } : {}),
+          };
+        }),
+      },
+    ],
+    source: "SEC filings, the median company in each group",
+    period: latest,
+    hookups: ["sec"],
+  });
+}
 const growthText = (v: number | undefined) => (v === undefined ? NA : format("growth", v));
 const pts = (v: number) => `${Math.abs(v * 100).toFixed(1)} pts`;
 const days = (v: number) => `${Math.round(Math.abs(v))}d`;
@@ -172,22 +223,15 @@ export async function CycleView() {
           subtitle="Median days of inventory, by calendar quarter"
           footer={<SourceLine source="SEC filings" asOf={latest} />}
           bodyClassName="flex flex-col"
-          deck={seriesSlide({
-            key: "cycle:inventory-in-the-chain",
-            title: "Inventory in the chain",
-            text: `Median days of inventory by calendar quarter. Distributors held ${formatFigure("days", distDays)} in ${latest}.`,
-            unit: "days",
-            periods: labels,
-            series: [
-              { name: "Broad-line chips", values: labels.map((l) => at(group("manufacturer").points, l)?.inventoryDays) },
-              { name: "Distributors", values: labels.map((l) => at(dist.points, l)?.inventoryDays) },
-              { name: "Contract manufacturers", values: labels.map((l) => at(group("ems").points, l)?.inventoryDays) },
+          deck={inventorySlide(
+            [
+              { name: "Broad-line chips", points: group("manufacturer").points },
+              { name: "Distributors", points: dist.points },
+              { name: "Contract manufacturers", points: group("ems").points },
             ],
-            chartTitle: "Median inventory, days",
-            source: "SEC filings",
-            period: latest,
-            hookups: ["sec"],
-          })}
+            labels,
+            latest,
+          )}
         >
           <InventoryLines
             fill

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Presentation } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTray, type NewTrayItem } from "./tray-provider";
@@ -10,7 +10,8 @@ import { useTray, type NewTrayItem } from "./tray-provider";
 // out. `make` builds the item on click, so a page's view can be fetched only
 // when someone asks for it. Until the page has hydrated the button is disabled:
 // the server renders it before its click handler exists, and a click then does
-// nothing (seen on the Overview, whose sections stream in).
+// nothing (seen on the Overview, whose sections stream in). A section that streams in after
+// the tray has loaded renders disabled first too, so it matches the server's HTML.
 
 export function AddToDeckButton({
   itemId,
@@ -28,9 +29,14 @@ export function AddToDeckButton({
   size?: "compact" | "regular";
   className?: string;
 }) {
-  const { has, add, remove, notify, ready } = useTray();
+  const { has, add, remove, notify, ready: trayReady } = useTray();
   const [busy, setBusy] = useState(false);
-  const inDeck = has(itemId);
+  // A section that streams in hydrates after the tray has loaded; its first render must still
+  // match the server's (disabled, not in the deck), or React keeps the server's attributes.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const ready = trayReady && mounted;
+  const inDeck = ready && has(itemId);
 
   const onClick = async () => {
     if (inDeck) return remove(itemId);

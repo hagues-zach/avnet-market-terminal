@@ -15,7 +15,8 @@ import { PairLines, type PairRow, type Unit } from "./charts";
 import { PairSpark } from "./pair-spark";
 import { ScorecardTable } from "./scorecard-table";
 import { scorecardChartData } from "@/lib/chart-view/scorecard";
-import { linesSlide, panelsSlide, seriesSlide, tableSlide } from "@/lib/deck/slides";
+import { changeCell, linesSlide, panelsSlide, tableSlide } from "@/lib/deck/slides";
+import { splitPeriod } from "@/lib/chart-view/to-preview";
 import { VIZ } from "@/lib/colors";
 import { AddCardToDeck } from "@/components/deck/add-card-to-deck";
 import { SummaryAction } from "@/components/deck/summary-action";
@@ -361,6 +362,50 @@ export async function Moves() {
 
 const at = (s: MemberSeries | undefined, label: string): SeriesPoint | undefined => s?.points.find((p) => p.label === label);
 
+/**
+ * The card's two charts side by side, as the page stacks them: segment revenue and segment operating
+ * margin over the quarters, Avnet green over Arrow blue, each line named at its end, with both
+ * companies' latest figure and its change on a year ago along the foot.
+ */
+function componentsSlide(names: { avnet: string; arrow: string }, revenue: PairRow[], margin: PairRow[]) {
+  const split = revenue.map((r) => splitPeriod(r.label));
+  const axis = { labels: split.map((x) => x.label), ...(split.every((x) => x.group) ? { groups: split.map((x) => x.group!) } : {}) };
+  const pair = (rows: PairRow[]) => [
+    { name: "Arrow", color: VIZ.arrow, values: rows.map((r) => r.arrow ?? null) },
+    { name: "Avnet", color: VIZ.avnet, values: rows.map((r) => r.avnet ?? null) },
+  ];
+  const n = revenue.length - 1;
+  const latest = revenue[n].label;
+  const tiles = (rows: PairRow[], unit: "usd" | "pct") =>
+    (["avnet", "arrow"] as const).map((who) => {
+      const cur = rows[n][who];
+      const was = n >= 4 ? rows[n - 4][who] : undefined;
+      const d = cur !== undefined && was !== undefined ? (unit === "usd" ? (was > 0 ? cur / was - 1 : undefined) : cur - was) : undefined;
+      const cell = changeCell(d, (v) => (unit === "usd" ? `${(v * 100).toFixed(1)}%` : `${(v * 100).toFixed(1)} pts`));
+      return {
+        label: `${who === "avnet" ? "Avnet" : "Arrow"}, ${latest}`,
+        value: format(unit, cur),
+        ...(typeof cell === "object" && "change" in cell ? { change: cell.change, tone: cell.tone, period: "on a year ago" } : {}),
+      };
+    });
+  const a = revenue[n].avnet;
+  const b = revenue[n].arrow;
+  return panelsSlide({
+    key: "competitive:components",
+    title: "Components against components",
+    text:
+      a !== undefined && b !== undefined
+        ? `In ${latest}, ${names.avnet} took in ${format("usd", a)} against ${format("usd", b)} for ${names.arrow}, at an operating margin of ${format("pct", margin[n].avnet)} against ${format("pct", margin[n].arrow)}.`
+        : `${names.avnet} against ${names.arrow}, the like-for-like businesses.`,
+    panels: [
+      { title: "Segment revenue", lines: { ...axis, unit: "usd", series: pair(revenue), fit: true, endLabels: true }, tiles: tiles(revenue, "usd") },
+      { title: "Segment operating margin", lines: { ...axis, unit: "pct", series: pair(margin), fit: true, endLabels: true }, tiles: tiles(margin, "pct") },
+    ],
+    source: "Segment figures in 10-Q and 10-K filings",
+    period: latest,
+  });
+}
+
 /** Server component: segment history read from the filing documents. */
 export async function Components() {
   const [sa, sb] = await Promise.all([getSegmentHistory("avnet"), getSegmentHistory("arrow")]);
@@ -381,24 +426,7 @@ export async function Components() {
       bodyClassName="flex flex-col gap-4"
       deck={
         latest
-          ? seriesSlide({
-              key: "competitive:components",
-              title: "Components against components",
-              text: `${names.avnet} against ${names.arrow}, the like-for-like businesses.`,
-              unit: "usd",
-              kind: "line",
-              periods: labels,
-              series: [
-                { name: names.avnet, values: rows((p) => p?.revenue).map((r) => r.avnet) },
-                { name: names.arrow, values: rows((p) => p?.revenue).map((r) => r.arrow) },
-              ],
-              chartTitle: "Segment revenue, $",
-              lines: [
-                `Segment operating margin, ${latest}: Avnet ${format("pct", at(compA, latest)?.operatingMargin)}, Arrow ${format("pct", at(compB, latest)?.operatingMargin)}`,
-              ],
-              source: "Segment figures in 10-Q and 10-K filings",
-              period: latest,
-            })
+          ? componentsSlide(names, rows((p) => p?.revenue), rows((p) => p?.operatingMargin))
           : null
       }
     >

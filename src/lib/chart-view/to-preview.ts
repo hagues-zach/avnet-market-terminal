@@ -78,6 +78,11 @@ export function splitPeriod(p: string): { label: string; group?: string } {
   if (fy) return { label: fy[2], group: fy[1] };
   const cal = /^([QH]\d)\s+(\d{4})$/.exec(p);
   if (cal) return { label: cal[1], group: cal[2] };
+  // "2026 Q3", the cycle's calendar quarters, and "CY26 Q3", the segment history's.
+  const year = /^(\d{4})\s+([QH]\d)$/.exec(p);
+  if (year) return { label: year[2], group: year[1] };
+  const cy = /^CY(\d\d)\s+([QH]\d)$/.exec(p);
+  if (cy) return { label: cy[2], group: `20${cy[1]}` };
   return { label: p };
 }
 

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { VIZ } from "@/lib/colors";
 import { COMPANIES, type CompanyEarnings, type Quarter } from "@/lib/data/live/earnings-model";
 import { EARNINGS_SECTIONS, earningsChartData } from "./earnings";
+import { splitPeriod } from "./to-preview";
 import { describeChange, describeSeries, formatAxis, formatValue, seriesColor, tabHasData } from "./model";
 
 // Colours: green only ever means Avnet, and Arrow's own measures skip Arrow's blue.
@@ -72,5 +73,12 @@ assert.ok(tabHasData(income, income.tabs[0]));
 assert.ok(!tabHasData(income, income.tabs.find((t) => t.id === "opex")!));
 assert.match(income.takeaways.revenue!, /^Revenue was \$5\.90B in FY27 Q2, up 7\.3% on a year ago\. It has risen seven quarters running\.$/);
 assert.equal(earningsChartData(earnings, "working").takeaways.days, "Inventory days was 91 days in FY27 Q2, down 4 days on a year ago. It has fallen seven quarters running.");
+
+// Periods split into the quarter and its year, fiscal or calendar, so a slide labels the year once.
+assert.deepEqual(splitPeriod("FY27 Q2"), { label: "Q2", group: "FY27" });
+assert.deepEqual(splitPeriod("Q3 2026"), { label: "Q3", group: "2026" });
+assert.deepEqual(splitPeriod("2026 Q3"), { label: "Q3", group: "2026" });
+assert.deepEqual(splitPeriod("CY26 Q3"), { label: "Q3", group: "2026" });
+assert.deepEqual(splitPeriod("Nov 5"), { label: "Nov 5" });
 
 console.log("chart-view: ok");

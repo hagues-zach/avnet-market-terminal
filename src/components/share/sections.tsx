@@ -16,7 +16,9 @@ import { HookupMarker } from "@/components/ui/hookup-marker";
 import { EmptyState, ErrorState, LoadingBlock, Skeleton } from "@/components/ui/states";
 import { ShareBreakdown } from "./breakdown";
 import { LabelledLines } from "./line-chart";
-import { panelsSlide, seriesSlide } from "@/lib/deck/slides";
+import { panelsSlide } from "@/lib/deck/slides";
+import { splitPeriod } from "@/lib/chart-view/to-preview";
+import { VALUE } from "@/lib/earnings/trend-views";
 
 // Avnet's own share figures are MOCK until billings and the code map are hooked
 // up. The Avnet against Arrow and growth comparisons are live SEC data, kept in
@@ -292,6 +294,109 @@ export function PeerKpisFallback() {
   );
 }
 
+const calAxis = (labels: string[]) => {
+  const split = labels.map((l) => splitPeriod(l));
+  return { labels: split.map((x) => x.label), ...(split.every((x) => x.group) ? { groups: split.map((x) => x.group!) } : {}) };
+};
+const signedPts = (v: number) => `${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${pts(v)}`;
+
+/**
+ * Avnet's part of the pair's revenue as the card draws it, Avnet green over Arrow blue with each line
+ * named at its end, beside the latest share, its move over the quarters shown and both revenues.
+ */
+function arrowSlide(share: ReturnType<typeof peerShare>) {
+  const first = share[0];
+  const last = share[share.length - 1];
+  const move = last.avnet - first.avnet;
+  const low = share.reduce((m, p) => (p.avnet < m.avnet ? p : m));
+  return panelsSlide({
+    key: "share:avnet-against-arrow",
+    title: "Avnet's part of Avnet and Arrow's combined revenue",
+    trayTitle: "Avnet against Arrow, share of combined revenue",
+    text: `Avnet's part is ${pct1(last.avnet)} in ${shortQuarter(last.label)}, ${move >= 0 ? "up" : "down"} ${pts(move)} over ${share.length} quarters.`,
+    panels: [
+      {
+        width: 1.8,
+        title: "Share of combined revenue",
+        lines: {
+          ...calAxis(share.map((p) => p.label)),
+          unit: "pct",
+          series: [
+            { name: "Arrow", color: VIZ.arrow, values: share.map((p) => p.arrow) },
+            { name: "Avnet", color: VIZ.avnet, values: share.map((p) => p.avnet) },
+          ],
+          fit: true,
+          dots: true,
+          endLabels: true,
+        },
+      },
+      {
+        kicker: `Avnet's part, ${shortQuarter(last.label)}`,
+        figure: {
+          value: pct1(last.avnet),
+          note: "Of the two companies' revenue",
+          change: signedPts(move),
+          tone: move > 0 ? "good" : move < 0 ? "bad" : "neutral",
+          period: `since ${shortQuarter(first.label)}`,
+        },
+        metrics: [
+          { label: `Avnet revenue, ${shortQuarter(last.label)}`, value: VALUE.usd(last.avnetRevenue) },
+          { label: `Arrow revenue, ${shortQuarter(last.label)}`, value: VALUE.usd(last.arrowRevenue) },
+          { label: "Low point", value: `${pct1(low.avnet)} in ${shortQuarter(low.label)}` },
+        ],
+      },
+    ],
+    source: "10-Q and 10-K revenue",
+    period: fullQuarter(last.label),
+  });
+}
+
+/**
+ * Avnet's growth against the makers it sells, the makers grey, beside the latest gap in points,
+ * both growth rates and how many of the quarters Avnet grew faster.
+ */
+function growthSlide(points: ReturnType<typeof growthAgainstMakers>) {
+  const gap = latestGap(points);
+  const both = points.filter((p) => p.avnet !== undefined && p.makers !== undefined);
+  const ahead = both.filter((p) => p.avnet! > p.makers!).length;
+  const growth = (v: number) => `${v >= 0 ? "+" : "\u2212"}${Math.abs(v * 100).toFixed(1)}%`;
+  return panelsSlide({
+    key: "share:growth-against-makers",
+    title: "Avnet's growth against the component makers",
+    text: gap ? `Avnet ${gap.gap >= 0 ? "grew faster than" : "grew slower than"} the makers it sells by ${pts(gap.gap)} in ${shortQuarter(gap.label)}.` : undefined,
+    panels: [
+      {
+        width: 1.8,
+        title: "Revenue growth on a year ago",
+        lines: {
+          ...calAxis(points.map((p) => p.label)),
+          unit: "pct",
+          series: [
+            { name: "Makers", color: VIZ.benchmark, values: points.map((p) => p.makers ?? null) },
+            { name: "Avnet", color: VIZ.avnet, values: points.map((p) => p.avnet ?? null) },
+          ],
+          dots: true,
+          endLabels: true,
+        },
+      },
+      gap
+        ? {
+            kicker: `The gap, ${shortQuarter(gap.label)}`,
+            figure: { value: signedPts(gap.gap), note: "Avnet's growth less the makers'" },
+            metrics: [
+              { label: "Avnet growth", value: growth(gap.avnet) },
+              { label: `Makers' growth (${MAKERS} companies)`, value: growth(gap.makers) },
+              { label: "Quarters Avnet grew faster", value: `${ahead} of ${both.length}` },
+            ],
+            foot: ["Makers' growth is their combined revenue for the companies present in both years."],
+          }
+        : { kicker: "The gap", figure: { value: "n/a", note: "Not enough reported quarters yet" } },
+    ],
+    source: `Avnet and ${MAKERS} component makers' reported revenue`,
+    period: gap ? fullQuarter(gap.label) : undefined,
+  });
+}
+
 export async function ArrowCard() {
   const [avnet, arrow] = await Promise.all([avnetData(), arrowData()]);
   const share = peerShare(avnet, arrow);
@@ -316,22 +421,7 @@ export async function ArrowCard() {
     actions={<DataChip status="live" label="SEC EDGAR" />}
     deck={
       share.length > 1
-        ? seriesSlide({
-            key: "share:avnet-against-arrow",
-            title: "Avnet's part of Avnet and Arrow's combined revenue",
-            trayTitle: "Avnet against Arrow, share of combined revenue",
-            text: last ? `Avnet's part is ${(last.avnet * 100).toFixed(1)}%, ${move >= 0 ? "up" : "down"} ${pts(move)} over ${share.length} quarters.` : undefined,
-            unit: "pct",
-            kind: "line",
-            periods: share.map((p) => shortQuarter(p.label)),
-            series: [
-              { name: "Avnet", values: share.map((p) => p.avnet) },
-              { name: "Arrow", values: share.map((p) => p.arrow) },
-            ],
-            chartTitle: "Share of combined revenue, %",
-            source: "10-Q and 10-K revenue",
-            period: last ? fullQuarter(last.label) : undefined,
-          })
+        ? arrowSlide(share)
         : null
     }
     footer={
@@ -384,21 +474,7 @@ export async function GrowthCard() {
     footer={<SourceLine source={`Avnet and ${MAKERS} component makers' reported revenue`} asOf={gap ? fullQuarter(gap.label) : undefined} />}
     deck={
       points.some((p) => p.avnet !== undefined)
-        ? seriesSlide({
-            key: "share:growth-against-makers",
-            title: "Avnet's growth against the component makers",
-            text: gap ? `Avnet ${gap.gap >= 0 ? "grew faster than" : "grew slower than"} the makers it sells by ${pts(gap.gap)} in ${shortQuarter(gap.label)}.` : undefined,
-            unit: "pct",
-            kind: "line",
-            periods: points.map((p) => shortQuarter(p.label)),
-            series: [
-              { name: "Avnet", values: points.map((p) => p.avnet) },
-              { name: "Component makers", color: VIZ.benchmark, values: points.map((p) => p.makers) },
-            ],
-            chartTitle: "Revenue growth on a year ago, %",
-            source: `Avnet and ${MAKERS} component makers' reported revenue`,
-            period: gap ? fullQuarter(gap.label) : undefined,
-          })
+        ? growthSlide(points)
         : null
     }
     >
