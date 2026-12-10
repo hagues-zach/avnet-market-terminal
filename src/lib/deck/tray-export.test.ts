@@ -96,10 +96,12 @@ const dir = mkdtempSync(path.join(tmpdir(), "tray-test-"));
   assert.match(text(read(parts[1])), /Margins recovered, but Arrow still leads/);
   assert.ok(!text(read(parts[1])).includes("Mock data"));
   assert.match(text(read(parts[2])), /Mock data/, "the mock slide says so");
-  const charts = list.filter((p) => /^ppt\/charts\/chart\d+\.xml$/.test(p)).map(read);
-  assert.equal(charts.length, 1, "a native chart for the chart view");
-  assert.match(charts[0], /41C363/, "Avnet in Avnet Green");
-  assert.match(charts[0], /<c:v>Arrow<\/c:v>/);
+  // The chart view is drawn as the view draws it (its panes, key and table), not as a native chart.
+  const charts = list.filter((p) => /^ppt\/charts\/chart\d+\.xml$/.test(p));
+  assert.equal(charts.length, 0, "no native chart for the chart view");
+  assert.match(read(parts[1]), /41C363/, "Avnet in Avnet Green");
+  assert.match(text(read(parts[1])), /GROSS MARGIN/, "the pane's heading");
+  assert.match(text(read(parts[1])), /Arrow/, "the key and the table name each series");
   console.log("tray-export.test.ts: ok");
 })()
   .catch((e) => {

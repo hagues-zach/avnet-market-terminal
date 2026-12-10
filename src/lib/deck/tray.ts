@@ -27,6 +27,7 @@ const text = (max: number) => z.string().max(max);
 const ChartSchema = z.object({
   kind: z.enum(["bar", "column", "line"]),
   format: z.enum(["usd", "pct", "days", "eps", "number"]),
+  decimals: z.number().int().min(0).max(3).optional(),
   title: text(120).optional(),
   series: z
     .array(
@@ -62,10 +63,57 @@ const PanelRowSchema = z.object({
 const ScatterAxisSchema = z.object({ label: text(60), format: z.enum(["pct", "growth"]), min: z.number(), max: z.number() });
 const PanelCellSchema = z.union([
   text(40),
-  z.object({ text: text(40), bold: z.boolean().optional(), muted: z.boolean().optional(), marker: Hex.optional() }),
+  z.object({
+    text: text(40),
+    bold: z.boolean().optional(),
+    muted: z.boolean().optional(),
+    marker: Hex.optional(),
+    bar: z.object({ share: z.number().min(0).max(1), color: Hex, track: z.boolean().optional(), start: z.boolean().optional() }).optional(),
+    fill: Hex.optional(),
+    light: z.boolean().optional(),
+    change: text(40).optional(),
+    tone: Tone.optional(),
+  }),
   z.object({ change: text(40), tone: Tone.optional(), period: text(20).optional() }),
-  z.object({ spark: z.array(z.number().nullable()).max(16), color: Hex.optional() }),
+  z.object({ spark: z.array(z.number().nullable()).max(48), color: Hex.optional(), line: z.boolean().optional() }),
 ]);
+
+/** Columns or lines over periods (Panel.columns, Panel.lines). */
+const ChartSpecSchema = z.object({
+  labels: z.array(text(20)).max(48),
+  series: z
+    .array(z.object({ name: text(80), color: Hex, values: z.array(z.number().nullable()).max(48), dashed: z.boolean().optional(), mark: z.enum(["bar", "line"]).optional() }))
+    .min(1)
+    .max(6),
+  stacked: z.boolean().optional(),
+  forecast: z.array(z.boolean()).max(48).optional(),
+  totals: z.boolean().optional(),
+  legend: z.boolean().optional(),
+  unit: z.enum(["usd", "pct", "num", "eps"]).optional(),
+  heading: text(80).optional(),
+  dots: z.boolean().optional(),
+  bare: z.boolean().optional(),
+  weight: z.number().min(0.1).max(10).optional(),
+  labelLast: z.union([z.boolean(), text(20)]).optional(),
+  fit: z.boolean().optional(),
+  endLabels: z.boolean().optional(),
+  sublabels: z.array(text(20)).max(48).optional(),
+  groups: z.array(text(12)).max(48).optional(),
+  rows: z
+    .array(
+      z.object({
+        label: text(40),
+        color: Hex.optional(),
+        mark: z.enum(["bar", "line", "dashed"]).optional(),
+        cells: z.array(z.union([text(20), z.object({ change: text(20), tone: Tone.optional() })])).max(12),
+      }),
+    )
+    .max(8)
+    .optional(),
+  rowsTitle: text(60).optional(),
+  rowsHead: z.array(text(20)).max(12).optional(),
+  strongLast: z.boolean().optional(),
+});
 
 export const PreviewSchema = z.object({
   headline: text(240),
@@ -83,7 +131,18 @@ export const PreviewSchema = z.object({
         tag: text(40).optional(),
         tagMock: z.boolean().optional(),
         detail: text(200).optional(),
-        figure: z.object({ value: text(40), note: text(200).optional(), change: text(40).optional(), tone: Tone.optional(), period: text(40).optional() }).optional(),
+        figure: z
+          .object({
+            value: text(40),
+            note: text(200).optional(),
+            change: text(40).optional(),
+            tone: Tone.optional(),
+            period: text(40).optional(),
+            beside: text(80).optional(),
+            caption: text(300).optional(),
+          })
+          .optional(),
+        foot: z.array(text(160)).max(3).optional(),
         metrics: z
           .array(z.object({ label: text(60), value: text(40), change: text(60).optional(), tone: Tone.optional(), period: text(40).optional(), large: z.boolean().optional() }))
           .max(5)
@@ -99,8 +158,23 @@ export const PreviewSchema = z.object({
         rowRules: z.boolean().optional(),
         table: z
           .object({
-            columns: z.array(text(40)).max(8),
-            rows: z.array(z.object({ label: text(80), marker: Hex.optional(), cells: z.array(PanelCellSchema).max(7) })).max(16),
+            columns: z.array(text(40)).max(10),
+            rows: z
+              .array(
+                z.object({
+                  label: text(80),
+                  detail: text(120).optional(),
+                  marker: Hex.optional(),
+                  highlight: z.boolean().optional(),
+                  chip: text(12).optional(),
+                  strong: z.boolean().optional(),
+                  indent: z.boolean().optional(),
+                  cells: z.array(PanelCellSchema).max(9),
+                }),
+              )
+              .max(16),
+            align: z.array(z.enum(["left", "right"])).max(10).optional(),
+            widths: z.array(z.number().min(0.1).max(10)).max(10).optional(),
           })
           .optional(),
         bars: z.object({ labels: z.array(text(20)).max(12), values: z.array(z.number().nullable()).max(12), valueLabels: z.array(text(20)).max(12).optional(), color: Hex, forecast: z.array(z.boolean()).max(12).optional() }).optional(),
@@ -109,12 +183,38 @@ export const PreviewSchema = z.object({
           .object({
             x: ScatterAxisSchema,
             y: ScatterAxisSchema,
-            points: z.array(z.object({ x: z.number(), y: z.number(), color: Hex, strong: z.boolean().optional(), label: text(40).optional() })).max(150),
+            points: z.array(z.object({ x: z.number(), y: z.number(), color: Hex, strong: z.boolean().optional(), label: text(40).optional(), tag: text(3).optional() })).max(150),
             medians: z.object({ x: z.number().optional(), y: z.number().optional() }).optional(),
             note: text(120).optional(),
           })
           .optional(),
         spark: z.object({ label: text(60), values: z.array(z.number()).max(16), color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional() }).optional(),
+        width: z.number().min(0.25).max(4).optional(),
+        columns: ChartSpecSchema.optional(),
+        lines: ChartSpecSchema.extend({ title: text(80).optional(), detail: text(200).optional() }).optional(),
+        donut: z
+          .object({
+            slices: z.array(z.object({ name: text(80), value: z.number().min(0), color: Hex, figure: text(20).optional() })).min(1).max(8),
+            center: z.object({ value: text(20), label: text(30).optional() }).optional(),
+            keyBelow: z.boolean().optional(),
+          })
+          .optional(),
+        tiles: z
+          .array(
+            z.object({
+              label: text(60),
+              value: text(30),
+              change: text(40).optional(),
+              tone: Tone.optional(),
+              period: text(30).optional(),
+              note: text(80).optional(),
+              mark: text(3).optional(),
+              muted: z.boolean().optional(),
+              spark: z.object({ values: z.array(z.number().nullable()).max(16), lo: z.number(), hi: z.number() }).optional(),
+            }),
+          )
+          .max(8)
+          .optional(),
       }),
     )
     .max(6)

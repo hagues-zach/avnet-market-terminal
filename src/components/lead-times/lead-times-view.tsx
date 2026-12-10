@@ -15,7 +15,8 @@ import { Panel, SourceLine } from "@/components/ui/panel";
 import { ErrorState, LoadingBlock } from "@/components/ui/states";
 import { SignalLines, type Format, type Row } from "@/components/signals/charts";
 import { StoryList, type StoryRow } from "./story-list";
-import { seriesSlide, tableSlide } from "@/lib/deck/slides";
+import { panelsSlide, tableSlide, type CardSlide } from "@/lib/deck/slides";
+import { AddCardToDeck } from "@/components/deck/add-card-to-deck";
 
 /** A segment's read in words, for the slide. */
 const VERDICT_WORDS: Record<SegmentVerdict, string> = { longer: "Getting longer", easing: "Easing", mixed: "Mixed", thin: "Too few stories", quiet: "Quiet" };
@@ -134,6 +135,48 @@ function yearText(ind: LeadIndicator): string | null {
   return ind.unit === "usd-millions" ? `${signed(c * 100, 1)}% on a year ago` : `${signed(c, ind.unit === "sd" ? 2 : 1)} on a year ago`;
 }
 
+/**
+ * The Supply pressure section as one slide: the three cards side by side as the page sets them, each
+ * with its figure and year-ago change, how to read it, its line labelled "Latest" at its end, and its
+ * source and date along its foot.
+ */
+function supplyPressureSlide(indicators: LeadIndicator[]): CardSlide | null {
+  const shown = indicators.filter((ind) => ind.points.length > 1);
+  if (!shown.length) return null;
+  const latestMonth = shown.map((ind) => ind.points[ind.points.length - 1].date).sort().at(-1)!;
+  return panelsSlide({
+    key: "lead-times:supply-pressure",
+    title: "Supply pressure",
+    // A rise in each of the three means more pressure: a higher index, slower deliveries, a bigger backlog.
+    text: (() => {
+      const read = shown.filter((ind) => yearAgo(ind) !== undefined);
+      const up = read.filter((ind) => yearAgo(ind)! > 0).length;
+      if (!read.length) return "Three public measures of supply pressure.";
+      const words = ["no", "one", "two", "three"];
+      return up === read.length
+        ? `All ${words[read.length] ?? read.length} measures show more supply pressure than a year ago.`
+        : `${(words[up] ?? String(up)).replace(/^./, (c) => c.toUpperCase())} of ${words[read.length] ?? read.length} measures show more supply pressure than a year ago.`;
+    })(),
+    source: shown.map((ind) => ind.source).join("; "),
+    period: monthYear(latestMonth),
+    panels: shown.map((ind) => {
+      const usd = ind.unit === "usd-millions";
+      return {
+        title: ind.label,
+        detail: ind.detail,
+        figure: { value: latestText(ind), ...(yearText(ind) ? { beside: yearText(ind)! } : {}), caption: ind.reading },
+        lines: {
+          labels: ind.points.map((p) => shortMonth(p.date)),
+          series: [{ name: "Latest", color: VIZ.arrow, values: ind.points.map((p) => (usd ? p.value * 1e6 : p.value)) }],
+          unit: usd ? ("usd" as const) : ("num" as const),
+          endLabels: true,
+        },
+        foot: [`Source: ${ind.source}`, `As of ${monthYear(ind.points[ind.points.length - 1].date)}`],
+      };
+    }),
+  });
+}
+
 function IndicatorPanel({ ind }: { ind: LeadIndicator }) {
   const last = ind.points[ind.points.length - 1];
   const rows: Row[] = ind.points.map((p) => ({ label: shortMonth(p.date), v: p.value }));
@@ -143,22 +186,8 @@ function IndicatorPanel({ ind }: { ind: LeadIndicator }) {
       title={ind.label}
       subtitle={ind.detail}
       className="min-w-0"
-      deck={
-        rows.length > 1
-          ? seriesSlide({
-              key: `lead-times:${ind.key}`,
-              title: ind.label,
-              text: `${ind.reading}${year ? ` Latest ${latestText(ind)}, ${year}.` : ""}`,
-              unit: ind.unit === "usd-millions" ? "usd" : "number",
-              kind: "line",
-              periods: rows.map((r) => String(r.label)),
-              series: [{ name: ind.label, color: VIZ.arrow, values: ind.points.map((p) => (ind.unit === "usd-millions" ? p.value * 1e6 : p.value)) }],
-              chartTitle: ind.detail,
-              source: ind.source,
-              period: last ? monthYear(last.date) : undefined,
-            })
-          : null
-      }
+      // The section adds all three cards as one slide (supplyPressureSlide), so the card has no button of its own.
+      deck={null}
       footer={
         <SourceLine source={ind.source} asOf={last ? monthYear(last.date) : undefined}>
           <a href={ind.sourceUrl} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-ink underline-offset-2 hover:underline">
@@ -207,6 +236,7 @@ function Reports({ reports }: { reports: PublishedReport[] }) {
 export async function LeadTimesView() {
   const data = await getLeadTimes();
   const { stories, segments, indicators, reports, sources } = data;
+  const pressureSlide = supplyPressureSlide(indicators);
 
   if (!sources.some((s) => s.ok)) {
     return (
@@ -266,9 +296,16 @@ export async function LeadTimesView() {
 
       {indicators.length > 0 && (
         <section aria-labelledby="pressure-title" className="space-y-3">
-          <h2 id="pressure-title" className="font-display text-section-title text-ink">
-            Supply pressure
-          </h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="pressure-title" className="font-display text-section-title text-ink">
+              Supply pressure
+            </h2>
+            {pressureSlide && (
+              <div className="print:hidden">
+                <AddCardToDeck title="Supply pressure" deck={pressureSlide} />
+              </div>
+            )}
+          </div>
           <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
             {indicators.map((ind) => (
               <IndicatorPanel key={ind.key} ind={ind} />

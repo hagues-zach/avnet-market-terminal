@@ -13,6 +13,7 @@ import { Panel } from "@/components/ui/panel";
 import { LoadingBlock } from "@/components/ui/states";
 import { NA, format, longDate } from "@/components/earnings/format";
 import { cn } from "@/lib/utils";
+import { VIZ } from "@/lib/colors";
 
 // Rendered per request; the underlying filings are cached.
 export const dynamic = "force-dynamic";
@@ -41,18 +42,42 @@ async function Directory({ role }: { role: Role | "all" }) {
       deck={tableSlide({
         key: `network:companies-${role}`,
         title: role === "all" ? "The companies around Avnet" : `${ROLE_LABELS[role]} around Avnet`,
-        text: `${shown.length + unlisted.length} companies, largest first; the slide shows the largest sixteen, each on its most recent reported period.`,
-        columns: ["Company", "Relationship", "Period", "Revenue", "Growth YoY"],
-        rows: shown.map((r) => ({
-          label: r.company.name,
-          values: [
-            ROLE_SINGULAR[roleOf(r.company)],
-            r.latest?.fiscalLabel ?? NA,
-            r.latest?.values.revenue === undefined ? NA : format("usd", r.latest.values.revenue),
-            r.latest?.values.revenueYoY === undefined ? NA : format("growth", r.latest.values.revenueYoY),
-          ],
-        })),
-        source: "SEC filings, GAAP as reported",
+        text: `${shown.length + unlisted.length} companies, largest first, each on its most recent reported period${shown.length > 16 ? "; the slide shows the first sixteen" : ""}.`,
+        // The card's table as the page sets it: the same columns, Avnet's row on the selected band, Beta beside a non-US filer.
+        columns: ["Company", "Relationship", "Group", "Revenue", "Growth YoY", "Op margin", "Next earnings (est.)"],
+        align: ["left", "left", "left", "right", "right", "right", "left"],
+        widths: [2.3, 1.15, 1.45, 1.0, 1.0, 0.95, 1.4],
+        rows: [
+          ...shown.map(({ company: c, latest: q }) => {
+            const e = next.get(c.slug);
+            const figure = (m: "revenue" | "revenueYoY" | "operatingMargin", kind: "usd" | "growth" | "pct") => format(kind, comparableValue(c, m, q?.values[m]));
+            return {
+              label: c.name,
+              ...(c.slug === "avnet" ? { marker: VIZ.avnet, highlight: true } : {}),
+              ...(!isUsFiler(c) ? { chip: "Beta" } : {}),
+              values: [
+                { text: ROLE_LABELS[roleOf(c)].replace(/s$/, ""), muted: true },
+                { text: COHORT_LABELS[c.cohort], muted: true },
+                figure("revenue", "usd"),
+                figure("revenueYoY", "growth"),
+                figure("operatingMargin", "pct"),
+                { text: e ? `${longDate(e.date)}${e.status === "due" ? ", due" : ""}` : NA, muted: true },
+              ],
+            };
+          }),
+          ...unlisted.map((c) => ({
+            label: c.name,
+            values: [
+              { text: "Competitor", muted: true },
+              { text: `Private${c.ownerSlug ? `, owned by ${c.owner}` : ""}`, muted: true },
+              { text: NA, muted: true },
+              { text: NA, muted: true },
+              { text: NA, muted: true },
+              { text: NA, muted: true },
+            ],
+          })),
+        ],
+        source: "SEC filings, GAAP as reported; earnings dates estimated",
       })}
     >
       <div className="overflow-x-auto" role="region" aria-label="Companies" tabIndex={0}>

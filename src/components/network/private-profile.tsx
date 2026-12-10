@@ -8,7 +8,8 @@ import { Panel, SourceLine } from "@/components/ui/panel";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { EmptyState } from "@/components/ui/states";
 import { format, longDate } from "@/components/earnings/format";
-import { figuresSlide, tableSlide } from "@/lib/deck/slides";
+import { figuresSlide } from "@/lib/deck/slides";
+import { privateOverviewSlide } from "@/lib/network/profile-slides";
 
 // A competitor with no public filings: what is known about it from published
 // rankings and its line card, in place of the earnings-driven sections.
@@ -23,17 +24,7 @@ export function PrivateOverview({ company }: { company: PrivateCompany }) {
       title="Overview"
       subtitle={company.summary}
       footer={sales ? <SourceLine source={sales.source} /> : <SourceLine source="No public filings" />}
-      deck={figuresSlide({
-        key: `profile:${company.slug}:overview`,
-        title: company.name,
-        text: company.summary,
-        figures: sales ? [{ label: `${sales.year} sales, worldwide`, value: format("usd", sales.value) }] : [],
-        lines: [
-          sales ? `A published estimate, not a filing${sales.note ? `: ${sales.note}` : ""}` : `${company.name} doesn't publish its sales`,
-          `Owner: ${company.owner}. Headquarters: ${company.hq}`,
-        ],
-        source: sales?.source ?? "No public filings",
-      })}
+      deck={privateOverviewSlide(company)}
     >
       {sales ? (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -76,18 +67,7 @@ export function PrivateKeyFacts({ company }: { company: PrivateCompany }) {
   return (
     <Panel
       title="Key facts"
-      deck={tableSlide({
-        key: `profile:${company.slug}:key-facts`,
-        title: `${company.name}: key facts`,
-        columns: [],
-        rows: [
-          { label: "Owner", values: [company.owner] },
-          { label: "Headquarters", values: [company.hq] },
-          { label: "Filings", values: ["None; private"] },
-          { label: "Role", values: ["Competitor"] },
-        ],
-        source: "Published rankings",
-      })}
+      deck={null}
     >
       <dl className="divide-y divide-hairline">
         {rows.map((r) => (

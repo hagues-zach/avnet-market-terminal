@@ -10,7 +10,7 @@ import { VIZ } from "@/lib/colors";
 import { Delta } from "@/components/ui/delta";
 import { Panel, SourceLine } from "@/components/ui/panel";
 import { Segmented } from "@/components/ui/tabs";
-import { tableSlide } from "@/lib/deck/slides";
+import { panelsSlide, type CardSlide } from "@/lib/deck/slides";
 
 export interface ShareRow {
   name: string;
@@ -57,6 +57,75 @@ const VIEWS: Record<View, { label: string; title: string; subtitle: string; name
 
 const pts = (v: number) => `${Math.abs(v * 100).toFixed(1)} pts`;
 const trendId = (view: View, name: string) => `share-trend-${view}-${name.replace(/[^\w-]+/g, "-")}`;
+
+const money = (b: number) => `$${b.toFixed(b < 10 ? 1 : 0)}B`;
+/** A change in points, signed; one that rounds to nothing reads flat, with no arrow. */
+const signedPts = (v: number) => (Math.abs(v) < 0.0005 ? "0.0 pts" : `${v >= 0 ? "+" : "−"}${pts(v)}`);
+const toneOfPts = (v: number) => (Math.abs(v) < 0.0005 ? "neutral" : v > 0 ? "good" : "bad") as "good" | "bad" | "neutral";
+
+/**
+ * The breakdown as a slide, drawn as the page draws its table: share as an Avnet bar, its
+ * last eight quarters as a line and the change with its arrow, largest market first. Beside it,
+ * what the table adds up to: Avnet's share of the whole (without a change: the share over time
+ * slide gives that from the trend), and where it gained and lost most.
+ */
+function breakdownSlide(view: View, list: ShareRow[]): CardSlide {
+  const v = VIEWS[view];
+  const sorted = [...list].sort((a, b) => b.tam - a.tam);
+  const max = Math.max(...sorted.map((r) => r.share));
+  const market = sorted.reduce((a, r) => a + r.tam, 0);
+  const billings = sorted.reduce((a, r) => a + r.tam * r.share, 0);
+  const byChange = [...sorted].sort((a, b) => b.shareChange - a.shareChange);
+  const up = byChange[0];
+  const down = byChange[byChange.length - 1];
+  const low = sorted.filter((r) => r.confidence === "Low").length;
+  const noun = { segment: "segments", supplier: "suppliers", region: "regions" }[view];
+  const whole = { segment: "of the mapped market", supplier: "of these suppliers' revenue", region: "of these regions' market" }[view];
+  const hasHistory = sorted.some((r) => (r.history?.length ?? 0) > 1);
+  return panelsSlide({
+    key: `share:${view}`,
+    title: v.title,
+    text:
+      up.shareChange > 0 && down.shareChange < 0
+        ? `Avnet gained most in ${up.name} (${signedPts(up.shareChange)}) and lost most in ${down.name} (${signedPts(down.shareChange)}) on a year ago.`
+        : v.subtitle,
+    panels: [
+      {
+        width: 2.3,
+        table: {
+          columns: [v.name, v.size, "Avnet share", ...(hasHistory ? ["8 quarters"] : []), "Change YoY", "Confidence"],
+          rows: sorted.map((r) => ({
+            label: r.name,
+            cells: [
+              money(r.tam),
+              { text: `${(r.share * 100).toFixed(1)}%`, bar: { share: r.share / max, color: VIZ.avnet } },
+              ...(hasHistory ? [r.history && r.history.length > 1 ? { spark: r.history, color: VIZ.avnet, line: true } : ""] : []),
+              { change: signedPts(r.shareChange), tone: toneOfPts(r.shareChange) },
+              { text: r.confidence, muted: r.confidence !== "High" },
+            ],
+          })),
+          widths: hasHistory ? [2.7, 1, 1.6, 1.3, 1.1, 1] : [2.7, 1, 1.6, 1.1, 1],
+        },
+      },
+      {
+        kicker: `Across the ${list.length} ${noun}`,
+        figure: {
+          value: `${((billings / market) * 100).toFixed(1)}%`,
+          note: `Avnet share ${whole}`,
+        },
+        foot: [`${v.subtitle.replace(/\. Names withheld in mock$/, "")}.`],
+        metrics: [
+          { label: "Avnet billings in them", value: money(billings), change: `of ${money(market)}`, tone: "plain" as const },
+          { label: "Gained most", value: up.name, change: signedPts(up.shareChange), tone: toneOfPts(up.shareChange) },
+          { label: "Lost most", value: down.name, change: signedPts(down.shareChange), tone: toneOfPts(down.shareChange) },
+          ...(low ? [{ label: "Low mapping confidence", value: `${low} of ${list.length}` }] : []),
+        ],
+      },
+    ],
+    source: v.source + (view === "supplier" ? "; names withheld in mock" : ""),
+    hookups: v.hookups,
+  });
+}
 
 /**
  * The page's core table: one breakdown at a time, share drawn as a trackless
@@ -157,20 +226,7 @@ export function ShareBreakdown({
         />
       }
       footer={<SourceLine source={v.source}>{footerLink}</SourceLine>}
-      deck={tableSlide({
-        key: `share:${view}`,
-        title: v.title,
-        text: v.subtitle,
-        columns: [v.name, v.size, "Avnet share", "Change YoY", "Mapping confidence"],
-        rows: [...rows[view]]
-          .sort((a, b) => b.tam - a.tam)
-          .map((r) => ({
-            label: r.name,
-            values: [`$${r.tam.toFixed(r.tam < 10 ? 1 : 0)}B`, `${(r.share * 100).toFixed(1)}%`, `${r.shareChange >= 0 ? "+" : "−"}${pts(r.shareChange)}`, r.confidence],
-          })),
-        source: v.source,
-        hookups: v.hookups,
-      })}
+      deck={breakdownSlide(view, rows[view])}
     >
       <DataTable
         key={view}

@@ -2,10 +2,12 @@ import { cache } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { CHIP_MAKERS, getCycle } from "@/lib/data/live/cycle";
-import { ENDMARKET_LABEL, PRODUCT_LABEL, REGION_LABEL, type TamSummary } from "@/lib/data/types";
+import { ENDMARKET_LABEL, PRODUCT_LABEL, REGION_LABEL, type EndMarket, type TamSummary } from "@/lib/data/types";
 import { formatUsdMillions } from "@/lib/format";
-import { VIZ } from "@/lib/colors";
+import { VIZ, chartSeriesColor } from "@/lib/colors";
+import { endMarketTrend, FORECAST_YEARS, regionTrend, TREND_FROM, type TrendYear } from "@/lib/overview/trends";
 import { categoryRows } from "@/lib/tam/categories";
+import { forecastQuarters, type QuarterCheck } from "@/lib/tam/forecast-quarters";
 import { fullQuarter, shortQuarter } from "@/lib/share/peers";
 import { Panel, SourceLine } from "@/components/ui/panel";
 import { Chip, DataChip } from "@/components/ui/chip";
@@ -13,7 +15,7 @@ import { Delta } from "@/components/ui/delta";
 import { HookupMarker } from "@/components/ui/hookup-marker";
 import { ErrorState, LoadingBlock } from "@/components/ui/states";
 import { CategoryTable } from "./category-table";
-import { formatGrowth, panelsSlide, tableSlide, toneOf, usdShort } from "@/lib/deck/slides";
+import { formatGrowth, panelsSlide, tableSlide, toneOf } from "@/lib/deck/slides";
 import type { Panel as SlidePanel } from "@/lib/deck/outline";
 import { TrendMini } from "./trend-mini";
 
@@ -23,6 +25,7 @@ import { TrendMini } from "./trend-mini";
 
 const cycleData = cache(getCycle);
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+const signedPct = (v: number | undefined) => (v === undefined ? "n/a" : `${v >= 0 ? "+" : "\u2212"}${Math.abs(v * 100).toFixed(1)}%`);
 
 /* ---------- The funnel ---------- */
 
@@ -35,16 +38,15 @@ function cagrOf(t: TamSummary, key: TrendKey): number {
   return (latest[key] / first[key]) ** (1 / (t.latestYear - first.year)) - 1;
 }
 
-/** The step's trend under it on the slide, as the TrendRow chart below the funnel shows it. */
-function trendBars(t: TamSummary, key: TrendKey, color: string): Pick<SlidePanel, "detail" | "bars"> {
+/** The step's trend card under it on the slide, as the TrendRow under the funnel draws it: its title, its note and the line with the forecast dashed. */
+function trendLines(t: TamSummary, key: TrendKey, title: string, color: string): Pick<SlidePanel, "lines"> {
   const latest = t.trend.find((p) => p.year === t.latestYear)!;
   return {
-    detail: `${formatUsdMillions(latest[key])} in ${t.latestYear}, ${pct(cagrOf(t, key))} a year since ${t.trend[0].year}`,
-    bars: {
+    lines: {
+      title,
+      detail: `${formatUsdMillions(latest[key])} in ${t.latestYear}, ${pct(cagrOf(t, key))} a year since ${t.trend[0].year}`,
       labels: t.trend.map((p) => (p.isForecast ? `${p.year}F` : String(p.year))),
-      values: t.trend.map((p) => p[key] * 1e6),
-      valueLabels: t.trend.map((p) => usdShort(p[key] * 1e6)),
-      color,
+      series: [{ name: title, color, values: t.trend.map((p) => p[key] * 1e6) }],
       forecast: t.trend.map((p) => Boolean(p.isForecast)),
     },
   };
@@ -104,8 +106,8 @@ export function FunnelCard({ t, vintage }: { t: TamSummary; vintage: string }) {
           key: "tam:opportunity",
           title: `The opportunity in ${t.latestYear}`,
           text: "The world market, the part sold through distribution, and the part Avnet bills.",
-          // The funnel's three steps, drawn on the slide as the page draws them,
-          // each with its trend from the chart row under the funnel: one slide for both.
+          // The funnel's three steps as the page draws them, each over its trend card from the row
+          // under the funnel (title, note, the line with the forecast dashed): one slide for both.
           panels: [
             {
               kicker: "TAM, total market",
@@ -119,7 +121,7 @@ export function FunnelCard({ t, vintage }: { t: TamSummary; vintage: string }) {
                 period: `on ${t.latestYear - 1}`,
               },
               bar: { share: 1, color: VIZ.benchmark, label: `${formatUsdMillions(t.forecastNextYearUsdM)} forecast for ${t.latestYear + 1}` },
-              ...trendBars(t, "tamUsdM", VIZ.benchmark),
+              ...trendLines(t, "tamUsdM", "Market (TAM)", VIZ.benchmark),
             },
             {
               kicker: "SAM, served by distribution",
@@ -128,7 +130,7 @@ export function FunnelCard({ t, vintage }: { t: TamSummary; vintage: string }) {
               tagMock: true,
               figure: { value: formatUsdMillions(t.samUsdM), note: "The part of the market sold through distributors" },
               bar: { share: samShare, color: VIZ.benchmark, label: `${pct(samShare)} of TAM` },
-              ...trendBars(t, "samUsdM", VIZ.benchmark),
+              ...trendLines(t, "samUsdM", "Served by distribution (SAM)", VIZ.benchmark),
             },
             {
               kicker: "SOM, Avnet",
@@ -136,7 +138,7 @@ export function FunnelCard({ t, vintage }: { t: TamSummary; vintage: string }) {
               tagMock: true,
               figure: { value: formatUsdMillions(t.somUsdM), note: "Avnet billings in the served market" },
               bar: { share: t.somShareOfSam, color: VIZ.avnet, label: `${pct(t.somShareOfSam)} of SAM` },
-              ...trendBars(t, "somUsdM", VIZ.avnet),
+              ...trendLines(t, "somUsdM", "Avnet (SOM)", VIZ.avnet),
             },
           ],
           source: `${vintage}; SAM and SOM modelled (mock)`,
@@ -226,6 +228,8 @@ export function TrendRow({ t, vintage }: { t: TamSummary; vintage: string }) {
 
 export function CategoryCard({ t, vintage }: { t: TamSummary; vintage: string }) {
   const rows = categoryRows(t);
+  const maxMarket = Math.max(...rows.map((r) => r.market), 1);
+  const maxSom = Math.max(...rows.map((r) => r.som), 1);
   const [a, b] = [...rows].sort((x, y) => y.growth - x.growth);
   const takeaway = a && b
     ? `${PRODUCT_LABEL[a.product]} and ${PRODUCT_LABEL[b.product].toLowerCase()} grew fastest and make up ${pct(a.shareOfTam + b.shareOfTam)} of the market`
@@ -242,11 +246,19 @@ export function CategoryCard({ t, vintage }: { t: TamSummary; vintage: string })
           title: "Where the market is growing",
           text: takeaway,
           columns: ["Category", `${t.latestYear} market`, `Growth on ${t.latestYear - 1}`, "Share of TAM", "Served (mock)", "Avnet SOM (mock)", "Share of served"],
+          // As the page's table: the market and Avnet's part each with its bar ahead of the figure (grey, Avnet Green).
           rows: [...rows]
             .sort((x, y) => y.market - x.market)
             .map((r) => ({
               label: PRODUCT_LABEL[r.product],
-              values: [formatUsdMillions(r.market), { change: formatGrowth(r.growth), tone: toneOf(r.growth) }, pct(r.shareOfTam), formatUsdMillions(r.served), formatUsdMillions(r.som), pct(r.shareOfServed)],
+              values: [
+                { text: formatUsdMillions(r.market), bar: { share: r.market / maxMarket, color: VIZ.other } },
+                { change: formatGrowth(r.growth), tone: toneOf(r.growth) },
+                pct(r.shareOfTam),
+                formatUsdMillions(r.served),
+                { text: formatUsdMillions(r.som), bar: { share: r.som / maxSom, color: VIZ.avnet } },
+                pct(r.shareOfServed),
+              ],
             })),
           source: `${vintage} by product category; served and Avnet columns from billings and the code map (mock)`,
           hookups: ["billings", "code-map"],
@@ -263,12 +275,14 @@ export function CategoryCard({ t, vintage }: { t: TamSummary; vintage: string })
 
 export async function ForecastCard({ t }: { t: TamSummary }) {
   let reported: { label: string; growth: number } | null = null;
+  let quarters: QuarterCheck[] = [];
   try {
     const cycle = await cycleData();
     // Chip makers only: WSTS counts semiconductor sales, so distributors, contract
     // manufacturers, passives and equipment would mix in revenue it never sees.
     const p = [...cycle.chipMakers].reverse().find((x) => x.growth !== undefined);
     reported = p ? { label: p.label, growth: p.growth! } : null;
+    if (p) quarters = forecastQuarters(cycle.chipMakers, p.label);
   } catch {
     return (
       <Panel title="Is the forecast holding?" deck={null}>
@@ -283,6 +297,7 @@ export async function ForecastCard({ t }: { t: TamSummary }) {
     { label: `WSTS forecast for ${t.latestYear + 1}`, value: forecast, note: "World market growth, published forecast" },
   ];
   const max = Math.max(...rows.map((r) => Math.abs(r.value ?? 0)), 0.01);
+  const lastWsts = quarters.filter((q) => !q.ahead).at(-1);
   return (
     <Panel
       title="Is the forecast holding?"
@@ -299,18 +314,34 @@ export async function ForecastCard({ t }: { t: TamSummary }) {
         text: reported
           ? `Reported growth is ${Math.abs(gap * 100).toFixed(0)} pts ${gap >= 0 ? "above" : "below"} the forecast pace.`
           : "Waiting for enough companies to report.",
-        // The card's two rows: each growth as a figure, its bar (reported grey, forecast black) and what it counts.
+        // Growth on a year ago by quarter, side by side: what the chip makers reported, what WSTS
+        // measured and what WSTS had forecast, the forecast running on past the latest earnings.
+        // The card's two figures sit under it, with WSTS's latest quarter between them.
         panels: [
           {
-            rows: rows.map((r, i) => ({
-              title: r.label,
-              value: r.value === undefined ? "n/a" : `${r.value >= 0 ? "+" : "\u2212"}${Math.abs(r.value * 100).toFixed(1)}%`,
-              large: true,
-              bar: { share: Math.abs(r.value ?? 0) / max, color: i === 0 ? VIZ.benchmark : "#000000" },
-              caption: r.note,
-            })),
+            title: "Growth on a year ago, by calendar quarter",
+            detail: "WSTS quarterly figures are mock until the WSTS files are hooked up",
+            columns: {
+              labels: quarters.map((q) => q.label.slice(5)),
+              groups: quarters.map((q) => q.label.slice(0, 4)),
+              series: [
+                { name: `Reported, ${CHIP_MAKERS.length} chip makers`, color: VIZ.arrow, values: quarters.map((q) => q.reported ?? null) },
+                { name: "WSTS actual", color: VIZ.benchmark, values: quarters.map((q) => q.wstsActual ?? null) },
+                { name: "WSTS forecast", color: VIZ.orange, values: quarters.map((q) => q.wstsForecast ?? null), dashed: true },
+              ],
+              unit: "pct",
+              legend: true,
+            },
+            tiles: [
+              { label: rows[0].label, value: signedPct(rows[0].value), note: rows[0].note },
+              ...(lastWsts?.wstsActual !== undefined
+                ? [{ label: `WSTS actual, ${shortQuarter(lastWsts.label)}`, value: signedPct(lastWsts.wstsActual), note: "World market, on a year ago (mock)" }]
+                : []),
+              { label: `WSTS forecast, ${t.latestYear + 1}`, value: signedPct(forecast), note: "World market growth, published forecast" },
+            ],
           },
         ],
+        hookups: ["wsts"],
         source: "SEC filings and WSTS",
         period: reported ? fullQuarter(reported.label) : undefined,
       })}
@@ -352,20 +383,68 @@ export function ForecastFallback() {
 
 /* ---------- Region and end market ---------- */
 
-/** BarList as a slide's panel: each item's value, share and growth over its bar. */
-function barListPanel(items: { name: string; value: number; growth: number }[]): SlidePanel {
-  const sorted = [...items].sort((a, b) => b.value - a.value);
-  const total = sorted.reduce((s, i) => s + i.value, 0);
-  return {
-    rows: sorted.map((i) => ({
-      title: i.name,
-      value: formatUsdMillions(i.value),
-      note: pct(i.value / total),
-      change: formatGrowth(i.growth),
-      tone: toneOf(i.growth),
-      bar: { share: i.value / (sorted[0]?.value || 1), color: VIZ.other },
-    })),
+type Part<K extends string> = { key: K; name: string; color: string; keys?: K[] };
+
+/**
+ * A split's slide panels. Left, its parts' sales stacked by year (actuals solid, forecasts dashed,
+ * the total over each column) with a table under it, a row per part and its growth on a year ago
+ * under each year, the row names doubling as the key. Right, the latest year's split as a donut.
+ * A part with `keys` adds those parts together.
+ */
+function splitPanels<K extends string>(
+  trend: (TrendYear & { values: Partial<Record<K, number>> })[],
+  parts: Part<K>[],
+  latestYear: number,
+): SlidePanel[] {
+  const sum = (t: { values: Partial<Record<K, number>> }, p: Part<K>) => {
+    const vals = (p.keys ?? [p.key]).map((k) => t.values[k]);
+    return vals.every((v) => v !== undefined) ? vals.reduce<number>((a, v) => a + v!, 0) : undefined;
   };
+  const series = parts.map((p) => ({ p, usd: trend.map((t) => sum(t, p)) }));
+  const at = trend.findIndex((t) => t.year === latestYear);
+  const latest = series.map(({ p, usd }) => ({ name: p.name, value: usd[at] ?? 0, color: p.color, figure: formatUsdMillions(usd[at] ?? 0) }));
+  const total = latest.reduce((a, x) => a + x.value, 0);
+  return [
+    {
+      width: 1.75,
+      columns: {
+        labels: trend.map((t) => String(t.year)),
+        series: series.map(({ p, usd }) => ({ name: p.name, color: p.color, values: usd.map((v) => (v === undefined ? null : v * 1e6)) })),
+        stacked: true,
+        forecast: trend.map((t) => t.forecast),
+        totals: true,
+        rowsTitle: "Growth on a year ago",
+        rows: series.map(({ p, usd }) => ({
+          label: p.name,
+          color: p.color,
+          cells: usd.map((v, i) => {
+            const before = i ? usd[i - 1] : undefined;
+            if (v === undefined || before === undefined) return "";
+            const g = v / before - 1;
+            return { change: formatGrowth(g), tone: toneOf(g) };
+          }),
+        })),
+      },
+    },
+    {
+      title: `${latestYear} split`,
+      donut: { slices: latest, center: { value: formatUsdMillions(total), label: String(latestYear) }, keyBelow: true },
+    },
+  ];
+}
+
+/** The end markets over the years: the four largest in the chart colours, the two smallest together in grey (the palette has four). */
+function endMarketPanels(t: TamSummary): SlidePanel[] {
+  const sorted = [...t.byEndMarket].sort((a, b) => b.usdM - a.usdM);
+  const top = sorted.slice(0, 4);
+  const rest = sorted.slice(4);
+  const parts: Part<EndMarket>[] = [
+    ...top.map((e, i) => ({ key: e.endMarket, name: ENDMARKET_LABEL[e.endMarket], color: chartSeriesColor(i) })),
+    ...(rest.length
+      ? [{ key: rest[0].endMarket, keys: rest.map((e) => e.endMarket), name: rest.map((e, i) => (i ? ENDMARKET_LABEL[e.endMarket].toLowerCase() : ENDMARKET_LABEL[e.endMarket])).join(" and "), color: VIZ.other }]
+      : []),
+  ];
+  return splitPanels(endMarketTrend(t), parts, t.latestYear);
 }
 
 function BarList({ items }: { items: { name: string; value: number; growth: number }[] }) {
@@ -406,8 +485,13 @@ export function RegionCard({ t, vintage }: { t: TamSummary; vintage: string }) {
         key: "tam:by-region",
         title: "By region",
         text: `${top.name} buys ${pct(top.value / t.tamUsdM)} of the world's chips.`,
-        panels: [barListPanel(items)],
-        source: `${vintage}, ${t.latestYear}`,
+        panels: splitPanels(
+          regionTrend(t),
+          [...t.byRegion].sort((a, b) => b.usdM - a.usdM).map((r, i) => ({ key: r.region, name: REGION_LABEL[r.region], color: chartSeriesColor(i) })),
+          t.latestYear,
+        ),
+        source: `${vintage}; ${TREND_FROM}, ${t.latestYear + 1} to ${t.latestYear + FORECAST_YEARS} modelled (mock)`,
+        hookups: ["wsts"],
       })}
     >
       <BarList items={items} />
@@ -428,8 +512,9 @@ export function EndMarketCard({ t }: { t: TamSummary }) {
         key: "tam:by-end-market",
         title: "By end market",
         text: "Computers and communications take two thirds of the market.",
-        panels: [barListPanel(items)],
-        source: `SIA 2024 end-market mix applied to the ${t.latestYear} total`,
+        panels: endMarketPanels(t),
+        source: `SIA 2024 end-market mix applied to each year's total; ${TREND_FROM}, ${t.latestYear + 1} to ${t.latestYear + FORECAST_YEARS} modelled (mock)`,
+        hookups: ["gartner-forecast"],
       })}
     >
       <BarList items={items} />

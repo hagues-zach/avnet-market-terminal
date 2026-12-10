@@ -31,6 +31,17 @@ const COLOR = { avnet: VIZ.avnet, arrow: VIZ.arrow, company: AVNET.grayDark, mar
 /** A series' colour: its own from the view it came from, else by whose it is. */
 const fill = (s: Chart["series"][number]) => s.color ?? COLOR[s.who];
 
+/** A donut slice as an SVG path: the outer arc clockwise from twelve o'clock, then back along the inner one. */
+function arcPath(a: { cx: number; cy: number; r: number; thickness: number; start: number; end: number }): string {
+  const at = (deg: number, rad: number) => {
+    const t = (deg * Math.PI) / 180;
+    return `${a.cx + rad * Math.sin(t)} ${a.cy - rad * Math.cos(t)}`;
+  };
+  const inner = a.r * (1 - a.thickness);
+  const large = a.end - a.start > 180 ? 1 : 0;
+  return `M ${at(a.start, a.r)} A ${a.r} ${a.r} 0 ${large} 1 ${at(a.end, a.r)} L ${at(a.end, inner)} A ${inner} ${inner} 0 ${large} 0 ${at(a.start, inner)} Z`;
+}
+
 /** Pixels per point at the frame's current width (a 10 inch slide at 96 dpi is 960 px). */
 const ScaleContext = createContext(1);
 const usePx = () => {
@@ -39,18 +50,19 @@ const usePx = () => {
 };
 
 /** A value as the chart writes it. `decimals` sets a percentage's places, for axis ticks on a narrow range. */
-function fmt(format: Chart["format"], v: number, decimals = 1): string {
+function fmt(format: Chart["format"], v: number, decimals = 1, places?: number): string {
   if (format === "pct") return `${v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(decimals)}%`;
   // Days: whole numbers (the chart's title says days). EPS: dollars and cents.
   if (format === "days") return `${v < 0 ? "−" : ""}${Math.round(Math.abs(v))}`;
   if (format === "eps") return `${v < 0 ? "−" : ""}$${Math.abs(v).toFixed(2)}`;
-  if (format === "number") return Math.abs(v) >= 100 ? String(Math.round(v)) : v.toFixed(1);
+  if (format === "number") return places !== undefined ? v.toFixed(places) : Math.abs(v) >= 100 ? String(Math.round(v)) : v.toFixed(1);
   const s = usdShort(Math.abs(v));
   return v < 0 ? `−${s}` : s;
 }
 
 /** An axis tick: short, so it fits beside the plot. Dollars drop trailing zeros ($12B, $1.5B, $850M). */
-function tickFmt(format: Chart["format"], v: number, decimals: number): string {
+function tickFmt(format: Chart["format"], v: number, decimals: number, places?: number): string {
+  if (format === "number" && places !== undefined) return v.toFixed(places);
   if (format === "number") return Math.abs(v) >= 10 ? String(Math.round(v)) : v.toFixed(1);
   if (format !== "usd") return fmt(format, v, decimals);
   const a = Math.abs(v);
@@ -64,7 +76,7 @@ function tickFmt(format: Chart["format"], v: number, decimals: number): string {
 export function PreviewChart({ c, plan }: { c: Chart; plan?: Pick<SlidePlan, "labels" | "range"> }) {
   const px = usePx();
   const labels = plan?.labels ?? true;
-  const label = (v: unknown) => fmt(c.format, Number(v));
+  const label = (v: unknown) => fmt(c.format, Number(v), 1, c.decimals);
   const tick = { fontSize: px(9), fill: MUTED, fontFamily: ARIAL };
   const valueStyle = { fontSize: px(9), fill: INK, fontFamily: ARIAL };
   const described = c.series.map((s) => `${s.name}: ${s.points.map((p) => `${p.label} ${label(p.value)}`).join(", ")}`).join("; ");
@@ -111,7 +123,7 @@ export function PreviewChart({ c, plan }: { c: Chart; plan?: Pick<SlidePlan, "la
   const yAxis = labels ? (
     <YAxis hide domain={domain} />
   ) : (
-    <YAxis domain={domain} tick={tick} tickFormatter={(v) => tickFmt(c.format, Number(v), tickDecimals)} axisLine={false} tickLine={false} width={px(40)} tickCount={5} />
+    <YAxis domain={domain} tick={tick} tickFormatter={(v) => tickFmt(c.format, Number(v), tickDecimals, c.decimals)} axisLine={false} tickLine={false} width={px(40)} tickCount={5} />
   );
   const grid = !labels && <CartesianGrid vertical={false} stroke={LINE} strokeWidth={0.75} />;
   const legend = many && <Legend iconSize={px(8)} wrapperStyle={{ fontSize: px(9), fontFamily: ARIAL, color: INK }} />;
@@ -244,16 +256,37 @@ function Panels({ panels }: { panels: Panel[] }) {
   const items = h ? layoutPanels(panels, { x: 0, y: 0, w: BODY_W, h }) : [];
   return (
     <div ref={ref} className="relative h-full">
-      {items.some((it) => it.kind === "seg") && (
+      {items.some((it) => it.kind === "seg" || it.kind === "arc") && (
         <svg aria-hidden className="absolute left-0 top-0 h-full w-full overflow-visible" viewBox={`0 0 ${BODY_W} ${h}`} preserveAspectRatio="none">
           {items.map((it, i) =>
-            it.kind === "seg" ? <line key={i} x1={it.x1} y1={it.y1} x2={it.x2} y2={it.y2} stroke={it.color} strokeWidth={it.width / 72} strokeLinecap="round" /> : null,
+            it.kind === "seg" ? (
+              <line
+                key={i}
+                x1={it.x1}
+                y1={it.y1}
+                x2={it.x2}
+                y2={it.y2}
+                stroke={it.color}
+                strokeWidth={it.width / 72}
+                strokeLinecap={it.dashed ? "butt" : "round"}
+                strokeDasharray={it.dashed ? `${(it.width * 2.5) / 72} ${(it.width * 1.8) / 72}` : undefined}
+              />
+            ) : it.kind === "arc" ? (
+              <path key={i} d={arcPath(it)} fill={it.color} />
+            ) : null,
           )}
         </svg>
       )}
       {items.map((it, i) => {
-        if (it.kind === "seg") return null;
+        if (it.kind === "seg" || it.kind === "arc") return null;
         const at: CSSProperties = { position: "absolute", left: inch(it.x), top: inch(it.y), width: inch(it.w), height: inch(it.h) };
+        if (it.kind === "frame")
+          return (
+            <div key={i} style={at}>
+              {it.fill && <div style={{ position: "absolute", inset: 0, background: it.fill, opacity: it.opacity }} />}
+              <div style={{ position: "absolute", inset: 0, border: `${it.width}pt ${it.dashed ? "dashed" : "solid"} ${it.color}` }} />
+            </div>
+          );
         if (it.kind === "line")
           return (
             <div

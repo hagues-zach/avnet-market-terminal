@@ -194,3 +194,19 @@ export function buildModel(d: AvnetInputs, source = "mock", mocked: readonly str
 }
 
 export type AvnetModel = ReturnType<typeof buildModel>;
+
+/**
+ * Each region's billings by quarter, oldest first, for a trend while the tables carry
+ * the latest quarter only. Each quarter's total is split by mix: the latest quarter's
+ * mix exactly, and earlier quarters' mix walked back at each region's growth on a year
+ * ago, so a faster-growing region was a smaller part before. The regions add to the total.
+ */
+export function regionTrend(quarters: { quarter: string; billings: number }[], regions: { region: string; billings: number; growth: number }[]) {
+  const total = sum(regions.map((r) => r.billings)) || 1;
+  return quarters.map(({ quarter, billings }, i) => {
+    const back = quarters.length - 1 - i;
+    const raw = regions.map((r) => (r.billings / total) * (1 + r.growth) ** (-back / 4));
+    const all = sum(raw);
+    return { quarter, values: regions.map((r, k) => ({ region: r.region, billings: (billings * raw[k]) / all })) };
+  });
+}

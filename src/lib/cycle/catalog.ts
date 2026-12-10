@@ -87,7 +87,7 @@ export const SERIES: CatalogSeries[] = [
 
   // Aggregate: chip revenue, the headline the reference cycle should agree with.
   { key: "sec-chips", label: "Chip makers' revenue, all groups", source: "SEC filings, Market Cycle groups", sec: "chips", frequency: "quarterly", measure: "yoy", upIsGood: true, guess: "aggregate", cyclical: "all", backtest: true },
-  { key: "sec-exai", label: "Chip makers' revenue, excluding AI and datacenter", source: "SEC filings, Manufacturers group", sec: "exai", frequency: "quarterly", measure: "yoy", upIsGood: true, guess: "aggregate", cyclical: "exai", backtest: true },
+  { key: "sec-exai", label: "Chip makers' revenue, excluding AI and datacenter", source: "SEC filings, Broad-line chips group", sec: "exai", frequency: "quarterly", measure: "yoy", upIsGood: true, guess: "aggregate", cyclical: "exai", backtest: true },
   { key: "sec-ai", label: "Chip makers' revenue, AI and datacenter", source: "SEC filings, Large players and AI and connectivity groups", sec: "ai", frequency: "quarterly", measure: "yoy", upIsGood: true, guess: "aggregate", backtest: true },
 
   // Lagging: late prices, inventories and services jobs.

@@ -437,9 +437,26 @@ export interface PanelRow {
  */
 export type PanelCell =
   | string
-  | { text: string; bold?: boolean; muted?: boolean; marker?: string }
+  | {
+      text: string;
+      bold?: boolean;
+      muted?: boolean;
+      marker?: string;
+      /**
+       * A share bar, 0 to 1: ahead of the figure, ending at the figure (a comparison); or with `track`,
+       * after the figure on a grey track, as the page draws progress ("6 of 6" ▬▬▬); or with `start`, from the
+       * column's left with the figure at its end, as the page draws a ranking.
+       */
+      bar?: { share: number; color: string; track?: boolean; start?: boolean };
+      /** The cell filled in a colour, its text centred, as the page's heat grid draws a cell; `light` sets white text on a dark fill. */
+      fill?: string;
+      light?: boolean;
+      /** A change after the figure, smaller, with its arrow in its tone: "+33.9%  ↑ +4.7 pts". */
+      change?: string;
+      tone?: PanelTone;
+    }
   | { change: string; tone?: PanelTone; period?: string }
-  | { spark: (number | null)[]; color?: string };
+  | { spark: (number | null)[]; color?: string; line?: boolean };
 
 
 /** One column of a panels slide. */
@@ -464,7 +481,19 @@ export interface Panel {
   /** One line under the title: "Electronic components distribution. 6 of 6 reported". */
   detail?: string;
   /** A large figure and the line under it, which may end in a change: "World semiconductor sales, +22.5% on 2024". */
-  figure?: { value: string; note?: string; change?: string; tone?: PanelTone; period?: string };
+  figure?: {
+    value: string;
+    note?: string;
+    change?: string;
+    tone?: PanelTone;
+    period?: string;
+    /** Grey text on the figure's own line, as a card sets its year-ago change beside its figure. */
+    beside?: string;
+    /** A grey sentence under the figure: how to read it. */
+    caption?: string;
+  };
+  /** The card's footer: a hairline at the panel's foot over its lines in grey ("Source: …", "As of Nov 2026"). */
+  foot?: string[];
   /**
    * Measures, each under a hairline: a label in capitals, the value, and its change
    * ("+1.2 pts", with its arrow drawn from the sign) and the period it is on, muted.
@@ -486,9 +515,20 @@ export interface Panel {
   rowRules?: boolean;
   /**
    * A table as the page draws its tables: column heads in small capitals on a grey band, a hairline
-   * under each row, the first column left and the rest right. A row's label can carry a colour marker.
+   * under each row, the first column left and the rest right. A row's label can carry a colour marker
+   * and a grey detail line under it. `align` sets a column left (text, such as a source) and `widths`
+   * weights the columns, the label's included; text wraps and the row grows to fit.
    */
-  table?: { columns: string[]; rows: { label: string; marker?: string; cells: PanelCell[] }[] };
+  table?: {
+    columns: string[];
+    /**
+     * `highlight` sets the row on the page's selected band (Avnet's row); `chip` follows the name in a pill ("Beta").
+     * `strong` sets a total row in bold, and `indent` sets a row in under it, as the page nests groups under a total.
+     */
+    rows: { label: string; detail?: string; marker?: string; highlight?: boolean; chip?: string; strong?: boolean; indent?: boolean; cells: PanelCell[] }[];
+    align?: ("left" | "right")[];
+    widths?: number[];
+  };
   /** Small columns over periods, each labelled under and its value over it: the hyperscalers' capex by quarter. */
   /** `forecast` marks forecast periods, drawn as lighter bars as the page draws a forecast dotted. */
   bars?: { labels: string[]; values: (number | null)[]; valueLabels?: string[]; color: string; forecast?: boolean[] };
@@ -501,13 +541,94 @@ export interface Panel {
   scatter?: {
     x: ScatterAxis;
     y: ScatterAxis;
-    points: { x: number; y: number; color: string; strong?: boolean; label?: string }[];
+    /** `tag` is a crowd dot's number, matching its row in a key beside the chart. */
+    points: { x: number; y: number; color: string; strong?: boolean; label?: string; tag?: string }[];
     medians?: { x?: number; y?: number };
     /** A grey line under it: "3 companies are off the scale". */
     note?: string;
   };
   /** A small bar chart along the foot, the last bar darker: the last eight quarters. */
   spark?: { label: string; values: number[]; color?: string };
+  /** Its share of the row's width against the other panels (1 when unset): a wide chart beside a narrower donut. */
+  width?: number;
+  /**
+   * Columns over periods, filling the rest of the panel as the page's column charts do: one series,
+   * stacked series or clustered series, in dollars. A value axis with gridlines on the left, the
+   * totals over the columns, and forecast periods dashed (outlined alone, lightly filled when
+   * stacked or clustered). The legend names the series; the forecast key shows whenever there is one.
+   */
+  columns?: {
+    labels: string[];
+    /** `dashed` draws a whole series as a forecast: WSTS's quarterly forecast beside the reported quarters. */
+    /** `mark` draws one series the other way: a line over columns (free cash flow over cash flow), or columns in the lines slot. */
+    series: { name: string; color: string; values: (number | null)[]; dashed?: boolean; mark?: "bar" | "line" }[];
+    /** Stacked parts below zero (a deduction, such as payable days) stack down from it. */
+    stacked?: boolean;
+    forecast?: boolean[];
+    totals?: boolean;
+    legend?: boolean;
+    /** Dollars (the default), a rate (growth, which may run below zero, or a level), or a plain number (an index). */
+    unit?: "usd" | "pct" | "num" | "eps";
+    /** A small capitals label over the chart with its key beside it, as the page's chart view heads each pane ("REVENUE ■ Revenue"). */
+    heading?: string;
+    /** A dot on every point of its lines. */
+    dots?: boolean;
+    /** No periods under it: the chart under it labels the periods they share. */
+    bare?: boolean;
+    /** Its share of the panel's height against the chart it shares the panel with. */
+    weight?: number;
+    /** The latest column's value over it, as the page labels its latest bar; a string says it as the page does ("$10.72B"). */
+    labelLast?: boolean | string;
+    /** Lines only: the axis fits the values without reaching to zero, for a level such as utilization. */
+    fit?: boolean;
+    /** Lines only: each series named at its end with its latest value, as the page labels its lines. */
+    endLabels?: boolean;
+    /** A second, smaller line under each period: the page's phase under its quarter. */
+    sublabels?: string[];
+    /** Each period's group, such as its year: runs of one group get one label under them, divided as the page divides them. */
+    groups?: string[];
+    /** A data table under the chart, one cell under each period: each region's growth under the years. Names the series in place of a legend. */
+    /** `mark` draws the row's key as its series is drawn: a square for columns, a line, or a dashed line. */
+    rows?: { label: string; color?: string; mark?: "bar" | "line" | "dashed"; cells: (string | { change: string; tone?: PanelTone })[] }[];
+    /** The table's heading, in small capitals over it; with `rowsHead`, the head of its label column. */
+    rowsTitle?: string;
+    /** A head over each period's cells, in small capitals ("FY25 Q2"), as the page heads its table's columns. */
+    rowsHead?: string[];
+    /** The latest period's head and cells in bold, as the page sets its latest quarter. */
+    strongLast?: boolean;
+  };
+  /**
+   * A line chart in the same form as columns (a line per series through each period, gaps where a
+   * value is missing, forecast stretches dashed), with its own heading and note over it. Under
+   * columns it shares the panel and the axis gutter: sales by region over each region's growth.
+   */
+  lines?: NonNullable<Panel["columns"]> & { title?: string; detail?: string };
+  /**
+   * A donut with its key beside it (each slice's colour, name and share), and a figure in its centre.
+   * With `keyBelow`, the ring grows to fill the panel and the key runs under it as a table, giving
+   * each slice's `figure` (its value as written) beside its share.
+   */
+  donut?: {
+    slices: { name: string; value: number; color: string; figure?: string }[];
+    center?: { value: string; label?: string };
+    keyBelow?: boolean;
+  };
+  /**
+   * Figures in a row along the panel's foot, each with its label in capitals: the card's figures under its chart.
+   * Tiles with a `spark` are the page's topic tiles instead: four to a row, set left, the figure (grey when `muted`,
+   * followed by its `mark`, "▲"), the note, then the series as a line between `lo` and `hi` around a zero line, a dot on the latest.
+   */
+  tiles?: {
+    label: string;
+    value: string;
+    change?: string;
+    tone?: PanelTone;
+    period?: string;
+    note?: string;
+    mark?: string;
+    muted?: boolean;
+    spark?: { values: (number | null)[]; lo: number; hi: number };
+  }[];
 }
 
 /** What a slide shows: a headline, a sentence, its figures, and where they came from. */
@@ -518,6 +639,8 @@ export interface Chart {
   kind: "bar" | "column" | "line";
   /** usd: dollars; pct: a share or rate; days: a count of days; eps: dollars and cents per share; number: an index or count. */
   format: "usd" | "pct" | "days" | "eps" | "number";
+  /** Places for a plain number (one by default): a ratio such as book-to-bill to two. */
+  decimals?: number;
   /** What it measures, with the unit where the name doesn't carry it: "Gross margin, % of revenue". */
   title?: string;
   /** `color` (a #RRGGBB hex) is the series' colour in the view it came from; without it, `who` picks one. */

@@ -17,6 +17,11 @@ import { COMPANIES } from "@/lib/data/live/earnings-model";
 import { avnetBusiness } from "@/components/network/company-profile";
 import { getAvnet } from "@/lib/avnet";
 import { fmtM } from "@/lib/avnet/format";
+import { formatPctSigned } from "@/lib/format";
+import { companyColor } from "@/lib/colors";
+import { splitPeriod } from "@/lib/chart-view/to-preview";
+import { VALUE } from "@/lib/earnings/trend-views";
+import { VIZ } from "@/lib/colors";
 import { lead as scenarioLead, money, pct, project, type Assumptions } from "@/lib/scenario/model";
 import {
   PRIMER_SEGMENT,
@@ -29,6 +34,7 @@ import {
   shareHeadline,
   slide,
   type Chart,
+  type Panel,
   type Preview,
   type SlideId,
   type Start,
@@ -79,6 +85,70 @@ async function revenueChart(slug: string, name: string): Promise<Chart | undefin
   };
 }
 
+/**
+ * A company at a glance, as its profile opens: revenue over the last eight quarters in its own
+ * colour, the latest labelled, with each quarter's growth on a year ago under it; beside that the
+ * latest quarter's revenue, margins and inventory, each with its change on a year ago, and when
+ * it reports next.
+ */
+async function glancePanels(slug: string, name: string, a: Answer): Promise<Panel[] | undefined> {
+  const all = (await getCompanyEarnings(slug)).quarters;
+  const quarters = all.filter((q) => q.values.revenue !== undefined).slice(-8);
+  if (quarters.length < 2) return undefined;
+  const last = quarters[quarters.length - 1];
+  const target = Date.parse(last.end) - 364 * 86_400_000;
+  const ago = all.find((q) => Math.abs(Date.parse(q.end) - target) <= 20 * 86_400_000);
+  const v = last.values;
+  const p = ago?.values;
+  const split = quarters.map((q) => splitPeriod(q.fiscalLabel));
+  const grouped = split.every((x) => x.group);
+  const pts = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.abs(d * 100).toFixed(1)} pts`;
+  const tone = (d: number, invert = false) => (Math.abs(d) < 1e-9 ? "neutral" : (d > 0) !== invert ? "good" : "bad") as "good" | "bad" | "neutral";
+  const next = a.facts?.find((f) => f.label === "Next earnings")?.values[0];
+  const metrics: NonNullable<Panel["metrics"]> = [];
+  if (v.grossMargin !== undefined)
+    metrics.push({ label: "Gross margin", value: VALUE.pct(v.grossMargin), ...(p?.grossMargin !== undefined ? { change: pts(v.grossMargin - p.grossMargin), tone: tone(v.grossMargin - p.grossMargin), period: "on a year ago" } : {}) });
+  if (v.operatingMargin !== undefined)
+    metrics.push({ label: "Operating margin", value: VALUE.pct(v.operatingMargin), ...(p?.operatingMargin !== undefined ? { change: pts(v.operatingMargin - p.operatingMargin), tone: tone(v.operatingMargin - p.operatingMargin), period: "on a year ago" } : {}) });
+  if (v.inventoryDays !== undefined) {
+    const d = p?.inventoryDays !== undefined ? Math.round(v.inventoryDays - p.inventoryDays) : undefined;
+    metrics.push({ label: "Inventory days", value: String(Math.round(v.inventoryDays)), ...(d !== undefined ? { change: `${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.abs(d)} days`, tone: tone(d, true), period: "on a year ago" } : {}) });
+  }
+  if (next && next !== "n/a") metrics.push({ label: "Reports next", value: next });
+  return [
+    {
+      width: 1.75,
+      title: "Revenue by fiscal quarter",
+      columns: {
+        labels: split.map((x) => x.label),
+        ...(grouped ? { groups: split.map((x) => x.group!) } : {}),
+        unit: "usd",
+        series: [{ name: "Revenue", color: companyColor(slug), values: quarters.map((q) => q.values.revenue!) }],
+        labelLast: VALUE.usd(v.revenue!),
+        rowsTitle: "Growth on a year ago",
+        rows: [
+          {
+            label: "Growth",
+            cells: quarters.map((q) =>
+              q.values.revenueYoY === undefined ? "" : { change: VALUE.growth(q.values.revenueYoY), tone: q.values.revenueYoY >= 0 ? ("good" as const) : ("bad" as const) },
+            ),
+          },
+        ],
+        strongLast: true,
+      },
+    },
+    {
+      kicker: `${last.fiscalLabel}, ${last.calendarLabel.replace(/^CY(\d\d) (Q\d)$/, "$2 20$1")}`,
+      figure: {
+        value: VALUE.usd(v.revenue!),
+        note: "Revenue",
+        ...(v.revenueYoY !== undefined ? { change: VALUE.growth(v.revenueYoY), tone: v.revenueYoY >= 0 ? ("good" as const) : ("bad" as const), period: "on a year ago" } : {}),
+      },
+      metrics,
+    },
+  ];
+}
+
 /** Supply-chain revenue growth on a year ago, by quarter, as a line. */
 async function cycleChart(): Promise<Chart | undefined> {
   const points = (await getCycle()).supply.filter((p) => p.growth !== undefined).slice(-8);
@@ -124,6 +194,54 @@ async function talking(s: Start, write: boolean): Promise<Preview> {
   };
 }
 
+/**
+ * Avnet's order book as a flow, left to right: orders taken, orders shipped and billed,
+ * and what is still to ship. Each step is its figure and change on a year ago, one
+ * measure that reads it, and its last eight quarters as columns, the latest labelled.
+ */
+function performanceFlow(avnet: Awaited<ReturnType<typeof getAvnet>>, source: string): Preview {
+  const p = avnet.performance;
+  const now = p[p.length - 1];
+  const ago = p[p.length - 5];
+  const recent = p.slice(-8);
+  let aboveOne = 0;
+  for (let i = p.length - 1; i >= 0 && p[i].bookToBill > 1; i--) aboveOne++;
+  const growth = (a: number, b: number) => {
+    const g = a / b - 1;
+    return { change: formatPctSigned(g), tone: (g > 0 ? "good" : g < 0 ? "bad" : "neutral") as "good" | "bad" | "neutral", period: "on a year ago" };
+  };
+  const months = now.backlog / (now.billings / 3);
+  const step = (kicker: string, value: number, note: string, before: number, color: string, values: number[], last: boolean) => ({
+    kicker,
+    next: !last,
+    figure: { value: fmtM(value), note, ...growth(value, before) },
+    columns: { labels: recent.map((q) => q.quarter.replace(/^FY(\d\d) /, "$1 ")), series: [{ name: note, color, values: values.map((v) => v * 1e6) }], labelLast: fmtM(value) },
+  });
+  return {
+    headline: `Avnet booked ${fmtM(now.bookings)} and billed ${fmtM(now.billings)} in ${now.quarter}, leaving ${fmtM(now.backlog)} to ship`,
+    text: aboveOne
+      ? `Orders have run ahead of billings for ${count(aboveOne)} ${aboveOne === 1 ? "quarter" : "quarters"}, so the backlog keeps building.`
+      : "Orders are running behind billings, so the backlog is being worked down.",
+    panels: [
+      {
+        ...step("Orders in", now.bookings, "Bookings", ago.bookings, VIZ.avnet2, recent.map((q) => q.bookings), false),
+        metrics: [{ label: "Book-to-bill", value: now.bookToBill.toFixed(2), change: aboveOne ? `above 1 for ${aboveOne} quarters` : "below 1" }],
+      },
+      {
+        ...step("Shipped and billed", now.billings, "Billings", ago.billings, VIZ.avnet, recent.map((q) => q.billings), false),
+        metrics: [{ label: "Last 12 months", value: fmtM(avnet.ttmBillings), ...growth(avnet.ttmBillings, avnet.ttmBillingsYearAgo) }],
+      },
+      {
+        ...step("Still to ship", now.backlog, "Backlog", ago.backlog, VIZ.avnet2, recent.map((q) => q.backlog), true),
+        metrics: [{ label: "Months of billings", value: months.toFixed(1), change: "at this quarter's rate" }],
+      },
+    ],
+    source,
+    period: now.quarter,
+    hookups: ["billings", "bookings", "backlog"],
+  };
+}
+
 async function build(id: SlideId, s: Start, company: () => Promise<Answer>, write: boolean): Promise<Preview> {
   const name = s.company?.name;
   const avnet = await getAvnet();
@@ -138,7 +256,9 @@ async function build(id: SlideId, s: Start, company: () => Promise<Answer>, writ
     case "company": {
       const a = await company();
       const growth = pctValue(a.facts?.find((f) => f.label === "Growth on a year ago")?.values[0]);
-      return { ...fromAnswer(a, companyHeadline(name!, growth)), chart: await revenueChart(s.company!.slug, name!).catch(() => undefined) };
+      const base = fromAnswer(a, companyHeadline(name!, growth));
+      const glance = await glancePanels(s.company!.slug, name!, a).catch(() => undefined);
+      return glance ? { ...base, facts: undefined, columns: undefined, panels: glance } : { ...base, chart: await revenueChart(s.company!.slug, name!).catch(() => undefined) };
     }
     case "commentary": {
       const a = await company();
@@ -207,7 +327,7 @@ async function build(id: SlideId, s: Start, company: () => Promise<Answer>, writ
     case "supply":
       return fromAnswer(await answer("Is supply tightening?"));
     case "performance":
-      return fromAnswer(await answer("How is Avnet's business?"));
+      return performanceFlow(avnet, avnetLabel);
     case "technology": {
       const p = s.primer!;
       const makers = p.makers.map((m) => COMPANIES.find((c) => c.slug === m)?.name).filter((x): x is string => Boolean(x));

@@ -2,78 +2,37 @@
 
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, YAxis } from "recharts";
-import type { Metric, Quarter } from "@/lib/data/live/earnings-model";
+import type { Quarter } from "@/lib/data/live/earnings-model";
 import { CHART, VIZ } from "@/lib/colors";
-import { formatUsdMillions } from "@/lib/format";
 import { Segmented } from "@/components/ui/tabs";
 import { fiscalXAxis } from "@/components/charts/fiscal-axis";
 import { endLabels } from "@/components/charts/end-labels";
+import { AXIS, SERIES, TREND_ORDER as ORDER, VALUE, VIEWS, type TrendView as View } from "@/lib/earnings/trend-views";
 
 // One chart with a measure switch, on the shared CHART tokens. A single series
 // is the company's colour (Avnet Green for Avnet, Dark Blue for anyone else);
 // several measures of one company use the validated order, labelled at the end.
 
-type View = "revenue" | "growth" | "margins" | "working" | "cash";
-type Unit = "usd" | "growth" | "pct" | "days";
-
-const VIEWS: { value: View; label: string }[] = [
-  { value: "revenue", label: "Revenue" },
-  { value: "growth", label: "Growth" },
-  { value: "margins", label: "Margins" },
-  { value: "working", label: "Working capital" },
-  { value: "cash", label: "Cash flow" },
-];
-
-const SERIES: Record<View, { unit: Unit; kind: "bar" | "line"; metrics: { metric: Metric; name: string }[] }> = {
-  revenue: { unit: "usd", kind: "bar", metrics: [{ metric: "revenue", name: "Revenue" }] },
-  growth: { unit: "growth", kind: "bar", metrics: [{ metric: "revenueYoY", name: "Revenue growth YoY" }] },
-  margins: {
-    unit: "pct",
-    kind: "line",
-    metrics: [
-      { metric: "grossMargin", name: "Gross" },
-      { metric: "operatingMargin", name: "Operating" },
-      { metric: "netMargin", name: "Net" },
-    ],
-  },
-  working: {
-    unit: "days",
-    kind: "line",
-    metrics: [
-      { metric: "inventoryDays", name: "Inventory" },
-      { metric: "receivableDays", name: "Receivable" },
-      { metric: "payableDays", name: "Payable" },
-    ],
-  },
-  cash: {
-    unit: "usd",
-    kind: "bar",
-    metrics: [
-      { metric: "operatingCashFlow", name: "Operating cash flow" },
-      { metric: "freeCashFlow", name: "Free cash flow" },
-    ],
-  },
-};
-
-const AXIS: Record<Unit, (v: number) => string> = {
-  usd: (v) => formatUsdMillions(v / 1e6),
-  growth: (v) => `${Math.round(v * 100)}%`,
-  pct: (v) => `${Math.round(v * 100)}%`,
-  days: (v) => `${Math.round(v)}d`,
-};
-const VALUE: Record<Unit, (v: number) => string> = {
-  usd: (v) => `${v < 0 ? "−" : ""}${formatUsdMillions(Math.abs(v) / 1e6, { precise: true })}`,
-  growth: (v) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%`,
-  pct: (v) => `${(v * 100).toFixed(1)}%`,
-  days: (v) => `${Math.round(v)} days`,
-};
-
-const ORDER = [VIZ.arrow, VIZ.orange, VIZ.blueLight] as const;
 const tick = { fontSize: CHART.tickFontSize, fill: CHART.tick };
 const TOOLTIP = { ...CHART.tooltip, padding: "6px 8px" };
 
-export function TrendChart({ quarters, isAvnet, height = 260 }: { quarters: Quarter[]; isAvnet: boolean; height?: number }) {
-  const [view, setView] = useState<View>("revenue");
+export function TrendChart({
+  quarters,
+  isAvnet,
+  height = 260,
+  view: shown,
+  onChange,
+}: {
+  quarters: Quarter[];
+  isAvnet: boolean;
+  height?: number;
+  /** The measure on show, when the card holding the chart needs it (its Add to deck follows it). */
+  view?: View;
+  onChange?: (view: View) => void;
+}) {
+  const [own, setOwn] = useState<View>("revenue");
+  const view = shown ?? own;
+  const setView = onChange ?? setOwn;
   const spec = SERIES[view];
   const rows = quarters.map((q) => ({ label: q.fiscalLabel, ...Object.fromEntries(spec.metrics.map((m) => [m.metric, q.values[m.metric]])) }));
   const has = rows.some((r) => spec.metrics.some((m) => typeof (r as Record<string, unknown>)[m.metric] === "number"));

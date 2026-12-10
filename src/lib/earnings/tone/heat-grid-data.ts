@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { COMPANIES } from "@/lib/data/live/earnings-model";
+import { COHORT_LABELS, COMPANIES } from "@/lib/data/live/earnings-model";
 import { summarise, type GridSummary, type HeatGrid } from "./heat-grid";
 
 // Reads the committed heat grid data. Server-only. It is read at run time rather
@@ -40,5 +40,9 @@ export async function heatGrid(): Promise<Loaded | null> {
 export async function gridSummary(): Promise<GridSummary | null> {
   const data = await heatGrid();
   const profiles = new Set(COMPANIES.map((c) => c.slug));
-  return data && summarise(data.grid, data.version, (slug) => profiles.has(slug));
+  if (!data) return null;
+  // Group names follow the app's own labels, so a rename (Manufacturers to Broad-line chips) reaches the page without rebuilding the file.
+  const named = (key: string, label: string) => (COHORT_LABELS as Record<string, string>)[key] ?? label;
+  const grid = { ...data.grid, groups: data.grid.groups.map((g) => ({ ...g, label: named(g.key, g.label) })) };
+  return summarise(grid, data.version, (slug) => profiles.has(slug));
 }
