@@ -35,13 +35,12 @@ export default async function QbrPage({ searchParams }: { searchParams: Promise<
           company ? (
             <>
               <PrintButton />
-              <ButtonLink
-                href={`/tools/deck?company=${company.slug}&from=qbr&meeting=${setup.meeting}${setup.focus ? `&focus=${encodeURIComponent(setup.focus)}` : ""}`}
-                variant="primary"
-              >
-                <Presentation className="h-4 w-4" strokeWidth={1.5} aria-hidden />
-                Export to deck
-              </ButtonLink>
+              {roleOf(company) === "supplier" && (
+                <ButtonLink href={`/tools/deck?company=${company.slug}`} variant="primary">
+                  <Presentation className="h-4 w-4" strokeWidth={1.5} aria-hidden />
+                  Build a QBR deck
+                </ButtonLink>
+              )}
             </>
           ) : undefined
         }

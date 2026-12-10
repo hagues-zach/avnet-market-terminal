@@ -3,7 +3,6 @@
 import { Suspense, use, useId, useState } from "react";
 import Link from "next/link";
 import { VIEWS, goalSeek, lead, money, path, pct, project, type Assumptions, type MarketView, type SegmentInput } from "@/lib/scenario/model";
-import { deckHref } from "@/lib/deck/outline";
 import { DataChip } from "@/components/ui/chip";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { ExplainScenario } from "@/components/explain/share";
@@ -471,13 +470,6 @@ export function ScenarioModeler({
       </div>
 
       <p className="flex flex-wrap items-center gap-2 text-body-sm text-ink-muted">
-        {uniform !== null && !p.rows.some((r) => r.edited) ? (
-          <Link href={deckHref({ from: "scenario", scenario: { years: a.years, view: a.view, share: uniform } })} className={link}>
-            Send to Pitch Deck Builder
-          </Link>
-        ) : (
-          <span>Set one share change for every segment, with forecast growth, to send this scenario to a deck.</span>
-        )}
         <DataChip status="planned" />
         Saving and comparing scenarios arrive with the database (step 4.1).
       </p>

@@ -31,7 +31,7 @@ type State =
   | { kind: "done"; added: number; already: number; overLimit: number; skipped: Skipped[] }
   | { kind: "error"; message: string };
 
-export function DeckPackages({ suppliers }: { suppliers: { slug: string; name: string }[] }) {
+export function DeckPackages({ suppliers, supplier }: { suppliers: { slug: string; name: string }[]; supplier?: string }) {
   const uid = useId();
   return (
     <section aria-labelledby={`${uid}-packages`} className="rounded-sm border border-hairline bg-surface px-4 py-3">
@@ -50,7 +50,7 @@ export function DeckPackages({ suppliers }: { suppliers: { slug: string; name: s
       <ul className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
         {PACKAGES.map((p) => (
           <li key={p.id} className="flex min-w-0">
-            <PackageCard pkg={p} suppliers={suppliers} />
+            <PackageCard pkg={p} suppliers={suppliers} initialSupplier={p.needsSupplier ? supplier : undefined} />
           </li>
         ))}
       </ul>
@@ -58,11 +58,11 @@ export function DeckPackages({ suppliers }: { suppliers: { slug: string; name: s
   );
 }
 
-function PackageCard({ pkg, suppliers }: { pkg: DeckPackage; suppliers: { slug: string; name: string }[] }) {
+function PackageCard({ pkg, suppliers, initialSupplier }: { pkg: DeckPackage; suppliers: { slug: string; name: string }[]; initialSupplier?: string }) {
   const uid = useId();
   const { items, ready, addMany } = useTray();
   const [state, setState] = useState<State>({ kind: "idle" });
-  const [supplier, setSupplier] = useState("");
+  const [supplier, setSupplier] = useState(initialSupplier && suppliers.some((s) => s.slug === initialSupplier) ? initialSupplier : "");
   const mock = mockSlides(pkg);
   const busy = state.kind === "loading";
   const needsPick = pkg.needsSupplier && !supplier;
