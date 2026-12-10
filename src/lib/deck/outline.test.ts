@@ -89,15 +89,15 @@ assert.equal(unknown.company, undefined);
 assert.equal(unknown.notes.length, 3, "each unknown value is noted, never an error");
 assert.equal(unknown.audience, "internal");
 
-// Every link into the deck parses to the start it promises.
+// Links into the deck: only for a supplier, opening the Supplier QBR package on it.
+// The outline builder is gone, so learn, the scenario modeler and the leads finder no longer link in.
 const sources: [string, RegExp][] = [
-  ["src/app/(terminal)/tools/qbr/page.tsx", /\/tools\/deck\?company=\$\{company\.slug\}&from=qbr/],
-  ["src/app/(terminal)/network/[slug]/page.tsx", /\/tools\/deck\?company=\$\{company\.slug\}&from=profile/],
-  ["src/app/(terminal)/learn/[slug]/page.tsx", /\/tools\/deck\?primer=\$\{p\.slug\}&from=learn/],
-  ["src/components/scenario/modeler.tsx", /deckHref\(\{ from: "scenario"/],
-  ["src/components/leads/finder.tsx", /\/tools\/deck\?company=\$\{c\.slug\}&primer=\$\{p\.slug\}&from=leads/],
+  ["src/app/(terminal)/tools/qbr/page.tsx", /roleOf\(company\) === "supplier" && \([\s\S]*?\/tools\/deck\?company=\$\{company\.slug\}`/],
+  ["src/app/(terminal)/network/[slug]/page.tsx", /role === "supplier" && <ButtonLink href=\{`\/tools\/deck\?company=\$\{company\.slug\}`\}/],
 ];
-for (const [file, re] of sources) assert.match(readFileSync(file, "utf8"), re, `${file} links into the deck`);
+for (const [file, re] of sources) assert.match(readFileSync(file, "utf8"), re, `${file} links into the deck for a supplier`);
+for (const file of ["src/app/(terminal)/learn/[slug]/page.tsx", "src/components/scenario/modeler.tsx", "src/components/leads/finder.tsx"])
+  assert.doesNotMatch(readFileSync(file, "utf8"), /\/tools\/deck\?|deckHref\(/, `${file} doesn't link into the deck`);
 assert.equal(parseStart(q("/tools/deck?company=microchip&from=profile")).from, "profile");
 for (const p of PRIMERS) assert.equal(parseStart(q(`/tools/deck?primer=${p.slug}&from=learn`)).primer?.slug, p.slug, p.slug);
 for (const c of COMPANIES) assert.equal(parseStart(q(`/tools/deck?company=${c.slug}&from=qbr`)).company?.slug, c.slug, c.slug);

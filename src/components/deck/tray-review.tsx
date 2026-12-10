@@ -106,19 +106,20 @@ async function askStoryline(body: { title: string; audience: Audience; items: Tr
   }
 }
 
-export function TrayReview() {
+/** `start`: the deck's name and audience to begin with, as a slide package hands them over (?title=…&audience=…). */
+export function TrayReview({ start }: { start?: { title?: string; audience?: Audience } }) {
   const { items, ready } = useTray();
   if (!ready) return <LoadingBlock label="Reading your deck…" lines={6} />;
   if (!items.length) return <EmptyTray />;
-  return <Review items={items} />;
+  return <Review items={items} start={start} />;
 }
 
-function Review({ items }: { items: TrayItem[] }) {
+function Review({ items, start }: { items: TrayItem[]; start?: { title?: string; audience?: Audience } }) {
   const { move, update, remove, setCommentary, setSections, arrange, summary } = useTray();
   const uid = useId();
   const [selectedId, setSelectedId] = useState(items[0].id);
-  const [title, setTitle] = useState("");
-  const [audience, setAudience] = useState<Audience>("internal");
+  const [title, setTitle] = useState(start?.title ?? "");
+  const [audience, setAudience] = useState<Audience>(start?.audience ?? "internal");
   const [format, setFormat] = useState<Format>("pptx");
   const [state, setState] = useState<{ busy: boolean; error?: string }>({ busy: false });
   const [printing, setPrinting] = useState(false);

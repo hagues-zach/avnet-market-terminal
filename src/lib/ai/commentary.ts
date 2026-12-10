@@ -123,7 +123,11 @@ export async function cachedCommentary(company: Company): Promise<{ digest: Dige
   return hits[0] ? { ...hits[0], digest: plainDeep(hits[0].digest) } : null;
 }
 
-export async function getCommentary(slug: string): Promise<Commentary> {
+/**
+ * With `cachedOnly`, a digest is only read from what's saved, never written: the
+ * slide packages use it, so loading a package never spends Claude credits.
+ */
+export async function getCommentary(slug: string, { cachedOnly = false }: { cachedOnly?: boolean } = {}): Promise<Commentary> {
   const company = COMPANIES.find((c) => c.slug === slug) ?? COMPANIES[0];
   const declaredAgent = process.env.SEC_USER_AGENT;
   if (!declaredAgent) return { company, status: "unavailable", message: "SEC_USER_AGENT is not set, so press releases on sec.gov cannot be read." };
@@ -138,6 +142,7 @@ export async function getCommentary(slug: string): Promise<Commentary> {
 
   const hit = await store.get<Stored>(CACHE, release.accession);
   if (hit) return { ...base, status: "ok", digest: plainDeep(hit.digest) };
+  if (cachedOnly) return { ...base, status: "off", message: "No summary of this release is saved yet." };
   if (!aiConfigured()) return { ...base, status: "off", message: "AI synthesis is off. Set ANTHROPIC_API_KEY to turn it on." };
   if (release.text.length > MAX_CHARS) {
     return { ...base, status: "unavailable", message: "The exhibit is far longer than a press release, so it was not sent for analysis." };

@@ -382,6 +382,36 @@ export function addItem(items: TrayItem[], item: TrayItem): AddResult {
   return { items: [...items, item], added: true };
 }
 
+/** What loading several slides at once did: how many went in, and how many were already there or didn't fit. */
+export interface AddManyResult {
+  items: TrayItem[];
+  added: number;
+  duplicates: number;
+  overLimit: number;
+}
+
+/**
+ * A package's slides into the tray in one change (src/lib/deck/packages.ts).
+ * "replace" makes them the tray; "add" puts them after what's there. Either way a
+ * slide already in the tray is skipped (its copy, and any commentary on it, stays),
+ * and nothing goes past TRAY_LIMIT. Pure.
+ */
+export function addMany(items: TrayItem[], incoming: TrayItem[], mode: "replace" | "add"): AddManyResult {
+  let next = mode === "replace" ? [] : items;
+  let added = 0;
+  let duplicates = 0;
+  let overLimit = 0;
+  for (const item of incoming) {
+    const r = addItem(next, item);
+    if (r.added) {
+      next = r.items;
+      added++;
+    } else if (r.reason === "duplicate") duplicates++;
+    else overLimit++;
+  }
+  return { items: next, added, duplicates, overLimit };
+}
+
 export const removeItem = (items: TrayItem[], id: string) => items.filter((x) => x.id !== id);
 
 /** Move an item one place up (-1) or down (1). */

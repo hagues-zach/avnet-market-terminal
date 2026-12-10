@@ -336,7 +336,6 @@ function Detail({ l, p }: { l: LeadRow; p: Primer }) {
       <div className="mt-4 flex flex-wrap gap-2 border-t border-hairline pt-3">
         <ButtonLink href={`/network/${c.slug}`}>Company Profile</ButtonLink>
         <ButtonLink href={`/tools/qbr?company=${c.slug}&meeting=customer`}>Prepare a QBR</ButtonLink>
-        <ButtonLink href={`/tools/deck?company=${c.slug}&primer=${p.slug}&from=leads`}>Build a pitch</ButtonLink>
       </div>
     </section>
   );

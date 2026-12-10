@@ -547,3 +547,34 @@ export function ProfileFallback({ title }: { title: string }) {
     </Panel>
   );
 }
+
+/**
+ * A company profile's card slides for the Supplier QBR package (src/lib/deck/packages.ts),
+ * from the cards' own builders. Management commentary is only read from what's saved,
+ * so a package never spends Claude credits. A slide with nothing to show is null.
+ */
+export async function profileSlides(company: Company) {
+  const short = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(iso));
+  const [c, articles, business] = await Promise.all([
+    getCommentary(company.slug, { cachedOnly: true }),
+    getCompanyNews(company).catch(() => []),
+    avnetBusiness(company),
+  ]);
+  return {
+    commentary: c.digest ? commentarySlide(company, { digest: c.digest, filedLabel: c.filed ? longDate(c.filed) : undefined }) : null,
+    news: articles.length
+      ? newsSlide(
+          company,
+          articles.map((a) => ({ title: a.title, outlet: a.outlet, kind: a.kind, date: short(a.publishedAt), summary: a.summary })),
+        )
+      : null,
+    business: avnetBusinessSlide(company, {
+      supplier: business.supplier,
+      billings: business.figures?.billings,
+      backlog: business.figures?.backlog,
+      open: business.supplier ? business.figures?.openRegistrations : business.figures?.openQuotes,
+      source: business.status === "mock" ? "Mock model of Avnet" : "Avnet data",
+      hookups: business.hookups,
+    }),
+  };
+}
