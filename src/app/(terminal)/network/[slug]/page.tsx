@@ -8,7 +8,7 @@ import { CompanyResults, QuarterlyDetail, TrendPanel } from "@/components/earnin
 import { PeerSection } from "@/components/earnings/peer-section";
 import { SectionNav } from "@/components/network/section-nav";
 import { Skeleton } from "@/components/ui/states";
-import { PRIVATE_COMPANIES, type PrivateCompany } from "@/lib/data/live/private-companies";
+import { PRIVATE_COMPANIES, isOwned, privateRole, type PrivateCompany } from "@/lib/data/live/private-companies";
 import { isHidden } from "@/lib/visibility";
 import { PageBody } from "@/components/layout/page-body";
 import { PageTitle } from "@/components/ui/page-title";
@@ -232,18 +232,22 @@ function OwnsNote({ owner, owned }: { owner: string; owned: PrivateCompany[] }) 
   );
 }
 
-/** A competitor with no filings: overview, ownership, line card and news, without the earnings sections. */
+/** A company whose filings aren't read: overview, ownership, line card and news, without the earnings sections. */
 function PrivateProfile({ company }: { company: PrivateCompany }) {
   const owns = PRIVATE_COMPANIES.filter((c) => c.ownerSlug === company.slug);
+  const role = privateRole(company);
+  const lineCards = role === "competitor" && !isHidden("/line-cards");
+  const owned = isOwned(company);
+  const from = company.listing ? "Listed; its filings aren't read yet" : owned ? `Part of ${company.owner}` : "Private";
   return (
     <PageBody>
       <PageTitle
         title={company.name}
-        subtitle={`Private: from published rankings${isHidden("/line-cards") ? "" : ", the line-card tracker"} and the Market News feed`}
-        breadcrumb={[{ label: "Companies", href: "/network?role=competitor" }, { label: company.name }]}
+        subtitle={`${from}: from public sources${lineCards ? ", the line-card tracker" : ""} and the Market News feed`}
+        breadcrumb={[{ label: "Companies", href: `/network?role=${role}` }, { label: company.name }]}
       >
-        <Chip>Competitor</Chip>
-        <Chip>Private, no filings</Chip>
+        <Chip>{ROLE_SINGULAR[role]}</Chip>
+        <Chip>{company.listing ? "Filings not read yet" : owned ? `Inside ${company.owner}` : "Private, no filings"}</Chip>
       </PageTitle>
       {owns.length > 0 && <OwnsNote owner={company.name} owned={owns} />}
 

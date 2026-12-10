@@ -11,6 +11,7 @@ export type Cohort =
   | "equipment"
   | "software"
   | "components"
+  | "embedded"
   | "ems"
   | "hyperscaler"
   | "systems"
@@ -26,6 +27,7 @@ export const COHORT_LABELS: Record<Cohort, string> = {
   equipment: "Equipment & packaging",
   software: "Design software",
   components: "Interconnect & passives",
+  embedded: "Embedded computing",
   ems: "Contract manufacturers",
   hyperscaler: "Hyperscalers",
   systems: "Devices & systems",
@@ -48,14 +50,15 @@ export const COHORTS = Object.keys(COHORT_LABELS) as Cohort[];
  * data). A DART filer reports to Korea's regulator
  * under K-IFRS in won, found by DART's own corp code (not the KRX ticker);
  * `segment` takes one segment of the group instead of the whole. A MOPS filer
- * reports to Taiwan's exchange under Taiwan IFRS in NT dollars, by its TWSE code.
+ * reports to Taiwan's exchange under Taiwan IFRS in NT dollars, by its stock code;
+ * `market: "tpex"` marks one listed on the Taipei Exchange (OTC), not the TWSE.
  * An ESEF filer's annual report is read by LEI from filings.xbrl.org; its halves
  * are kept by hand (`halves`), since only the annual report is tagged.
  */
 export type Foreign =
   | { source: "sec-20f"; interim: string; release: string }
   | { source: "dart"; corpCode: string; currency: "KRW"; segment?: "DS" }
-  | { source: "mops"; coId: string; currency: "TWD" }
+  | { source: "mops"; coId: string; currency: "TWD"; market?: "tpex" }
   | { source: "esef"; lei: string; currency: "GBP"; halves: "rs" };
 
 export interface Company {
@@ -139,6 +142,9 @@ export const COMPANIES: Company[] = [
   { slug: "western-digital", name: "Western Digital", cik: 106040, cohort: "memory" },
   { slug: "sandisk", name: "Sandisk", cik: 2023554, cohort: "memory" },
   { slug: "seagate", name: "Seagate", cik: 1137789, cohort: "memory" },
+  { slug: "macronix", name: "Macronix", cohort: "memory", foreign: { source: "mops", coId: "2337", currency: "TWD" } }, // TWSE 2337
+  { slug: "phison", name: "Phison", cohort: "memory", foreign: { source: "mops", coId: "8299", currency: "TWD", market: "tpex" } }, // TPEx 8299
+  { slug: "transcend", name: "Transcend", cohort: "memory", foreign: { source: "mops", coId: "2451", currency: "TWD" } }, // TWSE 2451
   { slug: "gsi-technology", name: "GSI Technology", cik: 1126741, cohort: "memory" },
   { slug: "sk-hynix", name: "SK hynix", cohort: "memory", foreign: { source: "dart", corpCode: "00164779", currency: "KRW" } }, // KRX 000660
   { slug: "samsung-ds", name: "Samsung Device Solutions", cohort: "memory", foreign: { source: "dart", corpCode: "00126380", currency: "KRW", segment: "DS" } }, // KRX 005930
@@ -160,7 +166,10 @@ export const COMPANIES: Company[] = [
   { slug: "corning", name: "Corning", cik: 24741, cohort: "components" },
   { slug: "itt", name: "ITT", cik: 216228, cohort: "components" },
   { slug: "cts", name: "CTS", cik: 26058, cohort: "components" },
+  // Owns KEMET, Pulse and Chilisin, so its results include theirs.
+  { slug: "yageo", name: "Yageo", cohort: "components", foreign: { source: "mops", coId: "2327", currency: "TWD" } }, // TWSE 2327
   { slug: "samsung-em", name: "Samsung Electro-Mechanics", cohort: "components", foreign: { source: "dart", corpCode: "00126371", currency: "KRW" } }, // KRX 009150
+  { slug: "advantech", name: "Advantech", cohort: "embedded", foreign: { source: "mops", coId: "2395", currency: "TWD" } }, // TWSE 2395
   { slug: "jabil", name: "Jabil", cik: 898293, cohort: "ems" },
   { slug: "flex", name: "Flex", cik: 866374, cohort: "ems" },
   { slug: "sanmina", name: "Sanmina", cik: 897723, cohort: "ems" },
@@ -224,6 +233,7 @@ const ROLE_OF_COHORT: Record<Cohort, Role> = {
   connectivity: "supplier",
   memory: "supplier",
   components: "supplier",
+  embedded: "supplier",
   equipment: "ecosystem",
   software: "ecosystem",
   ems: "customer",

@@ -62,7 +62,8 @@ export const STAGES: { id: StageId; name: string; detail: string; cohorts: Cohor
     id: "manufacturers",
     name: "Manufacturers",
     detail: "Chips, memory, interconnect and passives",
-    cohorts: ["manufacturer", "platform", "connectivity", "memory", "components"],
+    // Embedded computing has no US GAAP filer yet, so it adds nothing to the rollups.
+    cohorts: ["manufacturer", "platform", "connectivity", "memory", "components", "embedded"],
   },
   { id: "equipment", name: "Equipment & design", detail: "Fab equipment, packaging, design software", cohorts: ["equipment", "software"] },
 ];

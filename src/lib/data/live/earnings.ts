@@ -382,7 +382,7 @@ async function localFacts(foreign: LocalForeign): Promise<ConceptFact[]> {
     }
     case "mops":
       // History from the committed snapshot; a season filed since then from the OpenAPI.
-      return [...((mopsSnapshot as unknown as MopsSnapshot).companies[foreign.coId] ?? []), ...(await fetchMopsLatest(foreign.coId))];
+      return [...((mopsSnapshot as unknown as MopsSnapshot).companies[foreign.coId] ?? []), ...(await fetchMopsLatest(foreign.coId, foreign.market))];
     case "esef":
       return [...(await fetchEsef(foreign.lei, foreign.currency)), ...rsHalves()];
   }

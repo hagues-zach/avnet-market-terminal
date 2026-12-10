@@ -179,8 +179,9 @@ export function avnetBusinessSlide(
 /* ---------- Private companies ---------- */
 
 /**
- * A private competitor: its published sales as the figure, with what the ranking says
- * of it, beside the key facts the rail lists (owner, headquarters, filings, role).
+ * A company whose filings aren't read: its published sales as the figure, with what the
+ * ranking says of it, beside the key facts the rail lists (owner, headquarters, filings,
+ * role). `filings` and `role` are the rail's wording; a private competitor by default.
  */
 export function privateOverviewSlide(company: {
   slug: string;
@@ -188,10 +189,17 @@ export function privateOverviewSlide(company: {
   summary: string;
   owner: string;
   hq: string;
+  listing?: string;
+  filings?: string;
+  role?: string;
   sales?: { value: number; year: number; note?: string; source: string };
 }): CardSlide {
   const s = company.sales;
   const usd = (v: number) => (v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : `$${Math.round(v / 1e6)}M`);
+  const filings = company.filings ?? "None; private";
+  const missing = company.listing
+    ? { value: "Not read yet", note: `Listed in ${company.listing}` }
+    : { value: "Not published", note: `${company.name} doesn't publish its sales` };
   return panelsSlide({
     key: `profile:${company.slug}:overview`,
     title: company.name,
@@ -203,19 +211,19 @@ export function privateOverviewSlide(company: {
         kicker: s ? `${s.year} sales, worldwide` : "Sales",
         figure: s
           ? { value: usd(s.value), note: "A published estimate, not a filing", ...(s.note ? { caption: `${s.note}.` } : {}) }
-          : { value: "Not published", note: `${company.name} doesn't publish its sales` },
-        foot: [s ? "It isn't updated each quarter." : "No public filings."],
+          : missing,
+        foot: [s ? "It isn't updated each quarter." : company.filings || company.listing ? `${filings}.` : "No public filings."],
       },
       {
         kicker: "Key facts",
         metrics: [
           { label: "Owner", value: company.owner },
           { label: "Headquarters", value: company.hq },
-          { label: "Filings", value: "None; private" },
-          { label: "Role", value: "Competitor" },
+          { label: "Filings", value: filings },
+          { label: "Role", value: company.role ?? "Competitor" },
         ],
       },
     ],
-    source: s?.source ?? "No public filings",
+    source: s?.source ?? (company.filings || company.listing ? filings : "No public filings"),
   });
 }

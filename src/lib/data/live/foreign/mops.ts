@@ -13,7 +13,13 @@ import type { ConceptFact } from "./st-6k";
 // fast JSON response, to add a season filed since the snapshot.
 
 const PAGE = "https://mopsov.twse.com.tw/server-java/t164sb01";
-const OPENAPI_INCOME = "https://openapi.twse.com.tw/v1/opendata/t187ap06_L_ci";
+// TWSE lists its own companies' income statements; the Taipei Exchange (TPEx)
+// publishes the same statement for its OTC companies under English key names.
+const OPENAPI_INCOME = {
+  twse: "https://openapi.twse.com.tw/v1/opendata/t187ap06_L_ci",
+  tpex: "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap06_O_ci",
+} as const;
+export type Market = keyof typeof OPENAPI_INCOME;
 const OPENAPI_TIMEOUT_MS = 15_000;
 
 /** Seasons and the quarter each closes. Taiwanese filers here keep a calendar fiscal year. */
@@ -157,14 +163,18 @@ const OPENAPI_FIELDS: [string, string, boolean?][] = [
 /** "1151030" (ROC year 115) → "2026-10-30". */
 const rocDate = (d: string) => `${Number(d.slice(0, d.length - 4)) + 1911}-${d.slice(-4, -2)}-${d.slice(-2)}`;
 
-/** The company's latest season from the OpenAPI listing, as year-to-date income facts. */
+// The listing's identifying columns: TWSE's Chinese names, then TPEx's English ones.
+const KEYS = { code: ["公司代號", "SecuritiesCompanyCode"], year: ["年度", "Year"], season: ["季別", "Season"], date: ["出表日期", "Date"] } as const;
+const pick = (row: OpenApiIncomeRow, names: readonly string[]) => names.map((n) => row[n]).find((v) => v !== undefined) ?? "";
+
+/** The company's latest season from either exchange's OpenAPI listing, as year-to-date income facts. */
 export function parseOpenApiIncome(rows: OpenApiIncomeRow[], coId: string): ConceptFact[] {
-  const row = rows.find((r) => r["公司代號"] === coId);
-  const s = row && SEASONS[Number(row["季別"]) - 1];
+  const row = rows.find((r) => pick(r, KEYS.code) === coId);
+  const s = row && SEASONS[Number(pick(row, KEYS.season)) - 1];
   if (!row || !s) return [];
-  const year = Number(row["年度"]) + 1911;
+  const year = Number(pick(row, KEYS.year)) + 1911;
   const url = mopsPage(coId, year, s.season);
-  const meta = { form: `MOPS ${s.name}`, filed: rocDate(row["出表日期"]), accn: url, url };
+  const meta = { form: `MOPS ${s.name}`, filed: rocDate(pick(row, KEYS.date)), accn: url, url };
   return OPENAPI_FIELDS.flatMap(([field, concept, cost]) => {
     const v = Number(row[field]);
     if (!row[field] || !Number.isFinite(v)) return [];
@@ -173,9 +183,9 @@ export function parseOpenApiIncome(rows: OpenApiIncomeRow[], coId: string): Conc
 }
 
 /** The latest season's income from the OpenAPI; empty when it can't be reached in time. */
-export async function fetchMopsLatest(coId: string): Promise<ConceptFact[]> {
+export async function fetchMopsLatest(coId: string, market: Market = "twse"): Promise<ConceptFact[]> {
   try {
-    const res = await fetch(OPENAPI_INCOME, { signal: AbortSignal.timeout(OPENAPI_TIMEOUT_MS), cache: "no-store" });
+    const res = await fetch(OPENAPI_INCOME[market],{ signal: AbortSignal.timeout(OPENAPI_TIMEOUT_MS), cache: "no-store" });
     if (!res.ok) return [];
     return parseOpenApiIncome((await res.json()) as OpenApiIncomeRow[], coId);
   } catch {
