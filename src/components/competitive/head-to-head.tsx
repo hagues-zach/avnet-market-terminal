@@ -477,27 +477,33 @@ function trendsSlide(
       { title: "Eight quarters", rows, rowRules: true },
       ...(rl
         ? [
-            {
-              title: `Regional mix, ${rl}`,
-              table: {
-                columns: ["Region", "Avnet", "Share", "Growth", "Arrow", "Share", "Growth"],
-                rows: REGIONS.map((r) => {
-                  const x = at(region(ra, r), rl);
-                  const y = at(region(rb, r), rl);
-                  return {
-                    label: r,
-                    cells: [
-                      format("usd", x?.revenue),
-                      { text: share(x?.revenue !== undefined && totals.avnet ? x.revenue / totals.avnet : undefined), muted: true },
-                      x?.yoy === undefined ? NA : format("growth", x.yoy),
-                      format("usd", y?.revenue),
-                      { text: share(y?.revenue !== undefined && totals.arrow ? y.revenue / totals.arrow : undefined), muted: true },
-                      y?.yoy === undefined ? NA : format("growth", y.yoy),
-                    ],
-                  };
-                }),
-              },
-            },
+            (() => {
+              const pick = (list: MemberSeries[]) => REGIONS.map((r) => at(region(list, r), rl));
+              const xa = pick(ra);
+              const xb = pick(rb);
+              const pct = (v: number | undefined, t: number | undefined) => share(v !== undefined && t ? v / t : undefined);
+              const growth = (v: number | undefined) => (v === undefined ? NA : { change: format("growth", v), tone: v >= 0 ? ("good" as const) : ("bad" as const) });
+              return {
+                title: `Revenue by region, ${rl}`,
+                columns: {
+                  labels: [...REGIONS],
+                  // Side by side in each region, Avnet first, as the page sets the pair.
+                  series: [
+                    { name: "Avnet", color: VIZ.avnet, values: xa.map((x) => x?.revenue ?? null) },
+                    { name: "Arrow", color: VIZ.arrow, values: xb.map((x) => x?.revenue ?? null) },
+                  ],
+                  unit: "usd" as const,
+                  totals: true,
+                  rowsTitle: "Share of sales and growth on a year ago",
+                  rows: [
+                    { label: "Avnet share", color: VIZ.avnet, cells: xa.map((x) => pct(x?.revenue, totals.avnet)) },
+                    { label: "Arrow share", color: VIZ.arrow, cells: xb.map((x) => pct(x?.revenue, totals.arrow)) },
+                    { label: "Avnet growth", color: VIZ.avnet, cells: xa.map((x) => growth(x?.yoy)) },
+                    { label: "Arrow growth", color: VIZ.arrow, cells: xb.map((x) => growth(x?.yoy)) },
+                  ],
+                },
+              };
+            })(),
           ]
         : []),
     ],

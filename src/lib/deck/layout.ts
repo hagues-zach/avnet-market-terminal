@@ -497,7 +497,9 @@ function placeChart(
   const headRow = Boolean(c.rowsHead?.length);
   const rowsH = c.rows?.length ? z(0.08) + (headRow ? rowH : c.rowsTitle ? z(0.18) : 0) + c.rows.length * rowH : 0;
   const gutter = gutterOf();
-  const totalsShown = Boolean(c.totals) && barS.length > 0 && totals.some((t) => t !== 0);
+  // Clustered, each column carries its own value instead of a total.
+  const eachShown = Boolean(c.totals) && !c.stacked && barS.length > 1;
+  const totalsShown = Boolean(c.totals) && barS.length > 0 && (eachShown || totals.some((t) => t !== 0));
   const lastShown = Boolean(c.labelLast) && barS.length === 1 && known(barS[0].values[n - 1]);
   const headroom = headH + (totalsShown || lastShown ? z(0.18) : z(0.08));
   // A column below zero carries its figure under it, so the foot needs the same room as the head.
@@ -570,6 +572,13 @@ function placeChart(
         // A forecast is outlined and dashed, as the page draws it; among several series it keeps a light fill so each still reads.
         if (isForecast(i) || s.dashed) items.push({ kind: "frame", x: x0, y: y0, w: cw, h, color: s.color, width: 1.25, dashed: true, ...(barS.length > 1 ? { fill: s.color, opacity: 0.28 } : {}) });
         else items.push({ kind: "rect", x: x0, y: y0, w: cw, h, color: s.color });
+        if (eachShown) {
+          const lw = bw * 1.6;
+          // Centred on its column, but never past the chart's edge.
+          const lx = Math.max(box.x, Math.min(x0 + cw / 2 - lw / 2, box.x + box.w - lw));
+          if (v > 0) text(lx, y0 - z(0.17), lw, z(0.15), [{ text: valueText(v), size: z(7) }], { align: "center", valign: "bottom" });
+          else text(lx, y0 + h + z(0.02), lw, z(0.15), [{ text: valueText(v), size: z(7) }], { align: "center" });
+        }
       });
       // The total centred in the column's own slot; or the latest column's value alone, in bold.
       const figure = totalsShown ? totals[i] : lastShown && i === n - 1 ? totals[i] : 0;
@@ -1072,8 +1081,8 @@ function placeAt(
           let mx = x;
           for (const m of r.markers) {
             const mw = (m.text.length * z(9.5) * (m.strong ? 0.62 : 0.56)) / 72 + 0.1;
-            // A marker that would run into the lines beside it starts a line of its own.
-            if (mx > x && mx + z(0.14) + mw > x + tw) {
+            // A marker that would run into the lines beside it starts a line of its own; beside lines they always stack, so every row reads alike.
+            if (mx > x && (linesW > 0 || mx + z(0.14) + mw > x + tw)) {
               mx = x;
               y += z(0.22);
             }

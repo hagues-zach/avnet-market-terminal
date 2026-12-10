@@ -950,6 +950,26 @@ assert.equal(chartFromFacts({ headline: "x", columns: ["", "A", "B"], facts: [{ 
   assert.ok(q1 && q1.kind === "text" && q1.align === "center", "a heat column's head is centred over it");
   const fill2 = heatFills.find((it) => it.color === "#9C3F8F")!;
   assert.ok(plus2 && fill2.x > plus2.x && fill2.x + fill2.w < plus2.x + plus2.w, "the fill sits inside its cell, a hairline of white around it");
+
+  // Clustered columns with totals: each column carries its own value over it.
+  const regions = layoutPanels(
+    [
+      {
+        columns: {
+          labels: ["Americas", "EMEA", "Asia"],
+          series: [
+            { name: "Avnet", color: "#41C363", values: [2.86e9, 2.74e9, 5.12e9] },
+            { name: "Arrow", color: "#4273B8", values: [4.0e9, 3.51e9, 3.2e9] },
+          ],
+          totals: true,
+        },
+      },
+    ],
+    box,
+  );
+  inside(regions, "clustered columns");
+  const colLabels = regions.filter((it) => it.kind === "text" && /^\$\d/.test(it.runs[0]?.text ?? "") && it.runs[0].size < 9);
+  assert.ok(colLabels.length >= 6, "each of the six columns is labelled");
 }
 
 console.log("layout.test.ts: ok");
