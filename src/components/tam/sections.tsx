@@ -228,8 +228,6 @@ export function TrendRow({ t, vintage }: { t: TamSummary; vintage: string }) {
 
 export function CategoryCard({ t, vintage }: { t: TamSummary; vintage: string }) {
   const rows = categoryRows(t);
-  const maxMarket = Math.max(...rows.map((r) => r.market), 1);
-  const maxSom = Math.max(...rows.map((r) => r.som), 1);
   const [a, b] = [...rows].sort((x, y) => y.growth - x.growth);
   const takeaway = a && b
     ? `${PRODUCT_LABEL[a.product]} and ${PRODUCT_LABEL[b.product].toLowerCase()} grew fastest and make up ${pct(a.shareOfTam + b.shareOfTam)} of the market`
@@ -241,28 +239,7 @@ export function CategoryCard({ t, vintage }: { t: TamSummary; vintage: string })
         subtitle={takeaway}
         bodyClassName="px-0 pb-0"
         footer={<SourceLine source={`${vintage} by product category; served and Avnet columns from billings and the code map (mock)`} />}
-        deck={tableSlide({
-          key: "tam:where-the-market-is-growing",
-          title: "Where the market is growing",
-          text: takeaway,
-          columns: ["Category", `${t.latestYear} market`, `Growth on ${t.latestYear - 1}`, "Share of TAM", "Served (mock)", "Avnet SOM (mock)", "Share of served"],
-          // As the page's table: the market and Avnet's part each with its bar ahead of the figure (grey, Avnet Green).
-          rows: [...rows]
-            .sort((x, y) => y.market - x.market)
-            .map((r) => ({
-              label: PRODUCT_LABEL[r.product],
-              values: [
-                { text: formatUsdMillions(r.market), bar: { share: r.market / maxMarket, color: VIZ.other } },
-                { change: formatGrowth(r.growth), tone: toneOf(r.growth) },
-                pct(r.shareOfTam),
-                formatUsdMillions(r.served),
-                { text: formatUsdMillions(r.som), bar: { share: r.som / maxSom, color: VIZ.avnet } },
-                pct(r.shareOfServed),
-              ],
-            })),
-          source: `${vintage} by product category; served and Avnet columns from billings and the code map (mock)`,
-          hookups: ["billings", "code-map"],
-        })}
+        deck={categorySlide(t, vintage)}
       >
         <CategoryTable rows={rows} />
       </Panel>
@@ -548,4 +525,37 @@ export function MethodCard({ vintage }: { vintage: string }) {
       </div>
     </Panel>
   );
+}
+
+/** Where the market is growing, as the card's table; shared with the slide packages (src/lib/deck/packages.ts). */
+export function categorySlide(t: TamSummary, vintage: string) {
+  const rows = categoryRows(t);
+  const maxMarket = Math.max(...rows.map((r) => r.market), 1);
+  const maxSom = Math.max(...rows.map((r) => r.som), 1);
+  const [a, b] = [...rows].sort((x, y) => y.growth - x.growth);
+  const takeaway = a && b
+    ? `${PRODUCT_LABEL[a.product]} and ${PRODUCT_LABEL[b.product].toLowerCase()} grew fastest and make up ${pct(a.shareOfTam + b.shareOfTam)} of the market`
+    : "";
+  return tableSlide({
+    key: "tam:where-the-market-is-growing",
+    title: "Where the market is growing",
+    text: takeaway,
+    columns: ["Category", `${t.latestYear} market`, `Growth on ${t.latestYear - 1}`, "Share of TAM", "Served (mock)", "Avnet SOM (mock)", "Share of served"],
+    // As the page's table: the market and Avnet's part each with its bar ahead of the figure (grey, Avnet Green).
+    rows: [...rows]
+      .sort((x, y) => y.market - x.market)
+      .map((r) => ({
+        label: PRODUCT_LABEL[r.product],
+        values: [
+          { text: formatUsdMillions(r.market), bar: { share: r.market / maxMarket, color: VIZ.other } },
+          { change: formatGrowth(r.growth), tone: toneOf(r.growth) },
+          pct(r.shareOfTam),
+          formatUsdMillions(r.served),
+          { text: formatUsdMillions(r.som), bar: { share: r.som / maxSom, color: VIZ.avnet } },
+          pct(r.shareOfServed),
+        ],
+      })),
+    source: `${vintage} by product category; served and Avnet columns from billings and the code map (mock)`,
+    hookups: ["billings", "code-map"],
+  });
 }

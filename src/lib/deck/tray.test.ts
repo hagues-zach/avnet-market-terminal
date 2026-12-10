@@ -7,6 +7,7 @@ import { chartSlideTitle, chartViewToPreview } from "@/lib/chart-view/to-preview
 import type { Hookup } from "@/lib/hookups";
 import {
   addItem,
+  addMany,
   chartItemId,
   isMock,
   moveItem,
@@ -63,6 +64,33 @@ const full = Array.from({ length: TRAY_LIMIT }, (_, i) => item(`x${i}`));
 const over = addItem(full, item("one-more"));
 assert.equal(!over.added && over.reason, "full");
 assert.equal(over.items.length, TRAY_LIMIT);
+
+/* ---------- Loading a package ---------- */
+
+{
+  const had = [item("a", { commentary: { headline: "Mine", bullets: [], writtenAt: "2026-12-01" } }), item("b")];
+  const pkg = [item("a"), item("c"), item("d")];
+  const added = addMany(had, pkg, "add");
+  assert.deepEqual(added.items.map((x) => x.id), ["a", "b", "c", "d"], "add puts new slides after the tray's");
+  assert.equal(added.added, 2);
+  assert.equal(added.duplicates, 1);
+  assert.equal(added.items[0].commentary?.headline, "Mine", "a slide already there keeps its commentary");
+
+  const replaced = addMany(had, pkg, "replace");
+  assert.deepEqual(replaced.items.map((x) => x.id), ["a", "c", "d"], "replace makes the package the tray");
+  assert.equal(replaced.added, 3);
+  assert.equal(replaced.items[0].commentary, undefined, "replace takes the package's copy");
+
+  const twice = addMany([], [item("a"), item("a")], "replace");
+  assert.equal(twice.items.length, 1, "a package can't add one slide twice");
+  assert.equal(twice.duplicates, 1);
+
+  const nearlyFull = Array.from({ length: TRAY_LIMIT - 1 }, (_, i) => item(`x${i}`));
+  const capped = addMany(nearlyFull, pkg, "add");
+  assert.equal(capped.items.length, TRAY_LIMIT);
+  assert.equal(capped.added, 1);
+  assert.equal(capped.overLimit, 2, "slides past the limit are counted, not added");
+}
 
 const three = [item("a"), item("b"), item("c")];
 assert.deepEqual(

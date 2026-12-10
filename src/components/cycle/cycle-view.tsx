@@ -192,27 +192,7 @@ export async function CycleView() {
         title="How we got here"
         subtitle="Supply-chain revenue growth on a year ago, by calendar quarter, with the phase each quarter was in"
         footer={<SourceLine source="SEC filings" asOf={latest} />}
-        deck={panelsSlide({
-          key: "cycle:how-we-got-here",
-          title: "How we got here",
-          text: `${phase ?? "The cycle"}: supply-chain revenue ${growthText(supplyNow?.growth)} on a year ago in ${latest}, from ${growthText(supplyPrior?.growth)} the quarter before.`,
-          // The card's chart across the slide: each quarter's growth over it, its phase under it, the years below.
-          panels: [
-            {
-              columns: {
-                labels: supply.map((p) => p.label.slice(5)),
-                sublabels: phases.map((ph) => (ph ? ph.split(", ")[1].replace(/^./, (c) => c.toUpperCase()) : "")),
-                groups: supply.map((p) => p.label.slice(0, 4)),
-                series: [{ name: "Supply-chain revenue growth", color: VIZ.arrow, values: supply.map((p) => p.growth ?? null) }],
-                totals: true,
-                unit: "pct",
-              },
-            },
-          ],
-          source: "SEC filings",
-          period: latest,
-          hookups: ["sec"],
-        })}
+        deck={howWeGotHereSlide(cycle)}
       >
         <GrowthBars rows={supply.map((p, i) => ({ label: p.label, growth: p.growth, phase: phases[i] }))} />
       </Panel>
@@ -446,60 +426,13 @@ function EndDemand({
     .map((g) => ({ g, growth: at(g.points, latest)?.growth }))
     .sort((a, b) => (b.growth ?? -Infinity) - (a.growth ?? -Infinity));
   const max = Math.max(0.01, ...rows.map((r) => Math.abs(r.growth ?? 0)));
-  // Biggest spender first, so the stack, its key and the table read in the same order.
-  const spenders = [...hyperscalers].sort((a, b) => (b.capex ?? -1) - (a.capex ?? -1));
   return (
     <Panel
       title="End demand"
       subtitle={`What the customers are doing: revenue growth on a year ago, ${latest}`}
       footer={<SourceLine source="SEC filings" asOf={latest} />}
       bodyClassName="space-y-4"
-      deck={panelsSlide({
-        key: "cycle:end-demand",
-        title: "End demand",
-        text: endDemandText(rows, latest, capex),
-        // The spending trend stacked by company across most of the slide; beside it the customer
-        // groups ranked with their bars, and each hyperscaler's latest quarter (the chart's key).
-        panels: [
-          {
-            title: "Hyperscaler capital spending",
-            detail: "Each company's capex by calendar quarter. A quarter shows once all five have reported",
-            width: 1.5,
-            columns: {
-              labels: capex.map((c) => c.label.slice(5)),
-              groups: capex.map((c) => c.label.slice(0, 4)),
-              series: spenders.map((h, i) => ({
-                name: h.name,
-                color: chartSeriesColor(i),
-                values: capex.map((c) => (c.total === undefined ? null : (c.parts[h.slug] ?? null))),
-              })),
-              stacked: true,
-              totals: true,
-              legend: true,
-            },
-          },
-          {
-            title: "Customer growth on a year ago",
-            detail: latest,
-            rows: rows.map(({ g, growth }) => ({
-              title: COHORT_LABELS[g.cohort],
-              value: growthText(growth),
-              bar: { share: Math.abs(growth ?? 0) / max, color: VIZ.benchmark },
-            })),
-            table: {
-              columns: ["Hyperscaler", "Latest capex", "YoY"],
-              rows: spenders.map((h, i) => ({
-                label: h.name,
-                marker: chartSeriesColor(i),
-                cells: [format("usd", h.capex), h.yoy === undefined ? { text: NA, muted: true } : { change: growthText(h.yoy), tone: toneOf(h.yoy, true) }],
-              })),
-            },
-          },
-        ],
-        source: "SEC filings",
-        period: latest,
-        hookups: ["sec"],
-      })}
+      deck={endDemandSlide(demandGroups, latest, capex, hyperscalers)}
     >
       <ul className="space-y-2">
         {rows.map(({ g, growth }) => (
@@ -705,4 +638,118 @@ export function CycleFallback() {
       </Panel>
     </div>
   );
+}
+
+/** End demand as the card shows it: each customer group's growth beside the hyperscalers' capex. */
+function endDemandSlide(
+  demandGroups: GroupSeries[],
+  latest: string,
+  capex: { label: string; total?: number; yoy?: number; parts: Record<string, number> }[],
+  hyperscalers: { slug: string; name: string; capex?: number; yoy?: number; label?: string }[],
+) {
+  const rows = demandGroups
+    .map((g) => ({ g, growth: at(g.points, latest)?.growth }))
+    .sort((a, b) => (b.growth ?? -Infinity) - (a.growth ?? -Infinity));
+  const max = Math.max(0.01, ...rows.map((r) => Math.abs(r.growth ?? 0)));
+  // Biggest spender first, so the stack, its key and the table read in the same order.
+  const spenders = [...hyperscalers].sort((a, b) => (b.capex ?? -1) - (a.capex ?? -1));
+  return panelsSlide({
+    key: "cycle:end-demand",
+    title: "End demand",
+    text: endDemandText(rows, latest, capex),
+    // The spending trend stacked by company across most of the slide; beside it the customer
+    // groups ranked with their bars, and each hyperscaler's latest quarter (the chart's key).
+    panels: [
+      {
+        title: "Hyperscaler capital spending",
+        detail: "Each company's capex by calendar quarter. A quarter shows once all five have reported",
+        width: 1.5,
+        columns: {
+          labels: capex.map((c) => c.label.slice(5)),
+          groups: capex.map((c) => c.label.slice(0, 4)),
+          series: spenders.map((h, i) => ({
+            name: h.name,
+            color: chartSeriesColor(i),
+            values: capex.map((c) => (c.total === undefined ? null : (c.parts[h.slug] ?? null))),
+          })),
+          stacked: true,
+          totals: true,
+          legend: true,
+        },
+      },
+      {
+        title: "Customer growth on a year ago",
+        detail: latest,
+        rows: rows.map(({ g, growth }) => ({
+          title: COHORT_LABELS[g.cohort],
+          value: growthText(growth),
+          bar: { share: Math.abs(growth ?? 0) / max, color: VIZ.benchmark },
+        })),
+        table: {
+          columns: ["Hyperscaler", "Latest capex", "YoY"],
+          rows: spenders.map((h, i) => ({
+            label: h.name,
+            marker: chartSeriesColor(i),
+            cells: [format("usd", h.capex), h.yoy === undefined ? { text: NA, muted: true } : { change: growthText(h.yoy), tone: toneOf(h.yoy, true) }],
+          })),
+        },
+      },
+    ],
+    source: "SEC filings",
+    period: latest,
+    hookups: ["sec"],
+  });
+}
+
+/** Supply-chain revenue growth by quarter with the phase each was in, as the card's chart. */
+function howWeGotHereSlide(cycle: Awaited<ReturnType<typeof getCycle>>) {
+  const { labels, latest, supply, phases, phase } = cycle;
+  const supplyNow = at(supply, latest);
+  const supplyPrior = at(supply, labels[labels.length - 2]);
+  return panelsSlide({
+    key: "cycle:how-we-got-here",
+    title: "How we got here",
+    text: `${phase ?? "The cycle"}: supply-chain revenue ${growthText(supplyNow?.growth)} on a year ago in ${latest}, from ${growthText(supplyPrior?.growth)} the quarter before.`,
+    // The card's chart across the slide: each quarter's growth over it, its phase under it, the years below.
+    panels: [
+      {
+        columns: {
+          labels: supply.map((p) => p.label.slice(5)),
+          sublabels: phases.map((ph) => (ph ? ph.split(", ")[1].replace(/^./, (c) => c.toUpperCase()) : "")),
+          groups: supply.map((p) => p.label.slice(0, 4)),
+          series: [{ name: "Supply-chain revenue growth", color: VIZ.arrow, values: supply.map((p) => p.growth ?? null) }],
+          totals: true,
+          unit: "pct",
+        },
+      },
+    ],
+    source: "SEC filings",
+    period: latest,
+    hookups: ["sec"],
+  });
+}
+
+/**
+ * The Market Cycle page's slides, built on the server for the slide packages
+ * (src/lib/deck/packages.ts) with the cards' own builders. Null when the filings
+ * couldn't be read.
+ */
+export async function cycleSlides() {
+  const cycle = await getCycle();
+  const { labels, latest, groups, hyperscalerCapex, hyperscalers } = cycle;
+  if (!latest) return { howWeGotHere: null, inventory: null, endDemand: null };
+  const group = (cohort: string) => groups.find((g) => g.cohort === cohort)!;
+  return {
+    howWeGotHere: howWeGotHereSlide(cycle),
+    inventory: inventorySlide(
+      [
+        { name: "Broad-line chips", points: group("manufacturer").points },
+        { name: "Distributors", points: group("distributor").points },
+        { name: "Contract manufacturers", points: group("ems").points },
+      ],
+      labels,
+      latest,
+    ),
+    endDemand: endDemandSlide(groups.filter((g) => isDemand(g.cohort)), latest, hyperscalerCapex, hyperscalers),
+  };
 }

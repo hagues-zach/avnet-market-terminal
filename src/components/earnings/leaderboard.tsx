@@ -30,25 +30,43 @@ function Marker({ className }: { className: string }) {
 }
 
 /** Server component: every US filer on its latest quarter, ranked on one measure, within a group or across all. */
-export async function LeaderboardView({ measure, group }: { measure: Measure; group: Cohort | "all" }) {
+/** The ranking, its medians, the movers and Avnet's place, for one measure and group. */
+async function leaderboardData(measure: Measure, group: Cohort | "all") {
   const everyone = (await getAllEarnings()).filter((e) => isUsFiler(e.company));
   const all = everyone.filter((e) => group === "all" || e.company.cohort === group);
-  const m = MEASURES[measure];
-  const unit = UNIT[m.kind];
   const ranked = rank(all, measure);
-  const median = medianOf(ranked);
-  const moved = movers(ranked, measure);
   const growthRank = measure === "revenueYoY" ? ranked : rank(all, "revenueYoY");
-  const points = ranked.map((r) => ({ slug: r.company.slug, name: r.company.name, value: r.value, growth: r.growth, margin: r.margin }));
-  const { rows, median: tableMedian } = await peerRows(group);
   const scope = group === "all" ? `All ${US_FILERS.length} companies` : COHORT_LABELS[group];
-  const marginMedian = medianOf(rank(all, "operatingMargin"));
   // Avnet anchors the scatter: in its own group it's one of the dots; in any other it's drawn for reference.
   const avnet = rank(everyone, "revenueYoY").find((r) => r.company.slug === "avnet");
   const anchor =
     avnet && avnet.growth !== undefined && avnet.margin !== undefined
       ? { growth: avnet.growth, margin: avnet.margin, inGroup: all.some((e) => e.company.slug === "avnet") }
       : undefined;
+  return { all, ranked, median: medianOf(ranked), moved: movers(ranked, measure), growthRank, scope, marginMedian: medianOf(rank(all, "operatingMargin")), avnet, anchor };
+}
+
+/**
+ * The Leaderboard's three slides for one measure and group (revenue growth across every
+ * company by default), built on the server for the slide packages with the cards' own
+ * builders. Null when no company has reported the measure.
+ */
+export async function leaderboardSlides(measure: Measure = "revenueYoY", group: Cohort | "all" = "all") {
+  const d = await leaderboardData(measure, group);
+  if (!d.ranked.length) return { ranked: null, growthMargin: null, movers: null };
+  return {
+    ranked: rankedSlide(measure, group, d.scope, d.ranked, d.median),
+    growthMargin: growthMarginSlide(group, d.scope, d.growthRank, medianOf(d.growthRank), d.marginMedian, d.anchor),
+    movers: moversSlide(measure, group, d.scope, d.moved),
+  };
+}
+
+export async function LeaderboardView({ measure, group }: { measure: Measure; group: Cohort | "all" }) {
+  const { ranked, median, moved, growthRank, scope, marginMedian, avnet, anchor } = await leaderboardData(measure, group);
+  const m = MEASURES[measure];
+  const unit = UNIT[m.kind];
+  const points = ranked.map((r) => ({ slug: r.company.slug, name: r.company.name, value: r.value, growth: r.growth, margin: r.margin }));
+  const { rows, median: tableMedian } = await peerRows(group);
   const scatterPoints = [
     ...growthRank.map((r) => ({ slug: r.company.slug, name: r.company.name, value: r.value, growth: r.growth, margin: r.margin })),
     ...(avnet && anchor && !anchor.inGroup ? [{ slug: "avnet", name: "Avnet", value: avnet.value, growth: anchor.growth, margin: anchor.margin }] : []),

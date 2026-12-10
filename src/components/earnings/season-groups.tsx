@@ -37,8 +37,37 @@ interface Row {
   indent?: boolean;
 }
 
+/** The season, role by role and group by group, as the card's table. */
+function seasonSlide(quarter: string, prior: string, rows: Row[]) {
+  return tableSlide({
+    key: "earnings:season-by-group",
+    title: `The ${quarter} season by group`,
+    text: `${quarter} against ${prior}. Growth is the median company's revenue on a year ago.`,
+    columns: ["Group", "Filed the quarter", `Median growth, ${quarter}`, prior, "Growing", "Inventory days, YoY"],
+    // Filed reads left with its progress bar after it, as the card sets it.
+    align: ["left", "left", "right", "right", "right", "right"],
+    widths: [2.1, 2.2, 2.4, 1.1, 1.1, 1.7],
+    rows: rows.map(({ label, s: g, strong, indent }) => ({
+      label,
+      strong,
+      indent,
+      // The bar of those filed, the change in growth on the quarter before, the quarter before in grey
+      // and the inventory change in its colour (fewer days is good), as the card shows them.
+      values: [
+        { text: `${g.filed} of ${g.total}`, bar: { share: g.total ? g.filed / g.total : 0, color: BAR, track: true } },
+        g.filed ? growthCell(g.medianGrowth, g.priorMedianGrowth) : { text: "none filed", muted: true },
+        { text: format("growth", g.priorMedianGrowth), muted: true },
+        g.shareGrowing === undefined ? NA : `${Math.round(g.shareGrowing * 100)}%`,
+        changeCell(g.inventoryDaysChange, days, true),
+      ],
+    })),
+    source: "SEC filings, GAAP as reported",
+    period: quarter,
+  });
+}
+
 /** Server component: the season group by group, from every US filer's filed quarters. */
-export async function SeasonByGroup() {
+async function seasonData() {
   const [earnings, calendar] = await Promise.all([getAllEarnings(), getEarningsCalendar()]);
   const all = earnings.filter((e) => isUsFiler(e.company));
   // The calendar's date, so this and the season overview agree on the quarter.
@@ -51,6 +80,17 @@ export async function SeasonByGroup() {
       ? [{ label: r.label, s: r.total, strong: true }, ...r.groups.map((g) => ({ label: COHORT_LABELS[g.cohort], s: g, cohort: g.cohort, indent: true }))]
       : r.groups.map((g) => ({ label: COHORT_LABELS[g.cohort], s: g, cohort: g.cohort, strong: true })),
   );
+  return { quarter, prior, rows };
+}
+
+/** Season by group's slide, built on the server for the slide packages with the card's own builder. */
+export async function seasonByGroupSlide() {
+  const { quarter, prior, rows } = await seasonData();
+  return seasonSlide(quarter, prior, rows);
+}
+
+export async function SeasonByGroup() {
+  const { quarter, prior, rows } = await seasonData();
 
   return (
     <Panel
@@ -58,31 +98,7 @@ export async function SeasonByGroup() {
       subtitle={`${quarter} against ${prior}. Growth is the median company's revenue on a year ago, for each role and the groups in it; a group's name opens it in the leaderboard`}
       bodyClassName="p-0"
       footer={<SourceLine source="SEC filings, GAAP as reported" />}
-      deck={tableSlide({
-        key: "earnings:season-by-group",
-        title: `The ${quarter} season by group`,
-        text: `${quarter} against ${prior}. Growth is the median company's revenue on a year ago.`,
-        columns: ["Group", "Filed the quarter", `Median growth, ${quarter}`, prior, "Growing", "Inventory days, YoY"],
-        // Filed reads left with its progress bar after it, as the card sets it.
-        align: ["left", "left", "right", "right", "right", "right"],
-        widths: [2.1, 2.2, 2.4, 1.1, 1.1, 1.7],
-        rows: rows.map(({ label, s: g, strong, indent }) => ({
-          label,
-          strong,
-          indent,
-          // The bar of those filed, the change in growth on the quarter before, the quarter before in grey
-          // and the inventory change in its colour (fewer days is good), as the card shows them.
-          values: [
-            { text: `${g.filed} of ${g.total}`, bar: { share: g.total ? g.filed / g.total : 0, color: BAR, track: true } },
-            g.filed ? growthCell(g.medianGrowth, g.priorMedianGrowth) : { text: "none filed", muted: true },
-            { text: format("growth", g.priorMedianGrowth), muted: true },
-            g.shareGrowing === undefined ? NA : `${Math.round(g.shareGrowing * 100)}%`,
-            changeCell(g.inventoryDaysChange, days, true),
-          ],
-        })),
-        source: "SEC filings, GAAP as reported",
-        period: quarter,
-      })}
+      deck={seasonSlide(quarter, prior, rows)}
     >
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse font-body text-table">

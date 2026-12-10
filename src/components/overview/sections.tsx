@@ -3,6 +3,7 @@ import { getCycle, type Cycle } from "@/lib/data/live/cycle";
 import { COHORT_LABELS, isDemand } from "@/lib/data/live/earnings-model";
 import { quarterName } from "@/lib/ask/sentences";
 import { REGION_LABEL, PRODUCT_LABEL, type TamSummary } from "@/lib/data/types";
+import { dataProvider } from "@/lib/data/provider";
 import { getAvnet } from "@/lib/avnet";
 import { bn, forecastDrift, lead, pace, pct, split } from "@/lib/overview/read";
 import { Panel, SourceLine } from "@/components/ui/panel";
@@ -90,28 +91,7 @@ export function MarketYears({ tam, vintage, supply, supplyTile }: { tam: TamSumm
       subtitle={`World semiconductor sales, 2019 to the ${tam.latestYear + 1} forecast`}
       actions={<Chip>{vintage}</Chip>}
       footer={<SourceLine source={`${vintage}, published totals`} />}
-      deck={panelsSlide({
-        key: "overview:market-by-year",
-        title: "The market by year",
-        text: `World semiconductor sales were ${bn(tam.tamUsdM, 1)} in ${tam.latestYear}, ${formatGrowth(tam.yoyGrowth)} on ${tam.latestYear - 1}; WSTS forecasts ${bn(tam.forecastNextYearUsdM, 1)} for ${tam.latestYear + 1}.`,
-        // The card as it reads: the columns with the forecast dashed, then its figures in a row under them.
-        panels: [
-          {
-            columns: {
-              labels: tam.trend.map((p) => (p.isForecast ? `${p.year} forecast` : String(p.year))),
-              series: [{ name: "World market", color: VIZ.arrow, values: tam.trend.map((p) => p.tamUsdM * 1e6) }],
-              forecast: tam.trend.map((p) => Boolean(p.isForecast)),
-              totals: true,
-            },
-            tiles: [
-              { label: `World market, ${tam.latestYear}`, value: bn(tam.tamUsdM, 1), change: formatGrowth(tam.yoyGrowth), tone: "plain", period: `on ${tam.latestYear - 1}` },
-              { label: `WSTS forecast, ${tam.latestYear + 1}`, value: bn(tam.forecastNextYearUsdM, 1), change: formatGrowth(forecastGrowth), tone: "plain", period: `on ${tam.latestYear}` },
-              ...(supplyTile ? [supplyTile] : []),
-            ],
-          },
-        ],
-        source: `${vintage}, published totals`,
-      })}
+      deck={marketYearsSlide(tam, vintage, supplyTile)}
     >
       <MarketByYear points={tam.trend.map((p) => ({ year: p.year, usdM: p.tamUsdM, forecast: p.isForecast }))} />
       <dl className="mt-3 grid grid-cols-1 divide-y divide-hairline border-t border-hairline md:grid-cols-3 md:divide-x md:divide-y-0">
@@ -141,10 +121,7 @@ export function MarketYears({ tam, vintage, supply, supplyTile }: { tam: TamSumm
  */
 export async function MarketYearsWithSupply({ tam, vintage }: { tam: TamSummary; vintage: string }) {
   const cycle = await cycleOrNull();
-  const now = cycle?.supply.find((p) => p.label === cycle.latest);
-  const supplyTile: SupplyTile | undefined =
-    cycle && now?.growth !== undefined ? { label: `Supply-chain revenue, ${quarterName(cycle.latest)}`, value: pct(now.growth), note: `${now.reporting} companies, on a year ago` } : undefined;
-  return <MarketYears tam={tam} vintage={vintage} supply={<SupplyFigure cycle={cycle} />} supplyTile={supplyTile} />;
+  return <MarketYears tam={tam} vintage={vintage} supply={<SupplyFigure cycle={cycle} />} supplyTile={supplyTileOf(cycle)} />;
 }
 
 export function SupplyFigure({ cycle }: { cycle: Cycle | null }) {
@@ -354,50 +331,13 @@ const RELEASE_COLORS = [AVNET.grayLight, AVNET.grayMedium, AVNET.grayDark, VIZ.a
 
 export function ForecastCard({ vintages, year, actuals }: { vintages: { vintage: string; value: number }[]; year: number; actuals: { year: number; usdM: number }[] }) {
   const last = vintages[vintages.length - 1];
-  const releases = forecastReleases(vintages, year);
-  const years = [year - 2, year - 1, year, year + 1];
-  const colorOf = (i: number) => (i === releases.length - 1 ? VIZ.arrow : RELEASE_COLORS[Math.max(0, RELEASE_COLORS.length - 1 - (releases.length - 1 - i))]);
   return (
     <Panel
       title="Where the forecast is heading"
       subtitle={forecastDrift(vintages, year)}
       actions={<Chip>WSTS</Chip>}
       footer={<SourceLine source="WSTS forecast releases" />}
-      deck={panelsSlide({
-        key: "overview:forecast-heading",
-        title: "Where the forecast is heading",
-        text: forecastDrift(vintages, year),
-        // Each year a cluster: what each release forecast for it, then what it came to. Beside it, the card's own figures.
-        panels: [
-          {
-            title: "Each release's forecast, by year, $",
-            tag: "Mock",
-            tagMock: true,
-            width: 1.6,
-            columns: {
-              labels: years.map(String),
-              series: [
-                ...releases.map((r, i) => ({ name: r.release, color: colorOf(i), values: years.map((y) => (r.forecasts[y] === undefined ? null : r.forecasts[y] * 1e6)) })),
-                { name: "Actual", color: VIZ.orange, values: years.map((y) => ((u) => (u === undefined ? null : u * 1e6))(actuals.find((a) => a.year === y)?.usdM)) },
-              ],
-              legend: true,
-            },
-          },
-          {
-            title: `The ${year} forecast, by release`,
-            table: {
-              columns: ["Release", "Forecast", "Change"],
-              rows: vintages.map((v, i) => ({
-                label: v.vintage,
-                marker: colorOf(i),
-                cells: [i === vintages.length - 1 ? { text: bn(v.value, 1), bold: true } : bn(v.value, 1), i ? { change: formatGrowth(v.value / vintages[i - 1].value - 1), tone: "plain" as const } : { text: "", muted: true }],
-              })),
-            },
-          },
-        ],
-        source: `WSTS forecast releases; each release's forecasts for years other than ${year} are mock until the Avnet database holds every release`,
-        hookups: ["wsts"],
-      })}
+      deck={forecastSlide(vintages, year, actuals)}
     >
       <Bars items={vintages.map((v) => ({ label: v.vintage, value: v.value }))} highlight={last?.vintage} />
     </Panel>
@@ -456,4 +396,92 @@ export function RegionsCard({ tam, vintage }: { tam: TamSummary; vintage: string
       <Bars items={rows.map((r) => ({ label: REGION_LABEL[r.region], value: r.usdM, note: <Delta value={r.yoy} neutral /> }))} />
     </Panel>
   );
+}
+
+/** The market by year as the card reads it; shared with the slide packages (src/lib/deck/packages.ts). */
+export function marketYearsSlide(tam: TamSummary, vintage: string, supplyTile?: SupplyTile) {
+  const forecastGrowth = tam.forecastNextYearUsdM / tam.tamUsdM - 1;
+  return panelsSlide({
+    key: "overview:market-by-year",
+    title: "The market by year",
+    text: `World semiconductor sales were ${bn(tam.tamUsdM, 1)} in ${tam.latestYear}, ${formatGrowth(tam.yoyGrowth)} on ${tam.latestYear - 1}; WSTS forecasts ${bn(tam.forecastNextYearUsdM, 1)} for ${tam.latestYear + 1}.`,
+    // The card as it reads: the columns with the forecast dashed, then its figures in a row under them.
+    panels: [
+      {
+        columns: {
+          labels: tam.trend.map((p) => (p.isForecast ? `${p.year} forecast` : String(p.year))),
+          series: [{ name: "World market", color: VIZ.arrow, values: tam.trend.map((p) => p.tamUsdM * 1e6) }],
+          forecast: tam.trend.map((p) => Boolean(p.isForecast)),
+          totals: true,
+        },
+        tiles: [
+          { label: `World market, ${tam.latestYear}`, value: bn(tam.tamUsdM, 1), change: formatGrowth(tam.yoyGrowth), tone: "plain", period: `on ${tam.latestYear - 1}` },
+          { label: `WSTS forecast, ${tam.latestYear + 1}`, value: bn(tam.forecastNextYearUsdM, 1), change: formatGrowth(forecastGrowth), tone: "plain", period: `on ${tam.latestYear}` },
+          ...(supplyTile ? [supplyTile] : []),
+        ],
+      },
+    ],
+    source: `${vintage}, published totals`,
+  });
+}
+
+/** Where the forecast is heading, as the card's chart; shared with the slide packages. */
+export function forecastSlide(vintages: { vintage: string; value: number }[], year: number, actuals: { year: number; usdM: number }[]) {
+  const releases = forecastReleases(vintages, year);
+  const years = [year - 2, year - 1, year, year + 1];
+  const colorOf = (i: number) => (i === releases.length - 1 ? VIZ.arrow : RELEASE_COLORS[Math.max(0, RELEASE_COLORS.length - 1 - (releases.length - 1 - i))]);
+  return panelsSlide({
+    key: "overview:forecast-heading",
+    title: "Where the forecast is heading",
+    text: forecastDrift(vintages, year),
+    // Each year a cluster: what each release forecast for it, then what it came to. Beside it, the card's own figures.
+    panels: [
+      {
+        title: "Each release's forecast, by year, $",
+        tag: "Mock",
+        tagMock: true,
+        width: 1.6,
+        columns: {
+          labels: years.map(String),
+          series: [
+            ...releases.map((r, i) => ({ name: r.release, color: colorOf(i), values: years.map((y) => (r.forecasts[y] === undefined ? null : r.forecasts[y] * 1e6)) })),
+            { name: "Actual", color: VIZ.orange, values: years.map((y) => ((u) => (u === undefined ? null : u * 1e6))(actuals.find((a) => a.year === y)?.usdM)) },
+          ],
+          legend: true,
+        },
+      },
+      {
+        title: `The ${year} forecast, by release`,
+        table: {
+          columns: ["Release", "Forecast", "Change"],
+          rows: vintages.map((v, i) => ({
+            label: v.vintage,
+            marker: colorOf(i),
+            cells: [i === vintages.length - 1 ? { text: bn(v.value, 1), bold: true } : bn(v.value, 1), i ? { change: formatGrowth(v.value / vintages[i - 1].value - 1), tone: "plain" as const } : { text: "", muted: true }],
+          })),
+        },
+      },
+    ],
+    source: `WSTS forecast releases; each release's forecasts for years other than ${year} are mock until the Avnet database holds every release`,
+    hookups: ["wsts"],
+  });
+}
+
+/** The supply-chain figure as the market-by-year card's third tile shows it, once the filings are read. */
+export function supplyTileOf(cycle: Cycle | null): SupplyTile | undefined {
+  const now = cycle?.supply.find((p) => p.label === cycle.latest);
+  return cycle && now?.growth !== undefined ? { label: `Supply-chain revenue, ${quarterName(cycle.latest)}`, value: pct(now.growth), note: `${now.reporting} companies, on a year ago` } : undefined;
+}
+
+/**
+ * The Market Overview slides the slide packages use (src/lib/deck/packages.ts), built
+ * from the page's own data and builders.
+ */
+export async function overviewSlides() {
+  const { value: tam, vintage = "WSTS" } = dataProvider.getTam((await getAvnet()).semiBillings);
+  const vintages = dataProvider.getForecast().value.vintages.map((v) => ({ vintage: v.vintage, value: v.proj2026 }));
+  return {
+    marketByYear: marketYearsSlide(tam, vintage, supplyTileOf(await cycleOrNull())),
+    forecast: forecastSlide(vintages, tam.latestYear + 1, tam.trend.filter((p) => !p.isForecast).map((p) => ({ year: p.year, usdM: p.tamUsdM }))),
+  };
 }

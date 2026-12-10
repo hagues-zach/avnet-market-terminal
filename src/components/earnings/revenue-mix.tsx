@@ -75,37 +75,7 @@ export async function RevenueMix({ company }: { company: string }) {
           ? mix.company.name
           : `${mix.company.name}, ${period}. The bar is revenue, then its share of total revenue and the change on the same period a year earlier.`
       }
-      deck={
-        empty || !mix.breakdowns[0]
-          ? null
-          : panelsSlide({
-              key: `profile:${mix.company.slug}:revenue-mix`,
-              title: `${mix.company.name}: revenue mix`,
-              trayTitle: `${mix.company.name}: Revenue mix`,
-              text: period ? `${period}, from the company's own tags in its latest ${mix.form}.` : undefined,
-              // The card's breakdowns side by side: each item's revenue over its bar, its share and growth; then the largest customers.
-              panels: [
-                ...mix.breakdowns.slice(0, mix.customers.length ? 2 : 3).map((b) => {
-                  const top = Math.max(...b.items.map((i) => i.value));
-                  return {
-                    kicker: b.title,
-                    rows: b.items.slice(0, 10).map((i) => ({
-                      title: i.label,
-                      value: format("usd", i.value),
-                      ...(i.share !== undefined && { note: `${Math.round(i.share * 100)}%` }),
-                      ...(i.yoy !== undefined && { change: format("growth", i.yoy), tone: "plain" as const }),
-                      // Avnet Green only ever represents Avnet; anyone else's bars are grey.
-                      bar: { share: Math.max(0, i.value / top), color: mix.company.slug === "avnet" ? VIZ.avnet : VIZ.other },
-                    })),
-                  };
-                }),
-                ...(mix.customers.length
-                  ? [{ kicker: "Largest customers", rows: mix.customers.slice(0, 10).map((c) => ({ title: c.label, value: `${(c.share * 100).toFixed(0)}% of revenue` })) }]
-                  : []),
-              ],
-              source: `${mix.company.name}'s latest ${mix.form}`,
-            })
-      }
+      deck={revenueMixSlide(mix)}
       actions={
         mix.url && (
           <a
@@ -171,4 +141,40 @@ export function RevenueMixFallback() {
       <LoadingBlock label="Loading the revenue mix…" lines={5} />
     </Panel>
   );
+}
+
+/** The revenue mix as the card's breakdowns; null when the filing has none. Shared with the slide packages. */
+export function revenueMixSlide(mix: Awaited<ReturnType<typeof getRevenueMix>>) {
+  const empty = mix.breakdowns.length === 0 && mix.customers.length === 0;
+  const period =
+    mix.periodEnd && mix.periodKind ? `${mix.periodKind === "year" ? "Fiscal year" : "Quarter"} ended ${longDate(mix.periodEnd)}` : undefined;
+  return empty || !mix.breakdowns[0]
+      ? null
+      : panelsSlide({
+          key: `profile:${mix.company.slug}:revenue-mix`,
+          title: `${mix.company.name}: revenue mix`,
+          trayTitle: `${mix.company.name}: Revenue mix`,
+          text: period ? `${period}, from the company's own tags in its latest ${mix.form}.` : undefined,
+          // The card's breakdowns side by side: each item's revenue over its bar, its share and growth; then the largest customers.
+          panels: [
+            ...mix.breakdowns.slice(0, mix.customers.length ? 2 : 3).map((b) => {
+              const top = Math.max(...b.items.map((i) => i.value));
+              return {
+                kicker: b.title,
+                rows: b.items.slice(0, 10).map((i) => ({
+                  title: i.label,
+                  value: format("usd", i.value),
+                  ...(i.share !== undefined && { note: `${Math.round(i.share * 100)}%` }),
+                  ...(i.yoy !== undefined && { change: format("growth", i.yoy), tone: "plain" as const }),
+                  // Avnet Green only ever represents Avnet; anyone else's bars are grey.
+                  bar: { share: Math.max(0, i.value / top), color: mix.company.slug === "avnet" ? VIZ.avnet : VIZ.other },
+                })),
+              };
+            }),
+            ...(mix.customers.length
+              ? [{ kicker: "Largest customers", rows: mix.customers.slice(0, 10).map((c) => ({ title: c.label, value: `${(c.share * 100).toFixed(0)}% of revenue` })) }]
+              : []),
+          ],
+          source: `${mix.company.name}'s latest ${mix.form}`,
+        });
 }

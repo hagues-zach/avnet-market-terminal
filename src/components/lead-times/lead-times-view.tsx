@@ -278,18 +278,7 @@ export async function LeadTimesView() {
         subtitle="Read from lead-time stories in the last 30 days. A segment needs two stories pointing one way, outnumbering the other way two to one."
         bodyClassName="p-0"
         footer={<SourceLine source={storySources.length ? storySources.join(", ") : "News feeds not responding"} asOf={dayMonth(data.fetchedAt)} />}
-        deck={tableSlide({
-          key: "lead-times:direction-by-segment",
-          title: "Lead-time direction by segment",
-          text: leadSentence(segments, indicators),
-          columns: ["Segment", "Reading", "Stories", "Longer", "Easing", "Weeks quoted"],
-          rows: segments.map((r) => ({
-            label: r.segment,
-            values: [VERDICT_WORDS[r.verdict], String(r.stories), String(r.longer), String(r.easing), r.quoted?.weeks.text ?? "n/a"],
-          })),
-          source: storySources.length ? storySources.join(", ") : "News feeds",
-          period: dayMonth(data.fetchedAt),
-        })}
+        deck={directionSlide(data)}
       >
         <SegmentTable rows={segments} />
       </Panel>
@@ -373,4 +362,29 @@ export function LeadTimesFallback() {
       </div>
     </>
   );
+}
+
+/** Lead-time direction by segment, as the card's table. */
+function directionSlide(data: Awaited<ReturnType<typeof getLeadTimes>>) {
+  const { segments, indicators, sources } = data;
+  const storySources = sources.filter((s) => ["Market News feeds", "Supply Chain Dive", "GDELT"].includes(s.outlet) && s.ok).map((s) => s.outlet);
+  return tableSlide({
+    key: "lead-times:direction-by-segment",
+    title: "Lead-time direction by segment",
+    text: leadSentence(segments, indicators),
+    columns: ["Segment", "Reading", "Stories", "Longer", "Easing", "Weeks quoted"],
+    rows: segments.map((r) => ({
+      label: r.segment,
+      values: [VERDICT_WORDS[r.verdict], String(r.stories), String(r.longer), String(r.easing), r.quoted?.weeks.text ?? "n/a"],
+    })),
+    source: storySources.length ? storySources.join(", ") : "News feeds",
+    period: dayMonth(data.fetchedAt),
+  });
+}
+
+/** The Lead Times slides the slide packages use (src/lib/deck/packages.ts), from the page's own builders; null when no source answered. */
+export async function leadTimesSlides() {
+  const data = await getLeadTimes();
+  if (!data.sources.some((s) => s.ok)) return { direction: null, pressure: null };
+  return { direction: data.segments.length ? directionSlide(data) : null, pressure: supplyPressureSlide(data.indicators) };
 }

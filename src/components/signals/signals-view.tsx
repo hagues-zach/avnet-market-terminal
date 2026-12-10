@@ -118,22 +118,12 @@ function ReadTile({
 }
 
 /** Server component: five outside sources, so the page streams it in. */
-export async function SignalsView() {
+/** Every figure the Economic Signals page shows, its slides included; null when no source could be reached. */
+async function signalsData() {
   const { signals, failed } = await getSignals();
   const by = (key: string) => signals.find((s) => s.key === key);
 
-  if (!signals.length) {
-    return (
-      <Panel title="Economic signals" deck={null}>
-        <ErrorState
-          title="None of the public data sources could be reached"
-          source="Federal Reserve, Bureau of Labor Statistics, IMF, US Treasury, New York Fed, European Central Bank"
-          detail="Try again in a few minutes."
-          retryHref="/signals"
-        />
-      </Panel>
-    );
-  }
+  if (!signals.length) return null;
 
   const changes: Changes = Object.fromEntries(signals.map((s) => [s.key, yearChange(s)?.value]));
   const reads = readsOf(changes);
@@ -313,6 +303,24 @@ export async function SignalsView() {
   const tenYear = by("ust-10y");
   const funds = by("fed-funds");
 
+  return { by, signals, failed, changes, reads, lead, yearOf, costItems, production, months, productionRows, util, utilRows, groups, lastMonth, rebased, productionSlide, utilPts, utilLow, utilHigh, utilMonth, utilYear, utilSlide, READ, thin, changeCell, indicatorSlides, tenYear, funds };
+}
+
+export async function SignalsView() {
+  const data = await signalsData();
+  if (!data) {
+    return (
+      <Panel title="Economic signals" deck={null}>
+        <ErrorState
+          title="None of the public data sources could be reached"
+          source="Federal Reserve, Bureau of Labor Statistics, IMF, US Treasury, New York Fed, European Central Bank"
+          detail="Try again in a few minutes."
+          retryHref="/signals"
+        />
+      </Panel>
+    );
+  }
+  const { failed, reads, lead, yearOf, costItems, production, months, productionRows, util, utilRows, groups, productionSlide, utilSlide, indicatorSlides, tenYear, funds } = data;
   return (
     <>
       <section aria-labelledby="signals-lead">
@@ -434,4 +442,10 @@ export function SignalsFallback() {
       </Panel>
     </>
   );
+}
+
+/** The Economic Signals slides the slide packages use (src/lib/deck/packages.ts), from the page's own builders. */
+export async function signalsSlides() {
+  const d = await signalsData();
+  return { production: d?.productionSlide ?? null, utilization: d?.utilSlide ?? null };
 }

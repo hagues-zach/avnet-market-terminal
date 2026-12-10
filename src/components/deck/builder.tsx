@@ -29,6 +29,7 @@ import {
   type Start,
 } from "@/lib/deck/outline";
 import { SlideFrame } from "./slide-preview";
+import { DeckPackages } from "./packages";
 import { Button } from "@/components/ui/button";
 import { DataChip } from "@/components/ui/chip";
 import { HookupMarker } from "@/components/ui/hookup-marker";
@@ -49,11 +50,14 @@ type Previews = Partial<Record<SlideId, Preview>>;
 export function DeckBuilder({
   start,
   companies,
+  suppliers,
   previews,
   talking,
 }: {
   start: Start;
   companies: { slug: string; name: string; group: string }[];
+  /** The suppliers a Supplier QBR package can be built for. */
+  suppliers: { slug: string; name: string }[];
   previews: Promise<Previews>;
   /** The talking points slide when it loads on its own, since Claude may be writing it. */
   talking?: Promise<Preview>;
@@ -127,6 +131,8 @@ export function DeckBuilder({
           </p>
         ))}
       </div>
+
+      <DeckPackages suppliers={suppliers} />
 
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex flex-col gap-0.5">

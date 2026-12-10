@@ -1,6 +1,7 @@
 import { COMPANIES, ROLE_LABELS, roleOf, type Role } from "@/lib/data/live/earnings-model";
 import { deckHref, parseStart } from "@/lib/deck/outline";
 import { previewsFor, talkingPreview } from "@/lib/deck/preview";
+import { SUPPLIERS } from "@/lib/deck/package-start";
 import { PageBody } from "@/components/layout/page-body";
 import { PageTitle } from "@/components/ui/page-title";
 import { DeckBuilder } from "@/components/deck/builder";
@@ -18,6 +19,7 @@ const OPTIONS = GROUP_ORDER.flatMap((role) =>
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((c) => ({ slug: c.slug, name: c.name, group: ROLE_LABELS[role] })),
 );
+const SUPPLIER_OPTIONS = SUPPLIERS.map((c) => ({ slug: c.slug, name: c.name })).sort((a, b) => a.name.localeCompare(b.name));
 
 export default async function DeckPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const start = parseStart(await searchParams);
@@ -37,6 +39,7 @@ export default async function DeckPage({ searchParams }: { searchParams: Promise
         key={key}
         start={start}
         companies={OPTIONS}
+        suppliers={SUPPLIER_OPTIONS}
         previews={previewsFor(start, { writeTalking: false })}
         talking={talkingPreview(start)}
       />

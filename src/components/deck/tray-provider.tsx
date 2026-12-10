@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { X } from "lucide-react";
 import {
   addItem,
+  addMany,
   CommentarySchema,
   DeckSummarySchema,
   moveItem,
@@ -93,6 +94,12 @@ interface Tray {
   has: (id: string) => boolean;
   /** Adds it and says so; says why when it can't. */
   add: (item: NewTrayItem) => boolean;
+  /**
+   * A package's slides in one write: "replace" makes them the deck, "add" puts them
+   * after it. Slides already in the deck are skipped. Null when a slide doesn't fit
+   * the tray's schema (nothing is written).
+   */
+  addMany: (items: NewTrayItem[], mode: "replace" | "add") => { added: number; duplicates: number; overLimit: number; total: number } | null;
   remove: (id: string, quiet?: boolean) => void;
   move: (id: string, dir: -1 | 1) => void;
   update: (id: string, patch: Partial<Pick<TrayItem, "note" | "included" | "section">>) => void;
@@ -168,6 +175,25 @@ export function TrayProvider({ children }: { children: React.ReactNode }) {
         write(r.items);
         notify(`Added to deck. ${slides(r.items.length)}`, true);
         return true;
+      },
+      addMany: (incoming, mode) => {
+        const addedAt = new Date().toISOString();
+        const checked = TraySchema.safeParse(incoming.map((x) => ({ ...x, addedAt, included: true })));
+        if (!checked.success) {
+          console.error("Load package: a slide doesn't fit the tray", checked.error.issues);
+          notify("Couldn't load that package into the deck.");
+          return null;
+        }
+        const r = addMany(parseTray(read()), checked.data, mode);
+        write(r.items);
+        // A replaced deck's summary was written from other slides.
+        if (mode === "replace") writeKey(SUMMARY_KEY, "");
+        const skipped = r.duplicates + r.overLimit;
+        notify(
+          `${r.added ? `Added ${slides(r.added)}.` : "Nothing new to add."}${skipped ? ` ${skipped} skipped${r.overLimit ? `, the deck holds ${TRAY_LIMIT}` : ", already in the deck"}.` : ""} ${slides(r.items.length)} in your deck`,
+          true,
+        );
+        return { added: r.added, duplicates: r.duplicates, overLimit: r.overLimit, total: r.items.length };
       },
       remove: (id, quiet) => {
         const next = removeItem(parseTray(read()), id);

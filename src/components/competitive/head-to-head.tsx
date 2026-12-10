@@ -102,26 +102,7 @@ export async function Overview() {
         subtitle={`${latest}. Avnet leads on ${count.avnet} and Arrow on ${count.arrow} of the ${count.counted} measures where higher or lower is clearly better`}
         bodyClassName="p-0"
         footer={<SourceLine source="SEC filings, GAAP as reported" asOf={latest} />}
-        deck={tableSlide({
-          key: "competitive:scorecard",
-          title: "Avnet against Arrow: the scorecard",
-          trayTitle: "Avnet vs Arrow: Scorecard",
-          text: verdict(rows, latest),
-          columns: ["Measure", "Avnet", "Arrow", "Gap", "Leads", "Gap a year ago"],
-          // The card's table: the leader's value in bold, who leads with their marker, the gap a year ago in grey.
-          rows: rows.map((r) => ({
-            label: r.label,
-            values: [
-              { text: format(r.kind, r.avnet), bold: r.leads === "Avnet" },
-              { text: format(r.kind, r.arrow), bold: r.leads === "Arrow" },
-              r.caveat ? NA : gapText(r, r.gap),
-              r.leads ? { text: r.leads, marker: r.leads === "Avnet" ? VIZ.avnet : VIZ.arrow } : { text: NA, muted: true },
-              { text: r.caveat ? NA : gapText(r, r.gapYearAgo), muted: true },
-            ],
-          })),
-          source: "SEC filings, GAAP as reported",
-          period: latest,
-        })}
+        deck={scorecardSlide(rows, latest)}
       >
         <ScorecardTable rows={rows} latest={latest} charts={charts} />
       </Panel>
@@ -142,38 +123,7 @@ function Strengths({ side, rows, pair }: { side: Side; rows: ScoreRow[]; pair: P
     <Panel
       title={`Where ${side} is stronger`}
       subtitle="Biggest edge first, with a sentence to use in a conversation"
-      deck={
-        list.length
-          ? panelsSlide({
-              key: `competitive:${side.toLowerCase()}-stronger`,
-              title: `Where ${side} is stronger`,
-              text: "Biggest edge first, with a sentence to use in a conversation.",
-              // The card's rows: the measure, both companies' values, the sentence, and both over eight quarters.
-              panels: [
-                {
-                  rowRules: true,
-                  rows: list.slice(0, 6).map((r) => {
-                    const s = series(pair, r.metric);
-                    return {
-                      title: r.label,
-                      strong: true,
-                      markers: [
-                        { text: `Avnet ${format(r.kind, r.avnet)}`, color: VIZ.avnet, strong: side === "Avnet" },
-                        { text: `Arrow ${format(r.kind, r.arrow)}`, color: VIZ.arrow, strong: side === "Arrow" },
-                      ],
-                      text: talkingPoint(r),
-                      lines: [
-                        { values: s.map((p) => p.arrow ?? null), color: VIZ.arrow, width: 1.5 },
-                        { values: s.map((p) => p.avnet ?? null), color: VIZ.avnet, width: 2 },
-                      ],
-                    };
-                  }),
-                },
-              ],
-              source: "SEC filings, GAAP as reported",
-            })
-          : null
-      }
+      deck={strengthsSlide(side, list, pair)}
     >
       {list.length === 0 ? (
         <EmptyState title={`${side} doesn't lead on any measure this quarter`} />
@@ -408,14 +358,7 @@ function componentsSlide(names: { avnet: string; arrow: string }, revenue: PairR
 
 /** Server component: segment history read from the filing documents. */
 export async function Components() {
-  const [sa, sb] = await Promise.all([getSegmentHistory("avnet"), getSegmentHistory("arrow")]);
-  const compA = sa.segments.find((s) => COMPONENTS.avnet.test(s.key));
-  const compB = sb.segments.find((s) => COMPONENTS.arrow.test(s.key));
-  const labels = shared(compA?.points.map((p) => p.label) ?? [], compB?.points.map((p) => p.label) ?? []);
-  const latest = labels[labels.length - 1];
-  const names = { avnet: `Avnet ${compA?.label ?? "components"}`, arrow: `Arrow ${compB?.label ?? "components"}` };
-  const rows = (pick: (p: SeriesPoint | undefined) => number | undefined): PairRow[] =>
-    labels.map((label) => ({ label, avnet: pick(at(compA, label)), arrow: pick(at(compB, label)) }));
+  const { sa, sb, latest, names, rows } = await componentsData();
 
   return (
     <Panel
@@ -542,12 +485,7 @@ function trendsSlide(
 
 /** Server component: trends and regions, folded under the comparison. */
 export async function MoreMeasures() {
-  const [pair, sa, sb] = await Promise.all([loadPair(), getSegmentHistory("avnet"), getSegmentHistory("arrow")]);
-  const regionLabels = shared(sa.regions[0]?.points.map((p) => p.label) ?? [], sb.regions[0]?.points.map((p) => p.label) ?? []);
-  const rl = regionLabels[regionLabels.length - 1];
-  const region = (list: MemberSeries[], name: string) => list.find((s) => regionOf(s.key) === name);
-  const total = (list: MemberSeries[]) => (rl ? REGIONS.reduce((n, r) => n + (at(region(list, r), rl)?.revenue ?? 0), 0) || undefined : undefined);
-  const totals = { avnet: total(sa.regions), arrow: total(sb.regions) };
+  const { pair, sa, sb, rl, region, totals } = await trendsData();
 
   return (
     <details className="group rounded-sm border border-hairline bg-surface">
@@ -651,4 +589,108 @@ export function SectionFallback({ title, className }: { title: string; className
       <LoadingBlock label={`Loading ${title.toLowerCase()}…`} lines={5} />
     </Panel>
   );
+}
+
+/* ---------- Slides (the cards' own, shared with the slide packages) ---------- */
+
+/** The scorecard as the card shows it: the leader's value in bold, who leads with their marker, the gap a year ago in grey. */
+function scorecardSlide(rows: ScoreRow[], latest: string) {
+  return tableSlide({
+    key: "competitive:scorecard",
+    title: "Avnet against Arrow: the scorecard",
+    trayTitle: "Avnet vs Arrow: Scorecard",
+    text: verdict(rows, latest),
+    columns: ["Measure", "Avnet", "Arrow", "Gap", "Leads", "Gap a year ago"],
+    // The card's table: the leader's value in bold, who leads with their marker, the gap a year ago in grey.
+    rows: rows.map((r) => ({
+      label: r.label,
+      values: [
+        { text: format(r.kind, r.avnet), bold: r.leads === "Avnet" },
+        { text: format(r.kind, r.arrow), bold: r.leads === "Arrow" },
+        r.caveat ? NA : gapText(r, r.gap),
+        r.leads ? { text: r.leads, marker: r.leads === "Avnet" ? VIZ.avnet : VIZ.arrow } : { text: NA, muted: true },
+        { text: r.caveat ? NA : gapText(r, r.gapYearAgo), muted: true },
+      ],
+    })),
+    source: "SEC filings, GAAP as reported",
+    period: latest,
+  });
+}
+
+/** Where one side is stronger, biggest edge first; null when it leads on nothing. */
+function strengthsSlide(side: Side, list: ScoreRow[], pair: Pair) {
+  if (!list.length) return null;
+  return panelsSlide({
+    key: `competitive:${side.toLowerCase()}-stronger`,
+    title: `Where ${side} is stronger`,
+    text: "Biggest edge first, with a sentence to use in a conversation.",
+    // The card's rows: the measure, both companies' values, the sentence, and both over eight quarters.
+    panels: [
+      {
+        rowRules: true,
+        rows: list.slice(0, 6).map((r) => {
+          const s = series(pair, r.metric);
+          return {
+            title: r.label,
+            strong: true,
+            markers: [
+              { text: `Avnet ${format(r.kind, r.avnet)}`, color: VIZ.avnet, strong: side === "Avnet" },
+              { text: `Arrow ${format(r.kind, r.arrow)}`, color: VIZ.arrow, strong: side === "Arrow" },
+            ],
+            text: talkingPoint(r),
+            lines: [
+              { values: s.map((p) => p.arrow ?? null), color: VIZ.arrow, width: 1.5 },
+              { values: s.map((p) => p.avnet ?? null), color: VIZ.avnet, width: 2 },
+            ],
+          };
+        }),
+      },
+    ],
+    source: "SEC filings, GAAP as reported",
+  });
+}
+
+/** The like-for-like components businesses' figures, as the Components card reads them. */
+async function componentsData() {
+  const [sa, sb] = await Promise.all([getSegmentHistory("avnet"), getSegmentHistory("arrow")]);
+  const compA = sa.segments.find((s) => COMPONENTS.avnet.test(s.key));
+  const compB = sb.segments.find((s) => COMPONENTS.arrow.test(s.key));
+  const labels = shared(compA?.points.map((p) => p.label) ?? [], compB?.points.map((p) => p.label) ?? []);
+  const latest = labels[labels.length - 1];
+  const names = { avnet: `Avnet ${compA?.label ?? "components"}`, arrow: `Arrow ${compB?.label ?? "components"}` };
+  const rows = (pick: (p: SeriesPoint | undefined) => number | undefined): PairRow[] =>
+    labels.map((label) => ({ label, avnet: pick(at(compA, label)), arrow: pick(at(compB, label)) }));
+  return { sa, sb, latest, names, rows };
+}
+
+/** Both companies' regional figures for the latest quarter both report, as Trends and regional mix reads them. */
+async function trendsData() {
+  const [pair, sa, sb] = await Promise.all([loadPair(), getSegmentHistory("avnet"), getSegmentHistory("arrow")]);
+  const regionLabels = shared(sa.regions[0]?.points.map((p) => p.label) ?? [], sb.regions[0]?.points.map((p) => p.label) ?? []);
+  const rl = regionLabels[regionLabels.length - 1];
+  const region = (list: MemberSeries[], name: string) => list.find((s) => regionOf(s.key) === name);
+  const total = (list: MemberSeries[]) => (rl ? REGIONS.reduce((n, r) => n + (at(region(list, r), rl)?.revenue ?? 0), 0) || undefined : undefined);
+  const totals = { avnet: total(sa.regions), arrow: total(sb.regions) };
+  return { pair, sa, sb, rl, region, totals };
+}
+
+/**
+ * The Avnet vs Arrow page's slides, built on the server for the slide packages
+ * (src/lib/deck/packages.ts): the same builders the cards use, so the same slides
+ * and tray ids. A slide whose data can't be read is null.
+ */
+export async function competitiveSlides() {
+  const pair = await loadPair();
+  const latest = pair.latest;
+  const rows = latest
+    ? scorecard(pair.qa.get(latest)!, pair.qb.get(latest)!, pair.qa.get(yearBefore(latest)), pair.qb.get(yearBefore(latest)))
+    : [];
+  const [c, t] = await Promise.all([componentsData(), trendsData()]);
+  return {
+    scorecard: latest ? scorecardSlide(rows, latest) : null,
+    avnetStronger: latest ? strengthsSlide("Avnet", strengths(rows, "Avnet"), pair) : null,
+    arrowStronger: latest ? strengthsSlide("Arrow", strengths(rows, "Arrow"), pair) : null,
+    components: c.latest ? componentsSlide(c.names, c.rows((p) => p?.revenue), c.rows((p) => p?.operatingMargin)) : null,
+    trends: t.pair.latest ? trendsSlide(t.pair, t.rl, t.sa.regions, t.sb.regions, t.totals) : null,
+  };
 }
