@@ -466,5 +466,10 @@ export async function getAllEarnings(): Promise<CompanyEarnings[]> {
 
 /** Latest quarter for every company. Slow on a cold cache (one multi-MB document each). */
 export async function getPeerRows(): Promise<PeerRow[]> {
-  return (await getAllEarnings()).map((e) => ({ company: e.company, latest: e.quarters[e.quarters.length - 1] ?? null }));
+  return (await getAllEarnings()).map((e) => {
+    const latest = e.quarters[e.quarters.length - 1] ?? null;
+    // Growth in the company's own currency, as on its profile and the leaderboard, so exchange-rate moves don't count.
+    const own = latest && e.local?.revenueYoY[latest.end];
+    return { company: e.company, latest: latest && own !== undefined ? { ...latest, values: { ...latest.values, revenueYoY: own } } : latest };
+  });
 }

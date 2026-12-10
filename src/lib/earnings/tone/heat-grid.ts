@@ -306,5 +306,26 @@ export function hrefFor(s: GridSummary, state: GridState): string {
   return `/earnings?${p}`;
 }
 
-/** Only sec.gov links are followed, whatever the data file says. */
-export const isSecUrl = (url: string) => /^https:\/\/www\.sec\.gov\//.test(url);
+/** Where a release may link: SEC EDGAR, and the European suppliers' own sites and the wires their releases are copied from. */
+const RELEASE_HOSTS: Record<string, string> = {
+  "www.sec.gov": "sec.gov",
+  "www.infineon.com": "infineon.com",
+  "www.nokia.com": "nokia.com",
+  "cms.kontron.com": "kontron.com",
+  "www.kontron.com": "kontron.com",
+  "newsweb.oslobors.no": "Oslo Børs NewsWeb",
+  "live.deutsche-boerse.com": "EQS via Deutsche Börse",
+};
+
+/** The site a release link opens, as readers know it; undefined for a link that isn't followed, whatever the data file says. */
+export function releaseSite(url: string): string | undefined {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" ? RELEASE_HOSTS[u.host] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Only links to those sites are followed. */
+export const isReleaseUrl = (url: string) => releaseSite(url) !== undefined;

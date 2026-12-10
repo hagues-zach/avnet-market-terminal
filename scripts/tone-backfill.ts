@@ -21,11 +21,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { aiConfigured, claude, describeError } from "../src/lib/ai/claude";
 import { assertRoom, readBudget, recordSpend, setCap, spent } from "../src/lib/earnings/tone/budget";
-import { TONE_COMPANIES } from "../src/lib/earnings/tone/companies";
+import { TONE_COMPANIES, TONE_MEMBERS } from "../src/lib/earnings/tone/companies";
+import { keptReleases } from "../src/lib/earnings/tone/kept-releases";
 import { CACHE, parseOutput, toneRequest, toRecord, usageOf, type ReleaseInput, type ToneRecord, type Usage } from "../src/lib/earnings/tone/digest";
 import { PROMPT_VERSION } from "../src/lib/earnings/tone/prompt";
 import { quarterLabel, type QuarterKey } from "../src/lib/earnings/tone/quarters";
-import { findAllReleases, type CompanyReleases } from "../src/lib/earnings/tone/releases";
+import { findAllReleases, mergeReleases, type CompanyReleases } from "../src/lib/earnings/tone/releases";
 import { TOPICS } from "../src/lib/earnings/tone/rubric";
 import { secClient } from "../src/lib/earnings/tone/sec";
 import { store } from "../src/lib/store";
@@ -60,8 +61,9 @@ async function releases(): Promise<{ all: CompanyReleases; inputs: Map<string, R
   const userAgent = process.env.SEC_USER_AGENT;
   if (!userAgent) throw new Error("SEC_USER_AGENT is not set");
   const sec = secClient({ userAgent, cacheDir: path.join(ROOT, ".cache", "sec") });
-  const all = await findAllReleases(sec, TONE_COMPANIES, { today: new Date().toISOString().slice(0, 10) });
-  const names = new Map(TONE_COMPANIES.map((c) => [c.slug, c.name]));
+  // The US filers from EDGAR, and the European suppliers from the releases kept by hand (scripts/fetch-kept-releases.ts).
+  const all = mergeReleases(await findAllReleases(sec, TONE_COMPANIES, { today: new Date().toISOString().slice(0, 10) }), keptReleases(path.join(OUT, "kept")));
+  const names = new Map(TONE_MEMBERS.map((c) => [c.slug, c.name]));
   const inputs = new Map(
     all.releases.map((r) => [
       r.accession,

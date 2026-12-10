@@ -1,5 +1,5 @@
 import { getPeerRows } from "@/lib/data/live/earnings";
-import { COHORT_LABELS, US_FILERS, comparability, comparableValue, isUsFiler, type Cohort, type Metric, type Quarter } from "@/lib/data/live/earnings-model";
+import { COHORT_LABELS, RANKED, comparability, comparableValue, isRanked, type Cohort, type Metric, type Quarter } from "@/lib/data/live/earnings-model";
 import { groupMedian, groupOf } from "@/lib/earnings/season";
 import { Panel, SourceLine } from "@/components/ui/panel";
 import { GroupPicker } from "./group-picker";
@@ -12,8 +12,8 @@ const CAVEAT_METRICS = ["revenue", "revenueYoY", "grossMargin", "operatingMargin
 
 /** Every company's latest quarter in a group, as table rows: figures that don't compare are dropped, the rest carry their caveat. */
 export async function peerRows(group: Cohort | "all"): Promise<{ rows: GroupRow[]; median: Partial<Record<keyof Quarter["values"], number>> }> {
-  // US filers only for the MVP; the foreign reporters return with Europe and Asia on the roadmap.
-  const all = (await getPeerRows()).filter((r) => isUsFiler(r.company));
+  // US filers and the quarterly reporters abroad; half-yearly reporters (RS Group) don't line up by quarter.
+  const all = (await getPeerRows()).filter((r) => isRanked(r.company));
   const peers = groupOf(all, group);
   const median = Object.fromEntries(MEDIAN_METRICS.map((m) => [m, groupMedian(peers, m)]));
   const rows = peers.map((r) => ({
@@ -63,11 +63,11 @@ export async function PeerSection({ company, own, group }: { company: string; ow
   const { rows, median } = await peerRows(group);
   return (
     <Panel
-      title={group === "all" ? `All ${US_FILERS.length} companies, latest quarter` : `${COHORT_LABELS[group]}, latest quarter`}
+      title={group === "all" ? `All ${RANKED.length} companies, latest quarter` : `${COHORT_LABELS[group]}, latest quarter`}
       subtitle="Each company on its most recent filed quarter. Select a column to sort, a company to open its profile"
       actions={<GroupPicker own={own} group={group} />}
       bodyClassName="p-0"
-      footer={<SourceLine source="SEC filings, GAAP as reported" />}
+      footer={<SourceLine source="SEC filings and filings abroad, as reported; other currencies converted to US dollars" />}
       deck={peersSlide(`profile:${company}:peers-${group}`, group === "all" ? "Every company, latest quarter" : `${COHORT_LABELS[group]}, latest quarter`, rows, median)}
     >
       <GroupTable rows={rows} current={company} showGroup={group === "all"} median={median} />

@@ -214,6 +214,10 @@ export const COMPANIES: Company[] = [
  */
 export const US_FILERS: Company[] = COMPANIES.filter(isUsFiler);
 
+/** Ranked on the Leaderboard and in peer tables: the US filers, and the companies abroad that report every quarter. */
+export const isRanked = (c: Company) => isUsFiler(c) || (c.foreign !== undefined && c.cadence !== "half");
+export const RANKED: Company[] = COMPANIES.filter(isRanked);
+
 /** How a company relates to Avnet. Drives the Network pillar's directory and profiles. */
 export type Role = "avnet" | "supplier" | "competitor" | "customer" | "ecosystem";
 
