@@ -31,6 +31,7 @@ const avnetData = cache(() => getCompanyEarnings("avnet"));
 const arrowData = cache(() => getCompanyEarnings("arrow"));
 
 const pts = (v: number) => `${Math.abs(v * 100).toFixed(1)} pts`;
+const pct1 = (v: number) => `${(v * 100).toFixed(1)}%`;
 
 /* ---------- Avnet share (src/lib/avnet) ---------- */
 
@@ -106,8 +107,9 @@ export function TrendRowMarker() {
 }
 
 export async function TrendCard() {
-  const { m, latestTrend, yearAgoTrend } = await shareFigures();
+  const { m, latestTrend, yearAgoTrend, mappedMarket, mappedBillings } = await shareFigures();
   const data = m.shareTrend.map((r) => ({ label: r.label, share: r["Avnet share of mapped TAM"] }));
+  const low = data.reduce((a, d) => (d.share < a.value ? { label: d.label, value: d.share } : a), { label: data[0].label, value: data[0].share });
   return (
     <Panel
       className="h-full"
@@ -116,15 +118,41 @@ export async function TrendCard() {
       actions={<DataChip status={m.status} />}
       footer={<SourceLine source="Avnet billings ÷ mapped market size" asOf={m.shareTrend[m.shareTrend.length - 1].label} />}
       bodyClassName="flex flex-col"
-      deck={seriesSlide({
+      deck={panelsSlide({
         key: "share:over-time",
         title: "Avnet's share over time",
-        text: `${latestTrend >= yearAgoTrend ? "Up" : "Down"} ${pts(latestTrend - yearAgoTrend)} on a year ago, across all mapped segments.`,
-        unit: "pct",
-        kind: "line",
-        periods: data.map((d) => d.label),
-        series: [{ name: "Avnet", values: data.map((d) => d.share) }],
-        chartTitle: "Avnet share of the mapped market, %",
+        text: `${latestTrend >= yearAgoTrend ? "Up" : "Down"} ${pts(latestTrend - yearAgoTrend)} on a year ago, across all mapped segments${low.label !== m.shareTrend[m.shareTrend.length - 1].label ? `, and up from a low of ${pct1(low.value)} in ${low.label}` : ""}.`,
+        // The card's line, labelled at its end, beside the share as a figure and the two sides of the division.
+        panels: [
+          {
+            width: 1.8,
+            lines: {
+              title: "Avnet share of the mapped market",
+              detail: "By fiscal quarter",
+              labels: data.map((d) => d.label),
+              series: [{ name: "Avnet", color: VIZ.avnet, values: data.map((d) => d.share) }],
+              unit: "pct",
+              fit: true,
+              dots: true,
+            },
+          },
+          {
+            kicker: m.shareTrend[m.shareTrend.length - 1].label,
+            figure: {
+              value: pct1(latestTrend),
+              note: "Avnet share of the mapped market",
+              change: `${latestTrend >= yearAgoTrend ? "+" : "−"}${pts(latestTrend - yearAgoTrend)}`,
+              tone: latestTrend > yearAgoTrend ? "good" : latestTrend < yearAgoTrend ? "bad" : "neutral",
+              period: "on a year ago",
+            },
+            foot: ["Avnet billings divided by the market size of the segments they map to."],
+            metrics: [
+              { label: "Mapped billings", value: `$${mappedBillings.toFixed(1)}B` },
+              { label: "Mapped market", value: `$${mappedMarket.toFixed(0)}B` },
+              { label: "Billings mapped to a segment", value: `${Math.round(m.mappedShare * 100)}%` },
+            ],
+          },
+        ],
         source: "Avnet billings divided by mapped market size",
         hookups: ["billings", "wsts", "tam-sam-som", "code-map"],
       })}
@@ -143,6 +171,8 @@ export async function WhiteSpaceCard() {
   const m = await getAvnet();
   const items = m.shareBySegment.filter((s) => s.share < 0.05).sort((a, b) => b.tam - a.tam);
   const max = Math.max(...items.map((s) => s.tam));
+  const whiteMarket = items.reduce((a, s) => a + s.tam, 0);
+  const open = items.reduce((a, s) => a + s.tam * (1 - s.share), 0);
   return (
     <Panel
       className="h-full"
@@ -153,15 +183,37 @@ export async function WhiteSpaceCard() {
         key: "share:white-space",
         title: "White space: large markets where Avnet's share is under 5%",
         trayTitle: "White space",
-        // The card's bars: each market's size and Avnet's share of it.
+        text: items[0] ? `${items[0].segment} is the largest: a $${items[0].tam.toFixed(0)}B market where Avnet holds ${(items[0].share * 100).toFixed(1)}%.` : undefined,
+        // What is left to win, as a figure, beside the card's bars: each market's size, largest first, and Avnet's part of it.
         panels: [
           {
-            rows: items.map((s) => ({
-              title: s.segment,
-              value: `$${s.tam}B market,`,
-              note: `${(s.share * 100).toFixed(1)}% share`,
-              bar: { share: s.tam / max, color: VIZ.other },
-            })),
+            kicker: "Left to win",
+            figure: {
+              value: `$${open.toFixed(0)}B`,
+              note: `of market Avnet doesn't serve, across ${items.length} segments`,
+            },
+            foot: ["Each market's size less Avnet's billings in it, latest four quarters."],
+            metrics: [
+              { label: "Their combined market", value: `$${whiteMarket.toFixed(0)}B` },
+              { label: "Avnet billings in them", value: `$${(whiteMarket - open).toFixed(1)}B` },
+              { label: "Avnet share of them", value: `${(((whiteMarket - open) / whiteMarket) * 100).toFixed(1)}%` },
+            ],
+          },
+          {
+            width: 2.2,
+            table: {
+              columns: ["Segment", "Market size", "Avnet share", "Avnet billings", "Change YoY"],
+              rows: items.map((s) => ({
+                label: s.segment,
+                cells: [
+                  { text: `$${s.tam.toFixed(0)}B`, bar: { share: s.tam / max, color: VIZ.other } },
+                  `${(s.share * 100).toFixed(1)}%`,
+                  `$${(s.tam * s.share).toFixed(1)}B`,
+                  { change: Math.abs(s.shareChange) < 0.0005 ? "0.0 pts" : `${s.shareChange >= 0 ? "+" : "−"}${pts(s.shareChange)}`, tone: Math.abs(s.shareChange) < 0.0005 ? "neutral" : s.shareChange > 0 ? "good" : "bad" },
+                ],
+              })),
+              widths: [2.7, 1.8, 1, 1.1, 1.1],
+            },
           },
         ],
         source: "TAM, SAM and SOM and the code map",
