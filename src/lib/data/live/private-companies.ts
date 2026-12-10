@@ -96,16 +96,6 @@ export const PRIVATE_COMPANIES: PrivateCompany[] = [
     summary: "Rugged connectors, cable assemblies and backshells, mostly for aerospace and defense.",
   },
   {
-    slug: "infineon",
-    name: "Infineon",
-    hq: "Neubiberg, Germany",
-    role: "supplier",
-    owner: "Publicly listed",
-    listing: "Frankfurt (IFX)",
-    summary:
-      "The largest maker of power semiconductors and automotive chips; also microcontrollers, sensors and security chips. Reports under IFRS in euros, with a fiscal year to September.",
-  },
-  {
     slug: "issi",
     name: "ISSI",
     hq: "Milpitas, California",
@@ -139,15 +129,6 @@ export const PRIVATE_COMPANIES: PrivateCompany[] = [
     owner: "Publicly listed",
     listing: "Tokyo (285A)",
     summary: "NAND flash and SSDs. The former Toshiba Memory, listed in December 2024.",
-  },
-  {
-    slug: "kontron",
-    name: "Kontron",
-    hq: "Linz, Austria",
-    role: "supplier",
-    owner: "Publicly listed",
-    listing: "Frankfurt (KTN)",
-    summary: "Embedded computers, boards and IoT software for industrial, rail and communications customers.",
   },
   {
     slug: "kyocera-avx",
@@ -184,25 +165,6 @@ export const PRIVATE_COMPANIES: PrivateCompany[] = [
     filings: "Reported inside Wingtech's (Shanghai: 600745), which aren't read",
     summary:
       "High-volume discretes, logic and power MOSFETs, mostly for automotive. A Dutch court suspended its Chinese owner's control in October 2025, and its Dutch and Chinese operations have since split in practice.",
-  },
-  {
-    slug: "nokia",
-    name: "Nokia",
-    hq: "Espoo, Finland",
-    role: "supplier",
-    owner: "Publicly listed",
-    listing: "Helsinki and New York (NOK)",
-    filings: "20-F under IFRS, in euros; not read yet",
-    summary: "Network infrastructure, including the optical networking business it gained by buying Infinera in 2025.",
-  },
-  {
-    slug: "nordic",
-    name: "Nordic Semiconductor",
-    hq: "Trondheim, Norway",
-    role: "supplier",
-    owner: "Publicly listed",
-    listing: "Oslo (NOD)",
-    summary: "Bluetooth Low Energy, Wi-Fi and cellular IoT chips.",
   },
   {
     slug: "panasonic",

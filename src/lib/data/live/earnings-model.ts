@@ -53,13 +53,19 @@ export const COHORTS = Object.keys(COHORT_LABELS) as Cohort[];
  * reports to Taiwan's exchange under Taiwan IFRS in NT dollars, by its stock code;
  * `market: "tpex"` marks one listed on the Taipei Exchange (OTC), not the TWSE.
  * An ESEF filer's annual report is read by LEI from filings.xbrl.org; its halves
- * are kept by hand (`halves`), since only the annual report is tagged.
+ * are kept by hand (`halves`), since only the annual report is tagged. A `kept`
+ * company is read entirely from quarters kept by hand from its quarterly reports
+ * (foreign/kept-quarters.ts), since none of them is tagged; `byNature` marks one
+ * whose cost line is materials only, so its gross margin runs high.
  */
+export type KeptKey = "nokia" | "kontron" | "nordic" | "infineon";
+
 export type Foreign =
   | { source: "sec-20f"; interim: string; release: string }
   | { source: "dart"; corpCode: string; currency: "KRW"; segment?: "DS" }
   | { source: "mops"; coId: string; currency: "TWD"; market?: "tpex" }
-  | { source: "esef"; lei: string; currency: "GBP"; halves: "rs" };
+  | { source: "esef"; lei: string; currency: "GBP"; halves: "rs" }
+  | { source: "kept"; key: KeptKey; currency: "EUR" | "USD"; byNature?: true };
 
 export interface Company {
   slug: string;
@@ -115,6 +121,9 @@ export const COMPANIES: Company[] = [
   { slug: "silicon-labs", name: "Silicon Labs", cik: 1038074, cohort: "manufacturer" },
   { slug: "power-integrations", name: "Power Integrations", cik: 833640, cohort: "manufacturer" },
   { slug: "stmicro", name: "STMicroelectronics", cik: 932787, cohort: "manufacturer", foreign: { source: "sec-20f", interim: "6-?k_q", release: "earnings ?pr" } },
+  // Fiscal year to September.
+  { slug: "infineon", name: "Infineon", cohort: "manufacturer", foreign: { source: "kept", key: "infineon", currency: "EUR" } }, // Frankfurt IFX
+  { slug: "nordic", name: "Nordic Semiconductor", cohort: "manufacturer", foreign: { source: "kept", key: "nordic", currency: "USD", byNature: true } }, // Oslo NOD
   { slug: "allegro", name: "Allegro MicroSystems", cik: 866291, cohort: "manufacturer" },
   { slug: "diodes", name: "Diodes", cik: 29002, cohort: "manufacturer" },
   { slug: "semtech", name: "Semtech", cik: 88941, cohort: "manufacturer" },
@@ -138,6 +147,8 @@ export const COMPANIES: Company[] = [
   { slug: "credo", name: "Credo", cik: 1807794, cohort: "connectivity" },
   { slug: "coherent", name: "Coherent", cik: 820318, cohort: "connectivity" },
   { slug: "lumentum", name: "Lumentum", cik: 1633978, cohort: "connectivity" },
+  // Owns Infinera since 2025.
+  { slug: "nokia", name: "Nokia", cohort: "connectivity", foreign: { source: "kept", key: "nokia", currency: "EUR" } }, // Helsinki NOKIA
   { slug: "micron", name: "Micron", cik: 723125, cohort: "memory" },
   { slug: "western-digital", name: "Western Digital", cik: 106040, cohort: "memory" },
   { slug: "sandisk", name: "Sandisk", cik: 2023554, cohort: "memory" },
@@ -170,6 +181,7 @@ export const COMPANIES: Company[] = [
   { slug: "yageo", name: "Yageo", cohort: "components", foreign: { source: "mops", coId: "2327", currency: "TWD" } }, // TWSE 2327
   { slug: "samsung-em", name: "Samsung Electro-Mechanics", cohort: "components", foreign: { source: "dart", corpCode: "00126371", currency: "KRW" } }, // KRX 009150
   { slug: "advantech", name: "Advantech", cohort: "embedded", foreign: { source: "mops", coId: "2395", currency: "TWD" } }, // TWSE 2395
+  { slug: "kontron", name: "Kontron", cohort: "embedded", foreign: { source: "kept", key: "kontron", currency: "EUR", byNature: true } }, // Frankfurt KTN
   { slug: "jabil", name: "Jabil", cik: 898293, cohort: "ems" },
   { slug: "flex", name: "Flex", cik: 866374, cohort: "ems" },
   { slug: "sanmina", name: "Sanmina", cik: 897723, cohort: "ems" },
@@ -346,13 +358,14 @@ export interface CompanyEarnings {
 }
 
 /** The accounting basis a company's figures are prepared on. */
-export type Basis = "us-gaap" | "kifrs" | "kifrs-segment" | "tifrs" | "ifrs-half";
+export type Basis = "us-gaap" | "kifrs" | "kifrs-segment" | "tifrs" | "ifrs-half" | "ifrs" | "ifrs-nature";
 
 export function basisOf(c: Company): Basis {
   const f = c.foreign;
   if (f?.source === "dart") return f.segment ? "kifrs-segment" : "kifrs";
   if (f?.source === "mops") return "tifrs";
   if (f?.source === "esef") return "ifrs-half";
+  if (f?.source === "kept") return f.byNature ? "ifrs-nature" : "ifrs";
   return "us-gaap";
 }
 
@@ -362,6 +375,8 @@ export const BASIS_LABELS: Record<Basis, string> = {
   "kifrs-segment": "K-IFRS, one segment",
   tifrs: "Taiwan IFRS",
   "ifrs-half": "IFRS, half-yearly",
+  ifrs: "IFRS",
+  "ifrs-nature": "IFRS, costs by nature",
 };
 
 /** How far a metric can be set beside the US GAAP filers: with a caveat, or not at all. */
@@ -376,6 +391,7 @@ const IFRS_OPERATING_PROFIT = "IFRS has no defined operating profit until IFRS 1
 const HALF = "Six months, not a quarter: RS Group reports every half year.";
 const SEGMENT = "A segment of the group, before sales between segments are eliminated.";
 const SEGMENT_ONLY = "Not reported for the segment on its own.";
+const NATURE = "Cost is materials and bought-in services only; staff costs and depreciation sit below gross profit, so gross margin runs high against cost-of-sales reporters.";
 
 // Metrics not listed compare directly. Ratios and days are currency-free; dollar
 // amounts for won reporters are converted at the quarter's exchange rate.
@@ -426,9 +442,22 @@ export const COMPARABILITY: Record<Basis, Partial<Record<Metric, Comparability>>
     buybacks: { level: "caveat", reason: HALF },
     epsDiluted: { level: "none", reason: "Not read for half years." },
   },
+  // Kept by hand from quarterly reports: the income statement lines and inventories only.
+  ifrs: {
+    operatingIncome: { level: "caveat", reason: IFRS_OPERATING_PROFIT },
+    operatingMargin: { level: "caveat", reason: IFRS_OPERATING_PROFIT },
+  },
+  "ifrs-nature": {
+    costOfRevenue: { level: "caveat", reason: NATURE },
+    grossProfit: { level: "caveat", reason: NATURE },
+    grossMargin: { level: "caveat", reason: NATURE },
+    inventoryDays: { level: "caveat", reason: "Measured against materials cost alone, so days run longer than against full cost of sales." },
+    operatingIncome: { level: "caveat", reason: IFRS_OPERATING_PROFIT },
+    operatingMargin: { level: "caveat", reason: IFRS_OPERATING_PROFIT },
+  },
 };
 
-const CURRENCY_NAMES: Record<string, string> = { KRW: "won", TWD: "NT dollars", GBP: "pounds" };
+const CURRENCY_NAMES: Record<string, string> = { KRW: "won", TWD: "NT dollars", GBP: "pounds", EUR: "euros", USD: "US dollars" };
 export const currencyName = (code: string) => CURRENCY_NAMES[code] ?? code;
 
 /** Where a company's figures come from: a short chip, and the phrase for source lines. */
@@ -447,6 +476,14 @@ export function sourceOf(c: Company): { chip: string; filings: string; short: st
       chip: "Half-yearly, IFRS, from pounds",
       filings: `${c.name}'s ESEF annual reports and half-year reports, converted from pounds`,
       short: "ESEF and half-year reports",
+    };
+  }
+  if (f?.source === "kept") {
+    const from = f.currency === "USD" ? "" : ", converted from euros";
+    return {
+      chip: f.currency === "USD" ? "Quarterly reports, IFRS, in US$" : "Quarterly reports, IFRS, from euros",
+      filings: `${c.name}'s quarterly reports, kept by hand${from}`,
+      short: "quarterly reports kept by hand",
     };
   }
   return { chip: "SEC filer", filings: `${c.name}'s SEC filings`, short: "SEC EDGAR" };

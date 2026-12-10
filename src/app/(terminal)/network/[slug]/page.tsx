@@ -128,7 +128,7 @@ export default async function CompanyProfilePage({
         title={company.name}
         subtitle={
           company.foreign && company.foreign.source !== "sec-20f"
-            ? `From ${sourceOf(company).short} and the Market News feed, converted to US dollars`
+            ? `From ${sourceOf(company).short} and the Market News feed${company.foreign.currency === "USD" ? ", in US dollars" : ", converted to US dollars"}`
             : "From SEC filings, the latest earnings release and the Market News feed"
         }
         breadcrumb={[{ label: "Companies", href: role === "avnet" ? "/network" : `/network?role=${role}` }, { label: company.name }]}

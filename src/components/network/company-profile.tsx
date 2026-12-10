@@ -53,6 +53,8 @@ const OPERATING_DEFINED: Record<Basis, string> = {
   "kifrs-segment": "as Korean accounting defines it",
   tifrs: "as Taiwanese accounting defines it",
   "ifrs-half": "where the company draws the line under IFRS",
+  ifrs: "where the company draws the line under IFRS",
+  "ifrs-nature": "where the company draws the line under IFRS",
 };
 
 /**

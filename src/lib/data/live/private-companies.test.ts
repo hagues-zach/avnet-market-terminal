@@ -14,7 +14,7 @@ for (const c of PRIVATE_COMPANIES.filter((c) => c.ownerSlug)) {
 
 // Roles: competitors by default, and the role filter splits the list without loss.
 assert.equal(privateRole(PRIVATE_COMPANIES.find((c) => c.slug === "tti")!), "competitor");
-assert.equal(privateRole(PRIVATE_COMPANIES.find((c) => c.slug === "infineon")!), "supplier");
+assert.equal(privateRole(PRIVATE_COMPANIES.find((c) => c.slug === "murata")!), "supplier");
 assert.equal(privateOfRole("all").length, PRIVATE_COMPANIES.length);
 assert.equal(privateOfRole("competitor").length + privateOfRole("supplier").length, PRIVATE_COMPANIES.length);
 assert.deepEqual(privateOfRole("customer"), []);
@@ -31,6 +31,9 @@ assert.equal(privateGroup(by("digikey")), "Private");
 assert.equal(privateGroup(by("murata")), "Listed; filings not read yet");
 assert.equal(privateGroup(by("kemet")), "Owned by Yageo");
 assert.equal(privateGroup(by("kyocera-avx")), "Owned by Kyocera", "owned by a group without a profile is still owned, not private");
-assert.equal(privateGroup(by("nokia")), "Listed; filings not read yet", "a listing wins over a filings note");
+assert.equal(privateGroup({ ...by("murata"), filings: "A note" }), "Listed; filings not read yet", "a listing wins over a filings note");
+
+// Companies whose filings are now read have left the private list for earnings profiles.
+for (const slug of ["infineon", "kontron", "nokia", "nordic"]) assert.ok(COMPANIES.some((c) => c.slug === slug), `${slug} has an earnings profile`);
 
 console.log("private-companies: ok");
