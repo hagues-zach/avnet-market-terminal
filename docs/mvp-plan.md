@@ -5,6 +5,8 @@ The plan for shipping a tight MVP of the terminal and moving everything else ont
 Last updated: 2026-11-06
 
 > **Status, 2026-11-19:** Start Here and the morning brief were taken out of the app (PR 59). The brief's pipeline is still in the code, but the plan below still lists both as MVP features. Confirm with the owner whether they return before building on them; `docs/handoff.md` has the current state.
+>
+> **Status, 2026-12-16:** since the note above, the app gained Add to deck with Claude commentary and slide packages, KPI explainers, chart views on tables, earnings on company profiles, an earnings commentary heat grid, a story-timeline Market News, and step 1 of the saved history in Oracle. SSO, roles and row-level security (Step 3) are still not built and remain the critical path. The repository moves to Avnet's GitHub organisation now; development continues there with GitHub Copilot. `docs/handoff.md` lists each change.
 
 **Guiding principle:** stop adding features before users see the app. Ship the MVP, put the rest on the roadmap page, and widen only after the pilot proves it.
 
