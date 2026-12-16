@@ -545,7 +545,7 @@ function Method({ s }: { s: GridSummary }) {
         <div className="max-w-prose space-y-2">
           <p className="font-semibold">Tone is Claude&apos;s reading of each release. Check the release before quoting it.</p>
           <p>
-            Each cell is one company&apos;s earnings release on SEC EDGAR. Tone is the direction management describes against the quarter before, never the
+            Each cell is one company&apos;s earnings release: on SEC EDGAR for the US filers, and for the four European suppliers (Infineon, Nokia, Kontron and Nordic) their own quarterly release or report, read from the company&apos;s site, the Oslo exchange or the EQS wire. Their reports are longer than a press release and cover the same topics. Tone is the direction management describes against the quarter before, never the
             level. A topic gets one only when management&apos;s own sentences give it, outright or through figures they quote. Code found every quote shown
             in the release text, ignoring differences in spacing, capitals and quote marks.
           </p>

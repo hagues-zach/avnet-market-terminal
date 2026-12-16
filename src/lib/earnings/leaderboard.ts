@@ -25,7 +25,12 @@ export function previousQuarter(label: string): string {
 }
 
 const inQuarter = (e: CompanyEarnings, label: string) => e.quarters.find((q) => q.calendarLabel === label);
-const value = (e: CompanyEarnings, q: Quarter | undefined, m: Metric) => (q ? comparableValue(e.company, m, q.values[m]) : undefined);
+/** A company's figure for a quarter. Growth for a company reporting in another currency is its own currency's, as on its profile, so exchange-rate moves don't rank it. */
+const value = (e: CompanyEarnings, q: Quarter | undefined, m: Metric) => {
+  if (!q) return undefined;
+  const raw = m === "revenueYoY" ? (e.local?.revenueYoY[q.end] ?? q.values[m]) : q.values[m];
+  return comparableValue(e.company, m, raw);
+};
 
 /* ---------- Season by group ---------- */
 

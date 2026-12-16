@@ -3,7 +3,8 @@ import { ExternalLink } from "lucide-react";
 import { HOME_DISTRIBUTOR } from "@/lib/line-cards/model";
 import { getLineCards } from "@/lib/line-cards/analysis";
 import { isHidden } from "@/lib/visibility";
-import type { PrivateCompany } from "@/lib/data/live/private-companies";
+import { privateFilings, privateRole, type PrivateCompany } from "@/lib/data/live/private-companies";
+import { ROLE_SINGULAR } from "@/lib/data/live/earnings-model";
 import { Panel, SourceLine } from "@/components/ui/panel";
 import { KpiTile } from "@/components/ui/kpi-tile";
 import { EmptyState } from "@/components/ui/states";
@@ -11,8 +12,9 @@ import { format, longDate } from "@/components/earnings/format";
 import { figuresSlide } from "@/lib/deck/slides";
 import { privateOverviewSlide } from "@/lib/network/profile-slides";
 
-// A competitor with no public filings: what is known about it from published
-// rankings and its line card, in place of the earnings-driven sections.
+// A competitor or supplier whose filings aren't read: what is known about it from
+// public sources and, for competitors, its line card, in place of the
+// earnings-driven sections.
 
 const linkClass = "text-body-sm text-ink underline underline-offset-2 hover:text-ink-muted";
 
@@ -23,8 +25,8 @@ export function PrivateOverview({ company }: { company: PrivateCompany }) {
     <Panel
       title="Overview"
       subtitle={company.summary}
-      footer={sales ? <SourceLine source={sales.source} /> : <SourceLine source="No public filings" />}
-      deck={privateOverviewSlide(company)}
+      footer={<SourceLine source={sales ? sales.source : privateFilings(company)} />}
+      deck={privateOverviewSlide({ ...company, filings: company.filings || company.listing ? privateFilings(company) : undefined, role: ROLE_SINGULAR[privateRole(company)] })}
     >
       {sales ? (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -39,8 +41,18 @@ export function PrivateOverview({ company }: { company: PrivateCompany }) {
         </div>
       ) : (
         <EmptyState
-          title={`${company.name} doesn't publish its sales`}
-          body={company.ownerSlug ? "Its figures are reported inside its owner's, where they're reported at all." : undefined}
+          title={company.listing ? `${company.name}'s filings aren't read yet` : `${company.name} doesn't publish its sales`}
+          body={
+            company.listing
+              ? company.filings
+                ? `${company.filings}.`
+                : `It's listed in ${company.listing}; the terminal reads only US, Korean, Taiwanese and UK filings so far.`
+              : company.ownerSlug
+                ? "Its figures are reported inside its owner's, where they're reported at all."
+                : company.filings
+                  ? `${company.filings}.`
+                  : undefined
+          }
         />
       )}
     </Panel>
@@ -61,8 +73,8 @@ export function PrivateKeyFacts({ company }: { company: PrivateCompany }) {
       ),
     },
     { label: "Headquarters", value: company.hq },
-    { label: "Filings", value: "None; private" },
-    { label: "Role", value: "Competitor" },
+    { label: "Filings", value: privateFilings(company) },
+    { label: "Role", value: ROLE_SINGULAR[privateRole(company)] },
   ];
   return (
     <Panel

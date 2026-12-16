@@ -52,5 +52,22 @@ assert.equal(priv.preview.panels![0].figure!.value, "$4.75B");
 assert.deepEqual(priv.preview.panels![1].metrics!.map((m) => m.label), ["Owner", "Headquarters", "Filings", "Role"]);
 const unpublished = privateOverviewSlide({ slug: "x", name: "X", summary: "", owner: "Y", hq: "Z" });
 assert.equal(unpublished.preview.panels![0].figure!.value, "Not published");
+assert.equal(unpublished.preview.panels![1].metrics![2].value, "None; private", "a private competitor by default");
+assert.equal(unpublished.preview.panels![1].metrics![3].value, "Competitor");
+
+// A listed supplier whose filings aren't read says so, rather than "not published".
+const listed = privateOverviewSlide({
+  slug: "murata",
+  name: "Murata",
+  summary: "",
+  owner: "Publicly listed",
+  hq: "Kyoto",
+  listing: "Tokyo (6981)",
+  filings: "Listed in Tokyo (6981); not read yet",
+  role: "Supplier",
+});
+assert.equal(listed.preview.panels![0].figure!.value, "Not read yet");
+assert.equal(listed.preview.panels![1].metrics![2].value, "Listed in Tokyo (6981); not read yet");
+assert.equal(listed.preview.panels![1].metrics![3].value, "Supplier");
 
 console.log("profile-slides.test.ts: ok");

@@ -8,12 +8,13 @@ import type { FlowMetric, InstantMetric, Metric, Quarter } from "../earnings-mod
 
 /**
  * FRED series for each currency, by ISO code. Most are quoted as units of the
- * currency per US dollar; `inverse` series are dollars per unit (sterling).
+ * currency per US dollar; `inverse` series are dollars per unit (sterling, the euro).
  */
 export const FRED_RATE: Record<string, { series: string; inverse?: boolean }> = {
   KRW: { series: "DEXKOUS" },
   TWD: { series: "DEXTAUS" },
   GBP: { series: "DEXUSUK", inverse: true },
+  EUR: { series: "DEXUSEU", inverse: true },
 };
 
 /** A FRED series for `currency` as units of that currency per US dollar. */

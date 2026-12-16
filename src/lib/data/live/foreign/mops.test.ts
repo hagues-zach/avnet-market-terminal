@@ -60,4 +60,15 @@ assert.deepEqual(ytd("NetIncomeLoss"), [16_722_070_000]);
 assert.ok(latest.every((f) => f.filed === "2026-10-30" && f.form === "MOPS Q2"));
 assert.deepEqual(parseOpenApiIncome([row], "9999"), []);
 
+// TPEx (OTC) companies come from the Taipei Exchange's listing, whose key columns are in English.
+const tpex = parseOpenApiIncome(
+  [{ Date: "1151110", Year: "115", Season: "3", SecuritiesCompanyCode: "8299", CompanyName: "群聯", 營業收入: "1000.00", 營業成本: "-600.00", "營業利益（損失）": "150.00" }],
+  "8299",
+);
+const tpexYtd = (concept: string) => tpex.filter((f) => f.concept === concept && f.start === "2026-01-01" && f.end === "2026-09-30").map((f) => f.val);
+assert.deepEqual(tpexYtd("Revenues"), [1_000_000]);
+assert.deepEqual(tpexYtd("CostOfRevenue"), [600_000], "costs are stored positive");
+assert.deepEqual(tpexYtd("OperatingIncomeLoss"), [150_000]);
+assert.ok(tpex.every((f) => f.filed === "2026-11-10" && f.form === "MOPS Q3" && f.url?.includes("CO_ID=8299")));
+
 console.log("mops: ok");

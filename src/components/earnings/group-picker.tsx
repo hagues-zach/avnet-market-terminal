@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown } from "lucide-react";
-import { COHORT_LABELS, US_FILERS, type Cohort } from "@/lib/data/live/earnings-model";
+import { COHORT_LABELS, RANKED, type Cohort } from "@/lib/data/live/earnings-model";
 
 /** Which group the profile's peer table compares the company with. Kept in the URL (?group=), jumping back to the table. */
 export function GroupPicker({ own, group }: { own: Cohort; group: Cohort | "all" }) {
@@ -25,7 +25,7 @@ export function GroupPicker({ own, group }: { own: Cohort; group: Cohort | "all"
         >
           <option value={own}>{COHORT_LABELS[own]}</option>
           {group !== "all" && group !== own && <option value={group}>{COHORT_LABELS[group]}</option>}
-          <option value="all">All {US_FILERS.length} companies</option>
+          <option value="all">All {RANKED.length} companies</option>
         </select>
         <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" strokeWidth={1.5} aria-hidden />
       </span>

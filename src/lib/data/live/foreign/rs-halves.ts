@@ -65,6 +65,9 @@ const BALANCES: [keyof Half, string][] = [
   ["payables", "AccountsPayableCurrent"],
 ];
 
+/** The end of the latest half kept, for scripts/check-kept.ts. */
+export const rsLatest = () => HALVES.reduce((a, h) => (h.end > a ? h.end : a), "");
+
 /** The halves as facts in pounds, under the "Manual" form the earnings build accepts. */
 export function rsHalves(): ConceptFact[] {
   return HALVES.flatMap((h) => {

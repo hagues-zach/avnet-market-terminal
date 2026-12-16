@@ -4,7 +4,7 @@ import Link from "next/link";
 import { getPeerRows } from "@/lib/data/live/earnings";
 import { getEarningsCalendar } from "@/lib/data/live/earnings-calendar";
 import { COHORT_LABELS, COMPANIES, ROLES, ROLE_LABELS, ROLE_SINGULAR, comparability, comparableValue, isUsFiler, roleOf, type Role } from "@/lib/data/live/earnings-model";
-import { PRIVATE_COMPANIES } from "@/lib/data/live/private-companies";
+import { PRIVATE_COMPANIES, isOwned, privateGroup, privateOfRole, privateRole } from "@/lib/data/live/private-companies";
 import { CaveatMark } from "@/components/ui/caveat-mark";
 import { BetaChip } from "@/components/ui/chip";
 import { PageBody } from "@/components/layout/page-body";
@@ -31,8 +31,8 @@ async function Directory({ role }: { role: Role | "all" }) {
         Number(b.company.slug === "avnet") - Number(a.company.slug === "avnet") || (b.latest?.values.revenue ?? 0) - (a.latest?.values.revenue ?? 0),
     );
 
-  // Private competitors have no quarters; they follow the listed companies.
-  const unlisted = role === "all" || role === "competitor" ? PRIVATE_COMPANIES : [];
+  // Companies whose filings aren't read have no quarters; they follow the others.
+  const unlisted = privateOfRole(role);
 
   return (
     <Panel
@@ -68,8 +68,8 @@ async function Directory({ role }: { role: Role | "all" }) {
           ...unlisted.map((c) => ({
             label: c.name,
             values: [
-              { text: "Competitor", muted: true },
-              { text: `Private${c.ownerSlug ? `, owned by ${c.owner}` : ""}`, muted: true },
+              { text: ROLE_SINGULAR[privateRole(c)], muted: true },
+              { text: privateGroup(c), muted: true },
               { text: NA, muted: true },
               { text: NA, muted: true },
               { text: NA, muted: true },
@@ -156,12 +156,22 @@ async function Directory({ role }: { role: Role | "all" }) {
                     {c.name}
                   </Link>
                 </th>
-                <td className="px-3 py-1.5 text-left text-ink-muted">Competitor</td>
-                <td className="px-3 py-1.5 text-left text-ink-muted">Private{c.ownerSlug ? `, owned by ${c.owner}` : ""}</td>
+                <td className="px-3 py-1.5 text-left text-ink-muted">{ROLE_SINGULAR[privateRole(c)]}</td>
+                <td className="px-3 py-1.5 text-left text-ink-muted">{privateGroup(c)}</td>
                 {[0, 1, 2].map((i) => (
                   <td key={i} className="px-3 py-1.5 text-right tabular-nums text-ink-muted">
                     {NA}
-                    {i === 0 && <CaveatMark reason="Private: no quarterly filings. The profile has published annual sales where a ranking gives them." />}
+                    {i === 0 && (
+                      <CaveatMark
+                        reason={
+                          c.listing
+                            ? `Listed in ${c.listing}, but the terminal doesn't read those filings yet.`
+                            : isOwned(c)
+                              ? `No filings of its own: its results are inside ${c.owner}'s.`
+                              : "No quarterly filings of its own. The profile has published annual sales where a ranking gives them."
+                        }
+                      />
+                    )}
                   </td>
                 ))}
                 <td className="px-3 py-1.5 text-left text-ink-muted">{NA}</td>
@@ -185,7 +195,7 @@ function DirectoryFallback() {
 export default async function NetworkPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
   const params = await searchParams;
   const role: Role | "all" = ROLES.includes(params.role as Role) ? (params.role as Role) : "all";
-  const count = (r: Role) => COMPANIES.filter((c) => roleOf(c) === r).length + (r === "competitor" ? PRIVATE_COMPANIES.length : 0);
+  const count = (r: Role) => COMPANIES.filter((c) => roleOf(c) === r).length + privateOfRole(r).length;
   const options: { href: string; label: string; n: number; active: boolean }[] = [
     { href: "/network", label: "All", n: COMPANIES.length + PRIVATE_COMPANIES.length, active: role === "all" },
     ...ROLES.map((r) => ({ href: `/network?role=${r}`, label: ROLE_LABELS[r], n: count(r), active: role === r })),
@@ -219,7 +229,8 @@ export default async function NetworkPage({ searchParams }: { searchParams: Prom
         Suppliers make components; competitors are other distributors; customers buy components, including contract manufacturers; ecosystem companies
         (equipment and design software) sit upstream of the suppliers. Figures come from SEC filings, and for foreign companies from Korea&apos;s
         DART, Taiwan&apos;s MOPS or UK annual reports, converted to dollars; RS Group reports every half year, so its latest period is six
-        months. Private distributors have no filings and are listed without figures. Earnings dates are estimates from last year&apos;s
+        months. Private companies, brands inside another company, and companies listed on exchanges whose filings aren&apos;t read yet (Tokyo,
+        Frankfurt and others) are listed without figures. Earnings dates are estimates from last year&apos;s
         filing dates.
       </p>
     </PageBody>

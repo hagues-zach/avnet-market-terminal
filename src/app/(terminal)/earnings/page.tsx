@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { COHORTS, US_FILERS, type Cohort } from "@/lib/data/live/earnings-model";
+import { COHORTS, RANKED, US_FILERS, type Cohort } from "@/lib/data/live/earnings-model";
 import { isMeasure } from "@/lib/earnings/leaderboard";
 import { PageBody } from "@/components/layout/page-body";
 import { PageTitle } from "@/components/ui/page-title";
@@ -55,10 +55,12 @@ export default async function EarningsPage({
         subtitle={
           view === "commentary"
             ? "What suppliers' managements say is changing, quarter by quarter, from their earnings releases. Each company's own results are on its profile"
-            : `The season and the leaderboard across ${US_FILERS.length} US-listed companies, from SEC filings. Each company's own results are on its profile`
+            : view === "leaderboard"
+              ? `Every company ranked on its latest quarter: ${US_FILERS.length} from SEC filings and ${RANKED.length - US_FILERS.length} that report abroad every quarter. Each company's own results are on its profile`
+              : `The season across ${US_FILERS.length} US-listed companies, from SEC filings. Each company's own results are on its profile`
         }
         // The commentary is a snapshot, so it isn't marked live.
-        actions={view === "commentary" ? <Chip>Read by Claude</Chip> : <DataChip status="live" label="SEC filings" />}
+        actions={view === "commentary" ? <Chip>Read by Claude</Chip> : <DataChip status="live" label={view === "leaderboard" ? "SEC and filings abroad" : "SEC filings"} />}
       />
 
       <nav aria-label="Earnings views" className="border-b border-hairline">
@@ -108,6 +110,15 @@ export default async function EarningsPage({
           year-to-date totals, so the quarter is the difference between totals. Days measures use the quarter-end balance against 91 days of revenue
           or cost. &quot;What to watch&quot; guidance comes from the release summary on each company&apos;s profile, once it has been read. Checked
           for new filings about every 6 hours.
+          {view === "leaderboard" && (
+            <>
+              {" "}
+              Companies that report abroad (Beta) are read from their own regulators or, in Europe, from quarterly reports kept by hand, under
+              IFRS, and converted to US dollars at each quarter's average rate. Their revenue growth is in their own currency, as on their profiles,
+              so exchange-rate moves don't rank them; a figure that doesn't compare is left out and one that compares
+              with a caveat is marked.
+            </>
+          )}
         </p>
       )}
     </PageBody>

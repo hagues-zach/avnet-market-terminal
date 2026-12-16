@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ExternalLink, X } from "lucide-react";
-import { cellAt, GUIDANCE_WORD, isSecUrl, keyOf, netOf, showDate, signed, type GridSummary, type Release } from "@/lib/earnings/tone/heat-grid";
+import { cellAt, GUIDANCE_WORD, keyOf, netOf, releaseSite, showDate, signed, type GridSummary, type Release } from "@/lib/earnings/tone/heat-grid";
 import type { Topic } from "@/lib/earnings/tone/rubric";
 import { Chip } from "@/components/ui/chip";
 import { ErrorState, LoadingBlock } from "@/components/ui/states";
@@ -22,11 +22,13 @@ export type Details = { status: "loading" } | { status: "error"; message: string
 
 const NOTE = "Tone is Claude's reading of the release. Check the release before quoting it.";
 
-function SecLink({ url, children, className }: { url: string; children: React.ReactNode; className?: string }) {
-  if (!isSecUrl(url)) return null;
+/** A link to the release, on the site it was read from; nothing for a link to anywhere else. */
+function ReleaseLink({ url, children, className }: { url: string; children: (site: string) => React.ReactNode; className?: string }) {
+  const site = releaseSite(url);
+  if (!site) return null;
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className={cn("inline-flex items-center gap-1 text-ink underline underline-offset-2 hover:no-underline", className)}>
-      {children}
+      {children(site)}
       <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden />
       <span className="sr-only">(opens in a new tab)</span>
     </a>
@@ -43,9 +45,9 @@ function ReleaseView({ s, release, focusTopic }: { s: GridSummary; release: Rele
     <div className="space-y-4">
       <div className="space-y-2">
         <p className="text-body text-ink">{release.headline}</p>
-        <SecLink url={release.url} className="text-body-sm">
-          Read the release on sec.gov
-        </SecLink>
+        <ReleaseLink url={release.url} className="text-body-sm">
+          {(site) => `Read the release on ${site}`}
+        </ReleaseLink>
       </div>
 
       <ul className="border-t border-hairline">
@@ -189,9 +191,9 @@ function CompanyView({ s, slug, releases, onOpen }: { s: GridSummary; slug: stri
                   {release && <span className="ml-2 text-caption font-normal text-ink-muted">filed {showDate(release.filed)}</span>}
                 </h3>
                 {release && (
-                  <SecLink url={release.url} className="shrink-0 text-caption">
-                    sec.gov
-                  </SecLink>
+                  <ReleaseLink url={release.url} className="shrink-0 text-caption">
+                    {(site) => site}
+                  </ReleaseLink>
                 )}
               </div>
               {release ? (
