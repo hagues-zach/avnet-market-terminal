@@ -1,6 +1,6 @@
 # Setting up on the Avnet machine
 
-From 2026-11-23 the terminal is developed on an Avnet-provisioned machine with GitHub Copilot. This page is everything needed to get from a clean machine to a running app, and an honest list of what has been proven against real systems and what has only been tested against fakes. What to build next is in `docs/mvp-plan.md`; the state of the app and its traps are in `docs/handoff.md`; Copilot reads `.github/copilot-instructions.md`.
+From the December 2026 move, the terminal is developed on an Avnet-provisioned machine with GitHub Copilot. This page is everything needed to get from a clean machine to a running app, and an honest list of what has been proven against real systems and what has only been tested against fakes. What to build next is in `docs/mvp-plan.md`; the state of the app and its traps are in `docs/handoff.md`; Copilot reads `.github/copilot-instructions.md`.
 
 ## 1. Clone and install
 
@@ -8,9 +8,10 @@ Needs Node 20 or later (CI uses 22), pnpm 10, git, and `unzip` on the PATH (the 
 
 ```bash
 npm install -g pnpm@10.33.2
-# Use the repository's address under Avnet's GitHub organisation once it has moved.
-git clone https://github.com/hagues-zach/avnet-market-terminal.git
-cd avnet-market-terminal
+# Replace <avnet-org> and <repo> with the repository's address in Avnet's GitHub organisation.
+# The old address, github.com/hagues-zach/avnet-market-terminal, is retired after the move.
+git clone https://github.com/<avnet-org>/<repo>.git
+cd <repo>
 pnpm install
 cp .env.example .env.local
 pnpm dev
@@ -58,6 +59,7 @@ Every variable is optional and documented in `.env.example`. Copy it to `.env.lo
 | `AVNET_DATA_CATALOG`, `AVNET_DATA_SCHEMA` | Where the read-only `terminal_*` views live; default `gold` and `market_intelligence`. | **Avnet side**: the data team |
 | `ASK_EVAL_URL`, `QBR_EVAL_URL` | Base URL for the Ask and QBR eval scripts. Dev only. | Local |
 | `NEXT_DIST_DIR` | Build folder for a second dev server. Dev only. | Local |
+| `NEWS_BRIEF_MODEL` | Claude model for Market News article briefs; defaults to Opus 5.5 until `scripts/news-brief-eval.ts` picks one. | Optional |
 
 Avnet SSO (Entra ID) has no variables yet; they are added when Step 3 of the MVP plan builds sign-in.
 
@@ -72,7 +74,7 @@ All live in `.github/workflows/`. Scheduled workflows run only from `main`, and 
 | `refresh-filings.yml` | Every 6 hours | `scripts/refresh-filings.sh`: reloads cached company filings so visitors never wait. |
 | `brief-corpus.yml` | By hand only; the weekday 07:00 UTC schedule is paused while the brief is off Market News (the file says how to restore it) | `scripts/brief-corpus.sh`: builds the morning brief's shared corpus for the day via `/api/cron/brief-corpus`. Needs `ANTHROPIC_API_KEY` on the site for relevance ratings. |
 
-Manual jobs, not scheduled: `npx tsx scripts/fetch-mops.ts` after each Taiwan filing deadline (mid-May, mid-August, mid-November, end of March); a new row in `src/lib/data/live/foreign/rs-halves.ts` each November when RS Group reports its first half; `npx tsx scripts/run-cycle-engine.ts` when the cycle engine's history is refreshed.
+Manual jobs, not scheduled: a review of `src/lib/avnet/profile.ts` after each Avnet earnings release (its test fails 120 days after the last review); `npx tsx scripts/fetch-mops.ts` after each Taiwan filing deadline (mid-May, mid-August, mid-November, end of March); a new row in `src/lib/data/live/foreign/rs-halves.ts` each November when RS Group reports its first half; `npx tsx scripts/run-cycle-engine.ts` when the cycle engine's history is refreshed.
 
 With `STORE_ADAPTER=file` on a container, the corpus and saved results last only as long as the container. Use a mounted volume or the Oracle adapter before relying on the brief.
 
@@ -115,7 +117,16 @@ The brief's UI was removed from Market News on 2026-11-19 (PR 59); its pipeline 
 
 Avnet SSO, roles and row-level security (Step 3 of `docs/mvp-plan.md`) and brief onboarding (Step 4) don't exist in the code yet, so there is nothing to verify.
 
-## 5. Moving the saved history to Avnet
+## 5. Switching off the old setup
+
+Do these once the Avnet copy builds and passes its checks, in this order.
+
+- [ ] Confirm the old repository's scheduled workflows are still skipping (it has no `SITE_URL` or `CRON_SECRET`), so it can't call any site or spend Claude credit.
+- [ ] Take down the owner's personal Vercel project (the password-protected demo) once Avnet's host is live, and revoke the Claude key set on it.
+- [ ] Archive the old repository, or delete it with the owner's approval. Archiving keeps it readable but stops new pushes and workflows.
+- [ ] Remove the old machine's Oracle Always Free logins and wallet once the saved history has moved (section 6).
+
+## 6. Moving the saved history to Avnet
 
 **GitHub schedules, secrets, variables, environments, branch rules and alerts don't move with the code. Recreate and test every one in Avnet's repo.** Both repos must never save data or pay for ratings at the same time.
 
