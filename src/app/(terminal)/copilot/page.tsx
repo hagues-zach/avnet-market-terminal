@@ -12,7 +12,7 @@ import { AnswerView } from "@/components/ask/answer-view";
 import { AskedThisSession } from "@/components/ask/history";
 import { cn } from "@/lib/utils";
 
-// Ask the Terminal (PRD 10.2): a question goes to the answerer that covers it
+// Ask MINT (PRD 10.2): a question goes to the answerer that covers it
 // (src/lib/ask), and the answer comes back from the app's own data with its
 // sources and page. The question lives in the URL (?q=), so answers can be shared.
 // Questions the rules can't route go to Claude (step 3.2), which answers with the
@@ -38,7 +38,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
 
   return (
     <PageBody>
-      <PageTitle title="Ask the Terminal" subtitle="Straight answers from the app's data, each with its source and the page it came from" />
+      <PageTitle title="Ask MINT" subtitle="Straight answers from the app's data, each with its source and the page it came from" />
 
       <p className="text-pretty text-xl leading-snug text-ink">
         Ask about a company, Avnet against Arrow, the cycle, the economy, supply, the earnings season, news or line cards, or what a term means.

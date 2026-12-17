@@ -36,7 +36,7 @@ Four cornerstones make six pairings. Each one is a question no single source can
 | Earnings + Avnet | How do we compare? | Avnet vs Arrow; supplier growth beside our billings with them |
 | Market + Avnet | Are we gaining share? | Market share and SOM: Avnet billings against market size |
 
-On top sit the tools that use all four at once: **Pitch Deck Builder** (Add to deck on any page) and **Ask the Terminal**. The morning brief would sit here too if it returns.
+On top sit the tools that use all four at once: **Pitch Deck Builder** (Add to deck on any page) and **Ask MINT**. The morning brief would sit here too if it returns.
 
 ## Time back
 
@@ -86,7 +86,7 @@ Made in the Stitch project "Avnet Market Intelligence - Direction" (`18036872963
 
 Correct in the build, whichever is chosen:
 
-- Use the real app shell: Stitch drew its own wordmark subtitle, search field and green "Ask the Terminal" button.
+- Use the real app shell: Stitch drew its own wordmark subtitle, search field and green "Ask MINT" button.
 - Links: Stitch linked to hidden pages (Design Pipeline, QBR Prep) and to pages that don't exist ("Story Detail", "Market Share & Trends"). Link only to visible pages, through `isHidden`.
 - Cornerstone questions and sources come from the tables above, not the generator's copy.
 
@@ -104,7 +104,7 @@ The story card's timeline is cleanest in F2 and F3, where the line runs continuo
 
 The page in order: header → story card (F3's continuous timeline) → "What it's built on" → the access note → footer line.
 
-- **Green "Your answer" band** across the top of the list: Pitch Deck Builder and Ask the Terminal, with "Minutes, not hours" on the right.
+- **Green "Your answer" band** across the top of the list: Pitch Deck Builder and Ask MINT, with "Minutes, not hours" on the right.
 - **Four rows**, one per cornerstone, with a 4px black left rule and columns: cornerstone (icon and title), view, question, built on, status, chevron. Content from the cornerstone table above.
 - **Each row is one link** to the cornerstone's first visible page (Market News, Company Profiles, Market Cycle, Performance), so the chevron means something. When SSO role gating lands, market-only users see the Avnet data row without a link.
 - **Status** reads from `src/lib/hookups.ts`, not hard-coded: Live (green dot), Partly live (no dot), Mock until hooked up (dashed yellow).

@@ -10,7 +10,7 @@ import { AddToDeckButton } from "./add-to-deck-button";
 /** The page's own title, as the tray names where a slide came from. */
 function pageName(): string {
   const h1 = document.querySelector("main h1")?.textContent?.trim();
-  return (h1 || document.title || "Terminal").slice(0, 80);
+  return (h1 || document.title || "MINT").slice(0, 80);
 }
 
 export function AddCardToDeck({ title, deck }: { title: string; deck: CardSlide }) {

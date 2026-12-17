@@ -82,7 +82,7 @@ const Output = z.object({
 });
 export type BriefOutput = z.infer<typeof Output>;
 
-export const SYSTEM = `You write short briefs of industry news stories for Avnet's sellers, field application engineers and supplier managers, who read them inside Avnet's market terminal instead of on the outlet's site.
+export const SYSTEM = `You write short briefs of industry news stories for Avnet's sellers, field application engineers and supplier managers, who read them inside MINT, Avnet's market intelligence terminal, instead of on the outlet's site.
 
 Avnet is a global distributor of electronic components. The <avnet_profile> below says how it is organised, who it sells to, what it pushes, who it competes with and what moves its results. Use it to judge why a story matters to Avnet; it is background, not material to quote.
 

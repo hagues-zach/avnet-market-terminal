@@ -1,4 +1,4 @@
-# Copilot instructions: Avnet Market Intelligence Terminal
+# Copilot instructions: MINT (Avnet Market Intelligence Terminal)
 
 Next.js 15 (App Router), React 19, TypeScript, Tailwind 3, pnpm 10, Node 20 or later (CI uses 22). The dev server runs on port 3002. **Read `docs/handoff.md` first**: what the app does today, what changed most recently, what has never run against a real system, and the traps. Then `README.md` (run, test, deploy), `DESIGN.md` (visual and copy rules) and `docs/mvp-plan.md` (what to build next, launch 2027-02-01). Setup on the Avnet machine is in `docs/avnet-machine-setup.md`. The project was built with Claude Code until December 2026; the reports in `docs/handoffs/` and the briefs in `docs/design/` record what was decided and why.
 
@@ -44,7 +44,7 @@ pnpm -s test
 - **Saved results go through the store seam**, `src/lib/store` (`store` and `snapshots` from `src/lib/store/index.ts`). Never write files or call a database directly for saved data. Namespaces carry a version (`brief-corpus-v1`); change the shape by bumping the version, not by migrating. Writes never throw. `STORE_ADAPTER` picks `file`, `databricks` or `oracle`; see `docs/storage.md`.
 - **The saved history in Oracle is the one exception to the store rule.** Its scripts use `src/lib/history`, where any error stops the job. The app doesn't use it. Jobs change data only through `MI_API`, and limited logins get `READ`, never `SELECT`. Never edit a history script that has run on a real database. Never print raw errors, SQL or connection details, because GitHub logs are public. See `docs/oracle-history.md`.
 - **Avnet's own data goes through `src/lib/avnet`** (`AVNET_DATA` picks `mock` or `databricks`), checked against the contracts in `docs/data-contracts.md`.
-- **Hiding a page:** add its path to `HIDDEN_PATHS` in `src/lib/visibility.ts`. That hides it from the nav, direct URLs, links, decks and Ask the Terminal while keeping its code. Any plain `<Link>` to a hideable page must be wrapped in `isHidden(...)`, or use `visible(links)`. Tab order and hubs are in `src/components/layout/nav.ts`.
+- **Hiding a page:** add its path to `HIDDEN_PATHS` in `src/lib/visibility.ts`. That hides it from the nav, direct URLs, links, decks and Ask MINT while keeping its code. Any plain `<Link>` to a hideable page must be wrapped in `isHidden(...)`, or use `visible(links)`. Tab order and hubs are in `src/components/layout/nav.ts`.
 - Roadmap items live in `src/lib/roadmap/items.ts`; edit that file to move them.
 - The Claude model id is `MODEL` in `src/lib/ai/claude.ts`. Every feature that needs a key (Claude, TTS, DART, SEC) must still render without it and say what is missing.
 - Every new environment variable goes in `.env.example` with what it does, its default and whether it is optional.

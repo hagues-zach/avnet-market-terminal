@@ -6,7 +6,7 @@ import { DeckButton } from "@/components/deck/deck-button";
 
 /**
  * Top bar from DESIGN.md: 48px, white, hairline bottom. The left slot holds
- * the Ask the Terminal box, which opens /copilot with the question (that page
+ * the Ask MINT box, which opens /copilot with the question (that page
  * has its own box, so it shows the data line instead). Below 1024px it
  * carries the menu button that opens the sidebar drawer.
  */
@@ -50,7 +50,7 @@ function AskBox() {
   return (
     <form action="/copilot" method="get" role="search" className="flex w-full max-w-md items-center">
       <label htmlFor="topbar-ask" className="sr-only">
-        Ask the Terminal
+        Ask MINT
       </label>
       <span className="relative min-w-0 flex-1">
         <Sparkles className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" strokeWidth={1.5} aria-hidden />
@@ -60,7 +60,7 @@ function AskBox() {
           type="search"
           autoComplete="off"
           maxLength={200}
-          placeholder="Ask the Terminal, e.g. how is Arrow doing?…"
+          placeholder="Ask MINT, e.g. how is Arrow doing?…"
           className="h-control w-full border-0 border-b border-hairline bg-surface-sunken pl-8 pr-3 font-body text-body-sm text-ink placeholder:text-ink-muted focus:border-ink"
         />
       </span>

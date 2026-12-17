@@ -1,4 +1,4 @@
-// Ask the Terminal: the answer shape and the sentences answerers write. Pure,
+// Ask MINT: the answer shape and the sentences answerers write. Pure,
 // tested with frozen figures. A missing figure reads "n/a" and the sentence says
 // what is missing; nothing is ever estimated here.
 import type { Answerer, Intent } from "./route";

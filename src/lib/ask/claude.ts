@@ -10,7 +10,7 @@ import { cacheKey, compose } from "./compose";
 import { depth, intentShown, suggest } from "./route";
 import { CANT, type Answer } from "./sentences";
 
-// Ask the Terminal, step 3.2: questions the rules can't route go to Claude,
+// Ask MINT, step 3.2: questions the rules can't route go to Claude,
 // which answers with the same answerers as tools. Each tool returns the
 // answerer's sentence and figures; the page shows those figures and sources as
 // they came from the answerers, beside Claude's answer. Answers are kept per
@@ -32,7 +32,7 @@ const SLUGS = COMPANIES.map((c) => c.slug) as [string, ...string[]];
 const TERMS = GLOSSARY.map((g) => g.term) as [string, ...string[]];
 const bySlug = new Map(COMPANIES.map((c) => [c.slug, c]));
 
-const SYSTEM = `You answer questions in Ask the Terminal, an internal market intelligence app for Avnet. The people asking are Avnet sellers, field application engineers, sales leaders and analysts.
+const SYSTEM = `You answer questions in Ask MINT, an internal market intelligence app for Avnet. The people asking are Avnet sellers, field application engineers, sales leaders and analysts.
 
 Avnet is a global distributor of electronic components: semiconductors and interconnect, passive and electromechanical (IP&E) parts, sold to equipment makers. Arrow Electronics is its closest competitor.
 
@@ -250,7 +250,7 @@ export async function askFresh(question: string, today: string, model?: string):
     if (!text.trim()) return done(failure(question, "Claude returned no answer. Try again in a minute."));
     return done(compose(question, text, parts));
   } catch (e) {
-    console.warn("Ask the Terminal: Claude call failed.", describeError(e));
+    console.warn("Ask MINT: Claude call failed.", describeError(e));
     return done(failure(question, reason(e)));
   }
 }

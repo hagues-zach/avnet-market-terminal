@@ -165,7 +165,7 @@ async function Directory({ role }: { role: Role | "all" }) {
                       <CaveatMark
                         reason={
                           c.listing
-                            ? `Listed in ${c.listing}, but the terminal doesn't read those filings yet.`
+                            ? `Listed in ${c.listing}, but MINT doesn't read those filings yet.`
                             : isOwned(c)
                               ? `No filings of its own: its results are inside ${c.owner}'s.`
                               : "No quarterly filings of its own. The profile has published annual sales where a ranking gives them."
