@@ -1,6 +1,6 @@
 # About: design brief
 
-Status: built 2026-12-17 (mockups C and F3), on branch `claude/about-page`.
+Status: built 2026-12-17 (mockups C and F3), in PR 92.
 
 ## Who and why
 
