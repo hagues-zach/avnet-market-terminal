@@ -21,8 +21,14 @@ export function AppSidebar() {
   return (
     <aside className="flex h-screen w-sidebar shrink-0 flex-col border-r border-hairline bg-surface">
       <div className="flex h-topbar items-center border-b border-hairline px-4">
-        <Link href="/news" aria-label="MINT, Market News">
+        {/* The app name sits beside the logo behind a hairline, so it reads as
+            the product's name and not as a tagline on the logo (DESIGN.md). */}
+        <Link href="/news" aria-label="MINT, Market News" className="flex items-center gap-3">
           <Wordmark className="h-6" />
+          <span aria-hidden className="h-5 w-px bg-hairline" />
+          <span aria-hidden className="font-display text-section-title uppercase tracking-widest text-ink">
+            MINT
+          </span>
         </Link>
       </div>
       <nav className="flex-1 overflow-y-auto overscroll-contain pb-3" aria-label="Main">
