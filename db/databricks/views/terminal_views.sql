@@ -1,4 +1,4 @@
--- DRAFT views for the Market Intelligence Terminal, for the data team to confirm
+-- DRAFT views for MINT (Market Intelligence Terminal), for the data team to confirm
 -- and build. The app reads only these views (src/lib/avnet/databricks/queries.ts),
 -- one per dataset, already aggregated, so billings never leave Databricks.
 -- docs/data-contracts.md lists every column with its grain and units.

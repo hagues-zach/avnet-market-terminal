@@ -34,7 +34,7 @@ export default function LoginPage() {
         <div className="mb-6 flex flex-col items-center gap-3">
           <Wordmark className="h-9" />
           <p className="font-display text-2xs uppercase tracking-widest text-muted">
-            Market Intelligence Terminal
+            MINT · Market Intelligence Terminal
           </p>
         </div>
 

@@ -7,7 +7,7 @@ import { COMPANIES, sourceOf, type Company } from "./earnings-model";
 // company's latest 10-Q or 10-K on www.sec.gov. Server-only.
 //
 // www.sec.gov rejects automated requests that do not declare a contact, so this
-// needs SEC_USER_AGENT set (for example "Market Terminal you@example.com").
+// needs SEC_USER_AGENT set (for example "MINT you@example.com").
 
 const REVALIDATE_SECONDS = 12 * 60 * 60;
 const TIMEOUT_MS = 30_000;

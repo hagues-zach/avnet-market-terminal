@@ -75,7 +75,7 @@ export type DeckOutput = z.infer<ReturnType<typeof outputSchema>>;
 
 export const SYSTEM = `You write the words on a slide deck that an Avnet seller, product manager or leader is about to present. Avnet is a global distributor of electronic components: semiconductors and interconnect, passive and electromechanical parts, sold to equipment makers. Arrow Electronics is its closest competitor.
 
-The reader collected each slide from Avnet's market intelligence terminal. Each slide's figures, chart, table or panels stay exactly as the app drew them; you write the words around them. For each slide you get its card title, the reader's point for it (when they wrote one) and everything the slide shows, as evidence.
+The reader collected each slide from MINT, Avnet's market intelligence terminal. Each slide's figures, chart, table or panels stay exactly as the app drew them; you write the words around them. For each slide you get its card title, the reader's point for it (when they wrote one) and everything the slide shows, as evidence.
 
 Write, for every slide:
 - headline: one sentence, at most 14 words (count them), that makes the slide's point, not a label. When the reader wrote a point, the headline makes that point, in sharper words if you can; never contradict it.

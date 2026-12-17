@@ -1,4 +1,6 @@
-# Avnet Market Intelligence Terminal
+# MINT
+
+MINT (Market Intelligence Terminal) is Avnet's semiconductor market intelligence app.
 
 Next.js 15 app (TypeScript, pnpm). Design rules are in [DESIGN.md](DESIGN.md); feature notes are in [docs](docs).
 

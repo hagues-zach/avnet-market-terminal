@@ -1,6 +1,6 @@
 # Avnet Superapp plan
 
-Living plan for turning the Market Intelligence Terminal into a superapp for Avnet. Update the status boxes as work lands.
+Living plan for turning MINT (the Market Intelligence Terminal) into a superapp for Avnet. Update the status boxes as work lands.
 
 Last updated: 2026-10-27
 

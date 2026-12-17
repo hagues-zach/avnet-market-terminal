@@ -1,4 +1,4 @@
-# Copilot instructions: Avnet Market Intelligence Terminal
+# Copilot instructions: MINT (Avnet Market Intelligence Terminal)
 
 Next.js 15 (App Router), React 19, TypeScript, Tailwind 3, pnpm 10, Node 20 or later (CI uses 22). The dev server runs on port 3002. **Read `docs/handoff.md` first**: what the app does today, what changed most recently, what has never run against a real system, and the traps. Then `README.md` (run, test, deploy), `DESIGN.md` (visual and copy rules) and `docs/mvp-plan.md` (what to build next, launch 2027-02-01). Setup on the Avnet machine is in `docs/avnet-machine-setup.md`. The project was built with Claude Code until December 2026; the reports in `docs/handoffs/` and the briefs in `docs/design/` record what was decided and why.
 
