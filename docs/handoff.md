@@ -8,6 +8,7 @@ Written 2026-11-19 and brought up to date on 2026-12-16, just before the reposit
 |---|---|
 | Rules Copilot follows on every task | `.github/copilot-instructions.md` |
 | Clean machine to running app, every environment variable, scheduled jobs | `docs/avnet-machine-setup.md` |
+| Outbound domains the server needs (firewall allow-list for the hosting ticket) | `docs/firewall-allow-list.md` |
 | What to build next and the launch date (2027-02-01) | `docs/mvp-plan.md` (see its status note) |
 | Visual and copy rules | `DESIGN.md` |
 | Where saved results live, Oracle and Databricks tables | `docs/storage.md` |
