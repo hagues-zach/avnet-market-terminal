@@ -1,6 +1,6 @@
 // Is every figure in Claude's text one the app gave it? Pure; used to drop QBR
-// talking points with a number the brief doesn't contain, and by the Ask the
-// Terminal and QBR evals. Years and small counts (one to ten) are left out: they
+// talking points with a number the brief doesn't contain, and by the Ask MINT
+// and QBR evals. Years and small counts (one to ten) are left out: they
 // read as words more than figures.
 
 /** Numbers as they appear in text, reduced to digits and a decimal point: "$1.21B" and "1.21" both give "1.21". */

@@ -32,7 +32,7 @@ Nothing on this page is a mock figure. Every count is derived from the register,
 Replace the spec-based "used by" with what each page actually shows:
 
 - **`src/lib/data-hookups/pages.ts`**: one entry per page that shows a hookup marker: title, route, and the hookup ids its markers carry, read from the page's components (for example Customers: billings, customer master, backlog, DRMS; Code Mapping: code map, material master; Company Profiles and QBR Prep: billings, backlog, DRMS, quotes and customer master from `avnetBusinessMock`).
-- **A test** that every id exists in `HOOKUPS`; that every page in `NAV` marked `mock` is listed and every listed page is in `NAV`; that the ids literally written in each page's `HookupMarker ids={[...]}` calls are all in its entry; and that the shell-spec pages (Pitch Deck Builder, Lead Finder) and the legacy-banner pages (Market Overview, Scenario Modeler, Ask the Terminal, Export Center) match the spec or legacy ids they render.
+- **A test** that every id exists in `HOOKUPS`; that every page in `NAV` marked `mock` is listed and every listed page is in `NAV`; that the ids literally written in each page's `HookupMarker ids={[...]}` calls are all in its entry; and that the shell-spec pages (Pitch Deck Builder, Lead Finder) and the legacy-banner pages (Market Overview, Scenario Modeler, Ask MINT, Export Center) match the spec or legacy ids they render.
 - **Remove** the `ROUTES` map and the spec and legacy loops from the page, and the legacy `/tam` entry, which no page renders any more.
 
 ## The rules

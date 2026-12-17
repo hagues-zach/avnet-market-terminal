@@ -1,5 +1,5 @@
 // Pitch Deck Builder previews: each slide's headline, sentence, figures and chart,
-// from the Ask the Terminal answerers (live) and the shared mock model of Avnet.
+// from the Ask MINT answerers (live) and the shared mock model of Avnet.
 // The same previews fill the exported PowerPoint (src/lib/deck/pptx.ts), so the
 // screen and the file agree. Server-only. Claude text is read from what the app
 // saved, except talking points: when QBR Prep's copy is missing (each serverless

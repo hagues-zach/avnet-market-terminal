@@ -39,7 +39,7 @@ A flow diagram from fab to OSAT to supplier to distributor to customer. Line thi
 ## 6. Scenario Modeler cause-and-effect graph (`/forecast`)
 Next to the sliders, a live node graph: end-market growth, then bookings, backlog and billings, with the edges updating as inputs change. It shows why the forecast moved, not just that it moved. Component: `src/components/scenario/modeler.tsx`.
 
-## 7. Visual answers in Ask the Terminal (`/copilot`)
+## 7. Visual answers in Ask MINT (`/copilot`)
 For conceptual questions ("what is a design registration?", "FPGA or ASIC?"), the answer includes a diagram picked from a library of approved templates. These are the explainer primitives from idea 1, not free-form HTML, so they stay on-brand and safe. Code: `src/lib/ask`, `src/components/ask/answer-view.tsx`.
 
 ## 8. Smaller ideas

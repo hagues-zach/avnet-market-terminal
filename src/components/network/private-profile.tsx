@@ -46,7 +46,7 @@ export function PrivateOverview({ company }: { company: PrivateCompany }) {
             company.listing
               ? company.filings
                 ? `${company.filings}.`
-                : `It's listed in ${company.listing}; the terminal reads only US, Korean, Taiwanese and UK filings so far.`
+                : `It's listed in ${company.listing}; MINT reads only US, Korean, Taiwanese and UK filings so far.`
               : company.ownerSlug
                 ? "Its figures are reported inside its owner's, where they're reported at all."
                 : company.filings

@@ -23,7 +23,7 @@ export function FoundationList() {
         <div className="flex flex-col gap-1 bg-primary px-4 py-3 text-primary-fg sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
           <p className="text-body-sm">
             <span className="mr-2 font-display text-card-title uppercase">Your answer</span>
-            Pitch Deck Builder and Ask the Terminal use all four cornerstones at once.
+            Pitch Deck Builder and Ask MINT use all four cornerstones at once.
           </p>
           <p className="shrink-0 text-body-sm font-semibold">Minutes, not hours</p>
         </div>

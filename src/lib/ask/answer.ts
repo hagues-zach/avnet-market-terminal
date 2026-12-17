@@ -1,4 +1,4 @@
-// Ask the Terminal answerers: each reads the app's own data and returns an
+// Ask MINT answerers: each reads the app's own data and returns an
 // Answer with its sources and the page it came from. Server-only. Claude text is
 // only ever read from the cache; nothing here calls Claude. The answerers are
 // exported so src/lib/ask/claude.ts can hand them to Claude as tools.

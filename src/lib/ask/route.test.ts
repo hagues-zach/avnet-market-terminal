@@ -1,4 +1,4 @@
-// Ask the Terminal routing and sentences. Run with: npx tsx src/lib/ask/route.test.ts
+// Ask MINT routing and sentences. Run with: npx tsx src/lib/ask/route.test.ts
 import assert from "node:assert/strict";
 import { COMPANIES } from "@/lib/data/live/earnings-model";
 import { cacheKey, compose } from "./compose";

@@ -15,7 +15,7 @@ There are no accounts yet (plan step 6), so the role is picked on the page, kept
 | Sales leader or regional VP | Avnet performance, customer and end-market news | Performance Tracker, Customers & End Markets, QBR Prep |
 | Strategy and corporate development | Cycle, market size, Arrow | TAM / SAM / SOM, Scenario Modeler, Market Cycle |
 | Executive | Avnet performance, cycle, Arrow | Market Cycle, Avnet vs Arrow, Performance Tracker |
-| Analyst | Filings, data status | Code Mapping, Data Hookups, Ask the Terminal |
+| Analyst | Filings, data status | Code Mapping, Data Hookups, Ask MINT |
 
 The role changes order and emphasis, never the numbers.
 

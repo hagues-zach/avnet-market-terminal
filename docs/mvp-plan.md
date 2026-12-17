@@ -30,7 +30,7 @@ Avnet fiscal quarters (from `src/lib/avnet`): FY27 Q3 is January to March 2027, 
 5. **Americas companies.** Earnings and company reporting cover US-headquartered SEC filers (8-K, 10-K, 10-Q). Earnings tables, rankings and the morning brief use US SEC filers only. Non-US companies (WPG, WT Micro, RS Group, Taiwan filers) still open in Company Profiles with a **Beta** label. Full Europe and Asia coverage is on the roadmap.
 9. **Lead Times & Signals is a new page** in the Market hub, beside Economic Signals, built from public lead-time data (for example ECIA and Sourceability), visible to every user.
 10. **SOM is internal.** Everyone sees TAM and SAM; SOM (Avnet's share) shows only for global users until scoped access ships.
-11. **Ask the Terminal stays** in the top bar. Its tools that read Avnet internal data answer only for global users.
+11. **Ask MINT stays** in the top bar. Its tools that read Avnet internal data answer only for global users.
 6. **Morning brief.** In-app only, built ahead of time and ready by **6:00 am Eastern**, Google Cloud Text-to-Speech for audio, X ingestion deferred to the roadmap. Details in `docs/morning-brief-plan.md`.
 7. **Pitch Deck Builder** learns from the owner's hand-built slides so its output looks like the owner made it. The FY27 template's layouts (cover, body and the others) are currently the wrong ones; the owner will supply the right ones when this step starts, after the move to the Avnet machine.
 8. **The roadmap** is a typed file in the repo, changed through PRs, and drawn on a simple page that users can see. It uses Avnet fiscal quarters and lists roadmap items only.
@@ -63,7 +63,7 @@ Users 3 to 6 move to scoped internal access when scoped row-level security ships
 | Avnet performance | Performance, Market Share, Design Pipeline, Customers (global users only at launch) | Scenario Modeler (`/forecast`); Supply Chain (already hidden) |
 | Tools | Pitch Deck Builder | QBR Prep (roadmap); Lead Finder (already hidden) |
 | Setup | Data Hookups, Code Mapping (kept for the owner's reference) | |
-| Top bar | Ask the Terminal (internal-data tools for global users only) | |
+| Top bar | Ask MINT (internal-data tools for global users only) | |
 | Footer | **Roadmap** (new) | |
 
 Mechanics: `HIDDEN_PATHS` in `src/lib/visibility.ts` hides a page everywhere and keeps its code. Tab order and hubs live in `src/components/layout/nav.ts`. Note that `src/components/signals/signals-view.tsx` links to `/signals/engine` with a plain `<Link>`, so that link needs the `isHidden` check when the engine is hidden.
@@ -99,7 +99,7 @@ Ordered by what blocks what. Items marked **(external)** need someone outside th
 - [x] Hide the Cycle engine (`/signals/engine`), Scenario Modeler (`/forecast`) and QBR Prep (`/tools/qbr`) through `HIDDEN_PATHS`, and drop the links that led to them (PR 54).
 - [x] Move TAM / SAM / SOM to the Market hub (`src/components/layout/nav.ts`, PR 54).
 - [x] Add Lead Times & Signals: a new tab in the Market hub after Economic signals, at `/lead-times`, from public lead-time data (decision 9, MVP item 4; sources under item 4 above).
-- [x] Beta label on non-US companies in Company Profiles; Quarterly Earnings, the earnings season and Ask the Terminal's season answer limited to US 10-Q and 10-K filers (`US_FILERS` in `src/lib/data/live/earnings-model.ts`, PR 54).
+- [x] Beta label on non-US companies in Company Profiles; Quarterly Earnings, the earnings season and Ask MINT's season answer limited to US 10-Q and 10-K filers (`US_FILERS` in `src/lib/data/live/earnings-model.ts`, PR 54).
 - [x] Roadmap page at `/roadmap`, linked from the sidebar footer, drawn from the typed file `src/lib/roadmap/items.ts` (PR 54). Edit that file to move items.
 
 ### Step 2. Morning brief without accounts (this machine)
@@ -118,7 +118,7 @@ Needs the Step 0 access. Nothing here exists in the code yet.
 
 - [ ] SSO sign-in with Avnet's Entra ID replaces `SITE_PASSWORD` (the password gate lives in the middleware and `/login`). The app then knows each user and their role.
 - [ ] Oracle: run `db/migrations/oracle/001_store.sql`, set `STORE_ADAPTER=oracle` and run `pnpm check:store oracle`; the adapter has only been tested against a fake. Then add users, roles and profiles tables with row-level security so a user reads only their own row (decision 2).
-- [ ] Two roles at launch: `global` (internal + market) and `market` (market only). `HIDDEN_PATHS` hides pages from everyone, so add a second, per-role check beside it: Avnet performance pages, SOM on TAM / SAM / SOM, Avnet figures on Start Here and in the Pitch Deck Builder, and Ask the Terminal's internal-data tools answer only for `global` (decisions 4, 10, 11).
+- [ ] Two roles at launch: `global` (internal + market) and `market` (market only). `HIDDEN_PATHS` hides pages from everyone, so add a second, per-role check beside it: Avnet performance pages, SOM on TAM / SAM / SOM, Avnet figures on Start Here and in the Pitch Deck Builder, and Ask MINT's internal-data tools answer only for `global` (decisions 4, 10, 11).
 - [ ] Databricks: billings and book-to-bill live for global users (build plan 5.3). Set `AVNET_DATA=databricks`, keep unpublished datasets on mock with `AVNET_MOCK_DATASETS`, and pass `AVNET_DATA=databricks npx tsx scripts/check-avnet-data.ts` first.
 
 ### Step 4. Brief onboarding and pilot (Avnet machine, December to January)
