@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { AvnetLogo } from "@/components/brand/avnet-logo";
 import { MintLogo } from "@/components/brand/mint-logo";
+import { SignedInAs } from "./signed-in-as";
 import { hubHref, hubMock, pageFor, visibleHubs, type Hub, type HubId } from "./nav";
 
 /**
@@ -51,6 +52,7 @@ export function AppSidebar() {
             ))}
           </ul>
         )}
+        <SignedInAs />
         <div className="flex items-center gap-2 border-t border-hairline px-4 pb-1 pt-2.5">
           <AvnetLogo className="h-3.5" />
           <span className="text-micro text-ink-muted">internal tool</span>

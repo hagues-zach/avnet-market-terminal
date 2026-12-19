@@ -1,93 +1,87 @@
-"use client";
-
-import { useState } from "react";
-import { Lock, Loader2 } from "lucide-react";
+import type { Metadata } from "next";
 import { AvnetLogo } from "@/components/brand/avnet-logo";
 import { MintLogo } from "@/components/brand/mint-logo";
+import { LoginForm } from "@/components/login/login-form";
+import { SourceOrbit } from "@/components/login/source-orbit";
+import { entraConfigured, entraMissing, gateActive, safeNext } from "@/lib/auth";
 
-export default function LoginPage() {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(false);
+export const metadata: Metadata = { title: "Sign in" };
+// Which sign-in routes show depends on the host's environment, read per request.
+export const dynamic = "force-dynamic";
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError(false);
-    const res = await fetch("/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
-    });
-    if (res.ok) {
-      // full reload so middleware re-evaluates with the new cookie
-      window.location.href = "/news";
-    } else {
-      setError(true);
-      setLoading(false);
-      setPassword("");
-    }
-  }
+/* Faint tinted cells on the 34px grid behind the app icon (x, y in px). */
+const GRID_CELLS = [
+  [102, 0],
+  [340, 0],
+  [204, 34],
+  [408, 34],
+  [68, 68],
+  [272, 68],
+  [136, 102],
+  [374, 102],
+];
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const error = Array.isArray(params.error) ? params.error[0] : params.error;
+  const ssoReady = entraConfigured();
+  // Some Microsoft values set but not all: the gate stays on (it fails closed) and the admin is told which are missing.
+  const missing = entraMissing();
+  if (missing.length > 0) console.warn(`[auth] Microsoft sign-in is partly configured; missing ${missing.join(", ")}. The site stays locked.`);
+  // The password route shows when SITE_PASSWORD is set, or when the site is open (local dev).
+  const passwordReady = Boolean(process.env.SITE_PASSWORD) || !gateActive();
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-4">
-      <div className="w-full max-w-sm">
-        <div className="mb-6 flex flex-col items-center gap-3">
-          <MintLogo className="h-10" />
-          <p className="font-display text-2xs uppercase tracking-widest text-muted">
-            Avnet Market Intelligence
-          </p>
-        </div>
+    <main className="flex h-svh min-h-[680px] w-full overflow-hidden bg-surface text-ink">
+      <section className="relative flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-6 sm:px-10">
+        <header className="pt-7">
+          <MintLogo className="h-6" />
+        </header>
 
-        <form
-          onSubmit={onSubmit}
-          className="rounded-sm border border-hairline bg-surface p-6"
-        >
-          <div className="mb-1 flex items-center gap-2">
-            <Lock className="h-4 w-4 text-ink" strokeWidth={1.5} aria-hidden />
-            <h1 className="font-display text-card-title text-ink">Password required</h1>
+        <div className="m-auto w-full max-w-[400px] py-10">
+          <div className="relative mb-2 flex h-36 items-center justify-center">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -inset-x-10 inset-y-0 overflow-hidden"
+              style={{
+                maskImage: "radial-gradient(circle at 50% 50%, #000 14%, transparent 66%)",
+                WebkitMaskImage: "radial-gradient(circle at 50% 50%, #000 14%, transparent 66%)",
+              }}
+            >
+              <div
+                className="absolute inset-0"
+                style={{
+                  backgroundImage: "linear-gradient(to right, #E3E5E8 1px, transparent 1px), linear-gradient(to bottom, #E3E5E8 1px, transparent 1px)",
+                  backgroundSize: "34px 34px",
+                }}
+              />
+              {GRID_CELLS.map(([x, y]) => (
+                <span key={`${x}-${y}`} className="absolute h-[34px] w-[34px] bg-primary/10" style={{ left: x, top: y }} />
+              ))}
+            </div>
+            {/* The MINT app icon from the logo kit: green mark on a black tile. */}
+            <span className="relative flex h-14 w-14 items-center justify-center rounded-[10px] bg-black">
+              <MintLogo variant="mark" title="" className="h-7" />
+            </span>
           </div>
-          <p className="mb-4 text-xs text-muted">
-            This is a private internal demo. Enter the password to continue.
-          </p>
 
-          <label htmlFor="password" className="sr-only">
-            Password
-          </label>
-          <input
-            id="password"
-            type="password"
-            autoFocus
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter password"
-            className="w-full rounded border border-line px-3 py-2 text-sm focus:border-avnet-green focus:outline-none focus:ring-2 focus:ring-avnet-green/30"
-          />
+          <h1 className="text-center font-display text-[1.75rem] font-normal leading-tight tracking-[0.01em]">Sign in to MINT</h1>
+          <p className="mt-2 text-center text-body text-ink-muted">Use your Avnet Microsoft account.</p>
 
-          {error && (
-            <p className="mt-2 text-xs text-danger">Incorrect password. Try again.</p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading || !password}
-            className="mt-4 flex h-control w-full items-center justify-center gap-2 bg-primary px-4 font-body text-button text-primary-fg transition-colors duration-200 hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" /> Verifying…
-              </>
-            ) : (
-              "Enter"
-            )}
-          </button>
-        </form>
-
-        <div className="mt-8 flex justify-center">
-          <AvnetLogo className="h-4" />
+          <LoginForm ssoReady={ssoReady} passwordReady={passwordReady} setupIncomplete={missing.length > 0} next={safeNext(params.next)} error={error ?? null} />
         </div>
-        <p className="mt-3 text-center text-caption text-ink-muted">Avnet internal demo. Avnet&apos;s own figures are mock until hooked up.</p>
-      </div>
+
+        <footer className="flex items-center justify-center gap-2 pb-6">
+          <AvnetLogo className="h-3.5" />
+          <span className="text-micro text-ink-muted">Internal tool</span>
+        </footer>
+      </section>
+
+      <SourceOrbit />
     </main>
   );
 }
