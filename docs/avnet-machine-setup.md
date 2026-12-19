@@ -39,7 +39,10 @@ Every variable is optional and documented in `.env.example`. Copy it to `.env.lo
 
 | Variable | What it does | Value from |
 |---|---|---|
-| `SITE_PASSWORD` | Password gate for the whole site. Replaced by Avnet SSO in Step 3 of the MVP plan. | Owner's choice until SSO |
+| `SITE_PASSWORD` | Shared password, the secondary route on `/login` under Microsoft sign-in. | Owner's choice |
+| `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_TENANT_ID` | Avnet Microsoft sign-in, the main route on `/login`. Off until all three and `AUTH_SECRET` are set. Redirect URI to register: `<site>/api/auth/callback/azure-ad`. | **Avnet side**: the Entra ID app registration |
+| `AUTH_SECRET` | Signs the sign-in cookies. `openssl rand -base64 32`; changing it signs everyone out. | Generate |
+| `NEXTAUTH_URL` | The site's public address, so Microsoft returns to the right host. | The Avnet host's URL |
 | `CRON_SECRET` | Shared secret for `/api/cron` (filing refresh, brief corpus). Unset refuses every call. `openssl rand -hex 32` | Generate; same value in GitHub secrets |
 | `BRIEF_TOP_CUSTOMERS` | Dormant while the morning brief is off Market News. Avnet's top Americas customers, flagged in the brief corpus. Internal: set it on the host or write `data/private/top-customers.json`, never commit it. | **Avnet side** |
 | `SEC_USER_AGENT` | Contact sent to sec.gov. Needed for revenue mix, segment history and commentary. | An Avnet contact email |

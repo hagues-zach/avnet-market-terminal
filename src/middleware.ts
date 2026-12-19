@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { AUTH_COOKIE } from "@/lib/auth";
+import { getToken } from "next-auth/jwt";
+import { AUTH_COOKIE, entraConfigured, gateActive, isOpenPath, passwordCookieValid } from "@/lib/auth";
 import { isHidden } from "@/lib/visibility";
 
-// Cookie-based password gate for the demo deployment. Active only when
-// SITE_PASSWORD is set (prod/preview on Vercel); open in local dev when unset.
-// Uses a redirect to a branded /login page rather than HTTP Basic Auth, because
-// Vercel's edge strips the WWW-Authenticate header (so the browser dialog never shows).
-export function middleware(req: NextRequest) {
+// Sign-in gate. Active when SITE_PASSWORD or Avnet's Entra ID sign-in is
+// configured; open in local dev when neither is. A request gets through with
+// either a valid password cookie or a next-auth session from Microsoft
+// sign-in. Uses a redirect to the branded /login page rather than HTTP Basic
+// Auth, because Vercel's edge strips the WWW-Authenticate header.
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // Hidden pages bounce to Market News so they aren't reachable by direct URL.
@@ -17,13 +19,10 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  const expected = process.env.SITE_PASSWORD;
-  if (!expected) return NextResponse.next();
+  if (!gateActive() || isOpenPath(pathname)) return NextResponse.next();
 
-  // Scheduled jobs have no login cookie; their routes check CRON_SECRET themselves.
-  if (pathname === "/login" || pathname === "/api/login" || pathname.startsWith("/api/cron/")) return NextResponse.next();
-
-  if (req.cookies.get(AUTH_COOKIE)?.value === expected) return NextResponse.next();
+  if (await passwordCookieValid(req.cookies.get(AUTH_COOKIE)?.value)) return NextResponse.next();
+  if (entraConfigured() && (await getToken({ req, secret: process.env.AUTH_SECRET }))) return NextResponse.next();
 
   const url = req.nextUrl.clone();
   url.pathname = "/login";

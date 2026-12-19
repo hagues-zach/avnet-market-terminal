@@ -98,7 +98,8 @@ All are listed with what they do and their defaults in [.env.example](.env.examp
 
 | Variable | Use |
 | --- | --- |
-| `SITE_PASSWORD` | Password gate for the whole site; open when unset |
+| `SITE_PASSWORD` | Shared password, the secondary route on `/login`; the site is open when neither it nor Entra ID is set |
+| `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, `ENTRA_TENANT_ID`, `AUTH_SECRET`, `NEXTAUTH_URL` | Avnet Microsoft sign-in (Entra ID), the main route on `/login`; off until the first four are set |
 | `CRON_SECRET` | Secret for scheduled jobs; `/api/cron` refuses every call when unset |
 | `GOOGLE_TTS_API_KEY` | Google Cloud Text-to-Speech key for the morning brief's audio; dormant while the brief is paused |
 | `BRIEF_TOP_CUSTOMERS` | Avnet's top customers for the morning brief; internal, never committed; dormant while the brief is paused |
