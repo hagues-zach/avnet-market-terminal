@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  * from brand/avnet-logo-usage.pdf as a transparent PNG. Black primary mark — use
  * on light surfaces only; a reversed/white asset would be needed for dark backgrounds.
  */
-export function Wordmark({ className }: { className?: string }) {
+export function AvnetLogo({ className }: { className?: string }) {
   return (
     <Image
       src="/avnet-logo.png"

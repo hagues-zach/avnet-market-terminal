@@ -1,4 +1,4 @@
-// Semiconductor market domain types for MINT, the Market Intelligence Terminal.
+// Semiconductor market domain types for MINT (Avnet Market Intelligence).
 // v1 served by mock providers anchored to real WSTS/SIA figures; live
 // WSTS/Gartner/FRED/internal adapters implement the same shapes later.
 

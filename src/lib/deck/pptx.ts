@@ -301,7 +301,7 @@ function cover(p: Preview): TemplateSlide {
   const l = chooseLayout("cover", p.headline);
   return {
     layout: l.n,
-    fill: { title: [t(p.headline)], "11": [t(p.text)], "13": ["Prepared with MINT, Avnet's Market Intelligence Terminal"] },
+    fill: { title: [t(p.headline)], "11": [t(p.text)], "13": ["Prepared with MINT, Avnet Market Intelligence"] },
     slideNumber: false,
   };
 }

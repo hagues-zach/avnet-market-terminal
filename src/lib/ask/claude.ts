@@ -32,7 +32,7 @@ const SLUGS = COMPANIES.map((c) => c.slug) as [string, ...string[]];
 const TERMS = GLOSSARY.map((g) => g.term) as [string, ...string[]];
 const bySlug = new Map(COMPANIES.map((c) => [c.slug, c]));
 
-const SYSTEM = `You answer questions in Ask MINT, an internal market intelligence app for Avnet. The people asking are Avnet sellers, field application engineers, sales leaders and analysts.
+const SYSTEM = `You answer questions in Ask MINT, the question box in MINT (Avnet Market Intelligence), an internal market intelligence app for Avnet. The people asking are Avnet sellers, field application engineers, sales leaders and analysts.
 
 Avnet is a global distributor of electronic components: semiconductors and interconnect, passive and electromechanical (IP&E) parts, sold to equipment makers. Arrow Electronics is its closest competitor.
 

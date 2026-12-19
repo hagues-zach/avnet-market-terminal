@@ -32,5 +32,6 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|avnet-logo.png).*)"],
+  // Icons, manifest and brand files load before sign-in so the login tab shows the MINT icon.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|manifest.webmanifest|icons/|brand/|avnet-logo.png).*)"],
 };

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { Wordmark } from "@/components/brand/wordmark";
+import { AvnetLogo } from "@/components/brand/avnet-logo";
+import { MintLogo } from "@/components/brand/mint-logo";
 import { hubHref, hubMock, pageFor, visibleHubs, type Hub, type HubId } from "./nav";
 
 /**
@@ -21,14 +22,8 @@ export function AppSidebar() {
   return (
     <aside className="flex h-screen w-sidebar shrink-0 flex-col border-r border-hairline bg-surface">
       <div className="flex h-topbar items-center border-b border-hairline px-4">
-        {/* The app name sits beside the logo behind a hairline, so it reads as
-            the product's name and not as a tagline on the logo (DESIGN.md). */}
-        <Link href="/news" aria-label="MINT, Market News" className="flex items-center gap-3">
-          <Wordmark className="h-6" />
-          <span aria-hidden className="h-5 w-px bg-hairline" />
-          <span aria-hidden className="font-display text-section-title uppercase tracking-widest text-ink">
-            MINT
-          </span>
+        <Link href="/news" aria-label="MINT, Avnet Market Intelligence: Market News">
+          <MintLogo title="" className="h-6" />
         </Link>
       </div>
       <nav className="flex-1 overflow-y-auto overscroll-contain pb-3" aria-label="Main">
@@ -56,7 +51,11 @@ export function AppSidebar() {
             ))}
           </ul>
         )}
-        <p className="border-t border-hairline px-4 py-2.5 text-micro text-ink-muted">Internal demo. Avnet figures are mock until hooked up.</p>
+        <div className="flex items-center gap-2 border-t border-hairline px-4 pb-1 pt-2.5">
+          <AvnetLogo className="h-3.5" />
+          <span className="text-micro text-ink-muted">internal tool</span>
+        </div>
+        <p className="px-4 pb-2.5 text-micro text-ink-muted">Internal demo. Avnet figures are mock until hooked up.</p>
       </div>
     </aside>
   );

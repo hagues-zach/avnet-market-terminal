@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Lock, Loader2 } from "lucide-react";
-import { Wordmark } from "@/components/brand/wordmark";
+import { AvnetLogo } from "@/components/brand/avnet-logo";
+import { MintLogo } from "@/components/brand/mint-logo";
 
 export default function LoginPage() {
   const [password, setPassword] = useState("");
@@ -32,9 +33,9 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-canvas px-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-3">
-          <Wordmark className="h-9" />
+          <MintLogo className="h-10" />
           <p className="font-display text-2xs uppercase tracking-widest text-muted">
-            MINT · Market Intelligence Terminal
+            Avnet Market Intelligence
           </p>
         </div>
 
@@ -82,7 +83,10 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="mt-4 text-center text-caption text-ink-muted">Avnet internal demo. Avnet&apos;s own figures are mock until hooked up.</p>
+        <div className="mt-8 flex justify-center">
+          <AvnetLogo className="h-4" />
+        </div>
+        <p className="mt-3 text-center text-caption text-ink-muted">Avnet internal demo. Avnet&apos;s own figures are mock until hooked up.</p>
       </div>
     </main>
   );
