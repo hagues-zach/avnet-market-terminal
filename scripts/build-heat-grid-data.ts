@@ -37,11 +37,12 @@ import {
   type View,
 } from "../src/lib/earnings/tone/analysis";
 import { assertRoom, readBudget, recordSpend, spent } from "../src/lib/earnings/tone/budget";
-import { TONE_COMPANIES, toneGroups } from "../src/lib/earnings/tone/companies";
+import { TONE_COMPANIES, TONE_MEMBERS, toneGroups } from "../src/lib/earnings/tone/companies";
+import { keptReleases } from "../src/lib/earnings/tone/kept-releases";
 import { CACHE, type ToneRecord, type Usage } from "../src/lib/earnings/tone/digest";
 import { PROMPT_VERSION } from "../src/lib/earnings/tone/prompt";
 import { quarterLabel, TONE_QUARTERS, type QuarterKey } from "../src/lib/earnings/tone/quarters";
-import { findAllReleases } from "../src/lib/earnings/tone/releases";
+import { findAllReleases, mergeReleases } from "../src/lib/earnings/tone/releases";
 import { TOPIC_LABELS, TOPICS, type Topic } from "../src/lib/earnings/tone/rubric";
 import {
   applyCheck,
@@ -187,15 +188,16 @@ async function main() {
   if (!userAgent) throw new Error("SEC_USER_AGENT is not set");
 
   const sec = secClient({ userAgent, cacheDir: path.join(ROOT, ".cache", "sec") });
-  const found = await findAllReleases(sec, TONE_COMPANIES, { today: new Date().toISOString().slice(0, 10) });
+  // The US filers from EDGAR, and the European suppliers from the releases kept by hand.
+  const found = mergeReleases(await findAllReleases(sec, TONE_COMPANIES, { today: new Date().toISOString().slice(0, 10) }), keptReleases(path.join(TONE_DIR, "kept")));
   const stored = await store.getAll<ToneRecord>(CACHE);
   const records = found.releases.map((r) => stored[r.accession]).filter((r): r is ToneRecord => r?.promptVersion === PROMPT_VERSION);
   const index = indexRecords(records);
 
   const groups = toneGroups();
-  const members: Member[] = TONE_COMPANIES.map((c) => ({ slug: c.slug, cohort: c.cohort }));
-  const names = new Map(TONE_COMPANIES.map((c) => [c.slug, c.name]));
-  const groupOf = new Map(TONE_COMPANIES.map((c) => [c.slug, groups.find((g) => g.cohort === c.cohort)!.label]));
+  const members: Member[] = TONE_MEMBERS.map((c) => ({ slug: c.slug, cohort: c.cohort }));
+  const names = new Map(TONE_MEMBERS.map((c) => [c.slug, c.name]));
+  const groupOf = new Map(TONE_MEMBERS.map((c) => [c.slug, groups.find((g) => g.cohort === c.cohort)!.label]));
   const slugs = members.map((m) => m.slug);
 
   // Cells: one per release that was read; gaps say why a company-quarter is empty.
@@ -287,7 +289,7 @@ async function main() {
     quarters: TONE_QUARTERS.map((q) => ({ key: q, label: quarterLabel(q) })),
     topics: TOPICS.map((t) => ({ key: t, label: TOPIC_LABELS[t as Topic] })),
     groups: groups.map((g) => ({ key: g.cohort, label: g.label, companies: g.companies.map((c) => c.slug) })),
-    companies: Object.fromEntries(TONE_COMPANIES.map((c) => [c.slug, { name: c.name, group: c.cohort }])),
+    companies: Object.fromEntries(TONE_MEMBERS.map((c) => [c.slug, { name: c.name, group: c.cohort }])),
     releases,
     gaps,
     index: indexAll,

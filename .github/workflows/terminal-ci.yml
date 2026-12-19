@@ -1,4 +1,4 @@
-# CI for the Market Intelligence Terminal. The steps live in scripts/ci.sh so any
+# CI for MINT (Market Intelligence Terminal). The steps live in scripts/ci.sh so any
 # other host (Azure Pipelines, Jenkins) runs exactly the same check. This repo is
 # the app itself (apps/terminal in the wider workspace), so every change runs it.
 # No secrets are used.

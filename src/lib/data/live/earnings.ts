@@ -19,6 +19,7 @@ import { convert, FRED_RATE, perDollarPoints } from "./foreign/fx";
 import { fetchMopsLatest } from "./foreign/mops";
 import mopsSnapshot from "./foreign/mops-snapshot.json";
 import { rsHalves } from "./foreign/rs-halves";
+import { keptFacts } from "./foreign/kept-quarters";
 import { parseInterim, type ConceptFact } from "./foreign/st-6k";
 import { fred } from "./fred";
 import { fetchSec } from "./revenue-mix";
@@ -59,8 +60,9 @@ interface CompanyFacts {
 
 // 10-Q/10-K, a 20-F filer's annual report and interim 6-Ks, DART and MOPS
 // reports, and ESEF annual reports. "Manual" is a figure kept by hand from the
-// company's own releases (a segment, or a half year).
-const PERIODIC_FORMS = /^(10-Q|10-K|20-F|6-K|DART|MOPS|ESEF|Manual)/;
+// company's own releases (a segment, or a half year); "Quarterly report" and
+// "Annual report" are figures kept by hand from those reports (kept-quarters.ts).
+const PERIODIC_FORMS = /^(10-Q|10-K|20-F|6-K|DART|MOPS|ESEF|Manual|Quarterly report|Annual report)/;
 
 const ms = (d: string) => Date.parse(`${d}T00:00:00Z`);
 const daysBetween = (a: string, b: string) => Math.round((ms(b) - ms(a)) / DAY);
@@ -382,9 +384,11 @@ async function localFacts(foreign: LocalForeign): Promise<ConceptFact[]> {
     }
     case "mops":
       // History from the committed snapshot; a season filed since then from the OpenAPI.
-      return [...((mopsSnapshot as unknown as MopsSnapshot).companies[foreign.coId] ?? []), ...(await fetchMopsLatest(foreign.coId))];
+      return [...((mopsSnapshot as unknown as MopsSnapshot).companies[foreign.coId] ?? []), ...(await fetchMopsLatest(foreign.coId, foreign.market))];
     case "esef":
       return [...(await fetchEsef(foreign.lei, foreign.currency)), ...rsHalves()];
+    case "kept":
+      return keptFacts(foreign.key);
   }
 }
 
@@ -397,6 +401,8 @@ async function loadLocal(company: Company, foreign: LocalForeign, keep: number):
   const local = build(company, mergeFacts({}, await localFacts(foreign), currency), keep);
   const first = local.quarters[0]?.end;
   if (!first) return local;
+  // Already in dollars: nothing to convert, and growth is the same either way.
+  if (currency === "USD") return local;
   const since = new Date(Date.parse(`${first}T00:00:00Z`) - (periodDays(company) + 30) * DAY).toISOString().slice(0, 10);
   const { quarters, localYoY } = convert(local.quarters, await perDollar(currency, since), periodDays(company));
   return { ...local, quarters, local: { currency, revenueYoY: localYoY } };
@@ -460,5 +466,10 @@ export async function getAllEarnings(): Promise<CompanyEarnings[]> {
 
 /** Latest quarter for every company. Slow on a cold cache (one multi-MB document each). */
 export async function getPeerRows(): Promise<PeerRow[]> {
-  return (await getAllEarnings()).map((e) => ({ company: e.company, latest: e.quarters[e.quarters.length - 1] ?? null }));
+  return (await getAllEarnings()).map((e) => {
+    const latest = e.quarters[e.quarters.length - 1] ?? null;
+    // Growth in the company's own currency, as on its profile and the leaderboard, so exchange-rate moves don't count.
+    const own = latest && e.local?.revenueYoY[latest.end];
+    return { company: e.company, latest: latest && own !== undefined ? { ...latest, values: { ...latest.values, revenueYoY: own } } : latest };
+  });
 }

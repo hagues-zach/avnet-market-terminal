@@ -152,7 +152,7 @@ Run it first on any new database, before setting `STORE_ADAPTER` for the app.
 
 | Namespace | Written by | Read by | Key | Value | Size seen | Pruned |
 |---|---|---|---|---|---|---|
-| `ask-claude-v3` | `src/lib/ask/claude.ts` | same | `YYYY-MM-DD question` (lower case, spaces collapsed) | Ask the Terminal `Answer` | about 3 KB each, a handful a day | 7 days, by the date in the key |
+| `ask-claude-v3` | `src/lib/ask/claude.ts` | same | `YYYY-MM-DD question` (lower case, spaces collapsed) | Ask MINT `Answer` | about 3 KB each, a handful a day | 7 days, by the date in the key |
 | `qbr-points-v1` | `src/lib/qbr/talking-points.ts` (QBR Prep, and the deck builder on a miss) | same, `src/lib/deck/preview.ts` | `slug\|meeting\|focus\|filed\|YYYY-Www` | `TalkingPoints` with `writtenAt` | about 3 KB each | 21 days, by `writtenAt` |
 | `news-angles-v1` | `src/lib/ai/news-angles.ts` | same, `src/lib/qbr/gather.ts`, `src/lib/ask/answer.ts`, `src/components/overview/sections.tsx` | the story's URL | `{ relevance, angle }` | about 150 bytes each, 440 entries and growing | never |
 | `news-briefs-v2` | `src/lib/news/prewrite.ts` (ahead of time, for high and medium stories, every 30 minutes) and `src/lib/ai/news-brief.ts` (the article page, `/news/[slug]`, on first open of anything not written yet) | `src/lib/ai/news-brief.ts` | the story's slug (`articleSlug`, 14 characters) | `StoredArticle`: the story's details without the feed text, the brief, `writtenAt`, `model` | about 2 KB each, 40 to 80 a day | 180 days, by `writtenAt` |

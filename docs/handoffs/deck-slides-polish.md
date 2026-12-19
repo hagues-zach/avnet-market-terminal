@@ -4,7 +4,7 @@ Paste the prompt below into a new session on branch `claude/deck-overview-slides
 
 ---
 
-We're polishing every "Add to deck" slide in the Avnet Market Intelligence Terminal (`apps/terminal`, Next.js), one page at a time. Each slide should show the card the way the app does. Continue on branch `claude/deck-overview-slides` (pull it first). Next page: **Companies → Earnings** (`/earnings`: Season and Leaderboard, plus the commentary board). I'll point at cards there and say what I want.
+We're polishing every "Add to deck" slide in MINT, the Avnet Market Intelligence Terminal (`apps/terminal`, Next.js), one page at a time. Each slide should show the card the way the app does. Continue on branch `claude/deck-overview-slides` (pull it first). Next page: **Companies → Earnings** (`/earnings`: Season and Leaderboard, plus the commentary board). I'll point at cards there and say what I want.
 
 ## Done so far, on this branch (one commit per page)
 

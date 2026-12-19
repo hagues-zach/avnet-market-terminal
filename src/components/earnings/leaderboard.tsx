@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getAllEarnings } from "@/lib/data/live/earnings";
-import { COHORTS, COHORT_LABELS, US_FILERS, isUsFiler, type Cohort } from "@/lib/data/live/earnings-model";
+import { COHORTS, COHORT_LABELS, RANKED, isRanked, type Cohort } from "@/lib/data/live/earnings-model";
 import { MEASURES, medianOf, movers, rank, type Measure, type Ranked } from "@/lib/earnings/leaderboard";
 import type { Unit } from "@/lib/chart-view/model";
 import { Panel, SourceLine } from "@/components/ui/panel";
@@ -29,14 +29,14 @@ function Marker({ className }: { className: string }) {
   return <span className={cn("inline-block h-2.5 w-2.5 shrink-0", className)} aria-hidden />;
 }
 
-/** Server component: every US filer on its latest quarter, ranked on one measure, within a group or across all. */
+/** Server component: every ranked company (US filers and quarterly reporters abroad) on its latest quarter, ranked on one measure, within a group or across all. */
 /** The ranking, its medians, the movers and Avnet's place, for one measure and group. */
 async function leaderboardData(measure: Measure, group: Cohort | "all") {
-  const everyone = (await getAllEarnings()).filter((e) => isUsFiler(e.company));
+  const everyone = (await getAllEarnings()).filter((e) => isRanked(e.company));
   const all = everyone.filter((e) => group === "all" || e.company.cohort === group);
   const ranked = rank(all, measure);
   const growthRank = measure === "revenueYoY" ? ranked : rank(all, "revenueYoY");
-  const scope = group === "all" ? `All ${US_FILERS.length} companies` : COHORT_LABELS[group];
+  const scope = group === "all" ? `All ${RANKED.length} companies` : COHORT_LABELS[group];
   // Avnet anchors the scatter: in its own group it's one of the dots; in any other it's drawn for reference.
   const avnet = rank(everyone, "revenueYoY").find((r) => r.company.slug === "avnet");
   const anchor =
@@ -88,7 +88,7 @@ export async function LeaderboardView({ measure, group }: { measure: Measure; gr
           <Link href={href(measure, "all")} aria-current={group === "all" ? "true" : undefined} className={chip(group === "all")} scroll={false}>
             All
           </Link>
-          {COHORTS.filter((c) => US_FILERS.some((co) => co.cohort === c)).map((c) => (
+          {COHORTS.filter((c) => RANKED.some((co) => co.cohort === c)).map((c) => (
             <Link key={c} href={href(measure, c)} aria-current={c === group ? "true" : undefined} className={chip(c === group)} scroll={false}>
               {COHORT_LABELS[c]}
             </Link>
@@ -108,7 +108,7 @@ export async function LeaderboardView({ measure, group }: { measure: Measure; gr
             subtitle={`${scope}, each on its latest filed quarter. ${m.higherIsBetter ? "Highest" : "Lowest"} first; a bar opens the company's profile`}
             deck={rankedSlide(measure, group, scope, ranked, median)}
             footer={
-              <SourceLine source="SEC filings, GAAP as reported">
+              <SourceLine source="SEC filings and filings abroad, as reported; other currencies converted to US dollars">
                 <span className="ml-auto inline-flex items-center gap-3">
                   <span className="inline-flex items-center gap-1.5">
                     <Marker className="bg-viz-avnet" />
@@ -191,7 +191,7 @@ export async function LeaderboardView({ measure, group }: { measure: Measure; gr
         title={`${scope}, latest quarter`}
         subtitle="Every measure side by side. Select a column to sort, a company to open its profile"
         bodyClassName="p-0"
-        footer={<SourceLine source="SEC filings, GAAP as reported" />}
+        footer={<SourceLine source="SEC filings and filings abroad, as reported; other currencies converted to US dollars" />}
         // Every measure for every company is a table to look things up in, not a slide.
         deck={null}
       >

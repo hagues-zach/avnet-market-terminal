@@ -80,7 +80,8 @@ const MAX_CHARS = 250_000;
 
 export interface Release {
   slug: string;
-  cik: number;
+  /** Left out for a release kept by hand (./kept-releases), which has no SEC filer. */
+  cik?: number;
   accession: string;
   filed: string;
   url: string;
@@ -226,3 +227,11 @@ export async function findReleases(sec: SecClient, company: Company & { cik: num
     errors,
   };
 }
+
+/** Two searches' results as one: the EDGAR search and the releases kept by hand. */
+export const mergeReleases = (a: CompanyReleases, b: CompanyReleases): CompanyReleases => ({
+  releases: [...a.releases, ...b.releases],
+  missing: [...a.missing, ...b.missing],
+  dropped: [...a.dropped, ...b.dropped],
+  errors: [...a.errors, ...b.errors],
+});

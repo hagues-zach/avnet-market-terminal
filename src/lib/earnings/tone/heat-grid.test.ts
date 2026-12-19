@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { cellAt, changeAt, hrefFor, isSecUrl, netOf, rowBlocks, signed, stateFrom, summarise, valueAt, viewsOf, type HeatGrid } from "./heat-grid";
+import { cellAt, changeAt, hrefFor, isReleaseUrl, netOf, releaseSite, rowBlocks, signed, stateFrom, summarise, valueAt, viewsOf, type HeatGrid } from "./heat-grid";
 
 const data = JSON.parse(readFileSync(path.join(process.cwd(), "data", "earnings-tone", "heat-grid.json"), "utf8")) as HeatGrid;
 const s = summarise(data, "v1", (slug) => slug !== "credo");
@@ -20,7 +20,7 @@ let toned = 0;
 for (const [key, r] of Object.entries(data.releases)) {
   const [slug, quarter] = key.split("|");
   assert.ok(data.companies[slug] && data.quarters.some((q) => q.key === quarter), `${key} is a company and quarter in the grid`);
-  assert.ok(isSecUrl(r.url), `${key} links to sec.gov`);
+  assert.ok(isReleaseUrl(r.url), `${key} links to an allowed release site`);
   for (const t of data.topics) {
     const c = r.topics[t.key];
     if (c.tone) toned++;
@@ -113,7 +113,10 @@ const state = { view: "pricing" as const, quarter: 2, group: "memory", sort: "ch
 const query = Object.fromEntries(new URL(hrefFor(s, state), "https://x.test").searchParams);
 assert.deepEqual(stateFrom(s, query), state, "a link opens what its sender saw");
 assert.deepEqual(stateFrom(s, { topic: "<script>", quarter: "1999-Q1", group: "nope", sort: "x" }), stateFrom(s, {}), "unknown values fall back");
-assert.equal(isSecUrl("https://www.sec.gov.example.com/x"), false);
-assert.equal(isSecUrl("javascript:alert(1)"), false);
+assert.equal(isReleaseUrl("https://www.sec.gov.example.com/x"), false);
+assert.equal(isReleaseUrl("javascript:alert(1)"), false);
+assert.equal(isReleaseUrl("http://www.sec.gov/x"), false);
+assert.equal(releaseSite("https://newsweb.oslobors.no/message/684560"), "Oslo Børs NewsWeb");
+assert.equal(releaseSite("https://www.infineon.com.evil.example/x"), undefined);
 
 console.log("heat grid: ok");

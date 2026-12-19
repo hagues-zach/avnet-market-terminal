@@ -1,4 +1,4 @@
-# Ask the Terminal: design brief (step 2.20)
+# Ask MINT: design brief (step 2.20)
 
 ## Who and why
 

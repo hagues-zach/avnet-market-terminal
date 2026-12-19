@@ -1,6 +1,6 @@
 # Avnet Superapp plan
 
-Living plan for turning the Market Intelligence Terminal into a superapp for Avnet. Update the status boxes as work lands.
+Living plan for turning MINT (the Market Intelligence Terminal) into a superapp for Avnet. Update the status boxes as work lands.
 
 Last updated: 2026-10-27
 
@@ -56,7 +56,7 @@ The sidebar lists hubs; a hub with several pages shows them as tabs above the pa
 | Avnet performance | Performance Tracker, Market Share, TAM / SAM / SOM, Supply Chain (hidden), Design Pipeline, Customers & End Markets, Scenario Modeler |
 | Tools | QBR Prep (Claude talking points, print and PDF), Pitch Deck Builder (PowerPoint on the FY27 template; Export Center merged in), Lead Finder (hidden) |
 | Setup, at the foot of the sidebar | Data Hookups, Code Mapping |
-| Top bar | Ask the Terminal (Claude with tools); the box opens it with the question |
+| Top bar | Ask MINT (Claude with tools); the box opens it with the question |
 
 ## Foundations still missing
 
@@ -108,7 +108,7 @@ The sidebar lists hubs; a hub with several pages shows them as tabs above the pa
   - [x] Lead Finder: public customer companies ranked on live reasons, linked to Profile, QBR and the deck (build plan 2.22).
   - [ ] Private companies and Treg enrichment; tie leads to line-card white space once Avnet's line card is imported (build plan 3.6).
 
-Also built beyond the original order: Ask the Terminal (Claude with the app's data as tools), Scenario Modeler and Code Mapping pages, and the semiconductor cycle engine (`docs/cycle-engine.md`).
+Also built beyond the original order: Ask MINT (Claude with the app's data as tools), Scenario Modeler and Code Mapping pages, and the semiconductor cycle engine (`docs/cycle-engine.md`).
 
 Later candidates: education curriculum with quizzes, weekly state-of-the-market brief, cross-sell suggester, partnership and M&A tracker, foreign peers, distribution channel tracker, geographic exposure view.
 

@@ -69,7 +69,7 @@ export type StorylineOutput = z.infer<ReturnType<typeof outputSchema>>;
 
 export const SYSTEM = `You put the slides of a deck in the order that tells its story best. An Avnet seller, product manager or leader is about to present the deck. Avnet is a global distributor of electronic components; Arrow Electronics is its closest competitor.
 
-The reader collected each slide from Avnet's market intelligence terminal, in the order they found them. For each slide you get its id, its position now, its card title, the reader's point for it (when they wrote one), Claude's headline for it (when one was written) and what the slide shows, as evidence.
+The reader collected each slide from MINT, Avnet's market intelligence terminal, in the order they found them. For each slide you get its id, its position now, its card title, the reader's point for it (when they wrote one), Claude's headline for it (when one was written) and what the slide shows, as evidence.
 
 Return:
 - order: every slide id exactly once, in the order to present them. Include every slide; never add, drop or repeat one.

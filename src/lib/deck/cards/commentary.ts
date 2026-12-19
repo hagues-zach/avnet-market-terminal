@@ -6,7 +6,7 @@ import { TONE, VIZ } from "@/lib/colors";
 import { panelsSlide } from "@/lib/deck/slides";
 import { cellAt, signed, TONE_GLYPH, THIN, valueAt, viewLabel, viewsOf, type GridSummary, type Step, type View } from "@/lib/earnings/tone/heat-grid";
 
-export const SOURCE = "Company earnings releases on SEC EDGAR, read by Claude";
+export const SOURCE = "Company earnings releases on SEC EDGAR and, for European suppliers, their own sites and exchanges, read by Claude";
 export const CLAUDE = "Written by Claude from each company's earnings release, and checked by Claude";
 
 export const marker = (slug: string) => (slug === "avnet" ? VIZ.avnet : slug === "arrow" ? VIZ.arrow : undefined);

@@ -2,6 +2,7 @@ import {
   Building2,
   ClipboardList,
   Gauge,
+  Info,
   Milestone,
   Newspaper,
   Plug,
@@ -22,7 +23,7 @@ export type Pillar = "home" | "knowledge" | "network" | "performance" | "tools" 
  * above the page (HubTabs). "main" hubs sit at the top, "tools" under a Tools
  * heading, "footer" at the foot of the sidebar, and "topbar" only in the top bar.
  */
-export type HubId = "news" | "market" | "companies" | "performance" | "qbr" | "deck" | "leads" | "setup" | "roadmap" | "ask";
+export type HubId = "news" | "market" | "companies" | "performance" | "qbr" | "deck" | "leads" | "setup" | "roadmap" | "about" | "ask";
 
 export interface Hub {
   id: HubId;
@@ -41,6 +42,7 @@ export const HUBS: Hub[] = [
   { id: "leads", label: "Lead Finder", icon: UserSearch, section: "tools" },
   { id: "setup", label: "Setup", icon: Plug, section: "footer" },
   { id: "roadmap", label: "Roadmap", icon: Milestone, section: "footer" },
+  { id: "about", label: "About", icon: Info, section: "footer" },
   { id: "ask", label: "Ask MINT", icon: Sparkles, section: "topbar" },
 ];
 
@@ -88,6 +90,8 @@ const ALL_NAV: NavItem[] = [
   { label: "Code Mapping", tab: "Code mapping", href: "/tools/mapping", hub: "setup", mock: true },
 
   { label: "Roadmap", tab: "Roadmap", href: "/roadmap", hub: "roadmap" },
+
+  { label: "About", tab: "About", href: "/about", hub: "about" },
 
   { label: "Ask MINT", tab: "Ask MINT", href: "/copilot", hub: "ask", mock: true },
 ];
