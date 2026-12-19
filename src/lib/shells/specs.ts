@@ -42,7 +42,7 @@ export function shellSpecs(m: AvnetModel) {
           { title: "Sales leader or regional VP", body: "Performance Tracker by region, Customers & End Markets, QBR Prep.", tag: "Performance" },
           { title: "Strategy and corporate development", body: "TAM / SAM / SOM, Scenario Modeler, Market Cycle.", tag: "Performance" },
           { title: "Executive", body: "This page, Market Cycle and Avnet vs Arrow.", tag: "Knowledge" },
-          { title: "Analyst", body: "Code Mapping, Data Hookups, Ask the Terminal.", tag: "Tools" },
+          { title: "Analyst", body: "Code Mapping, Data Hookups, Ask MINT.", tag: "Tools" },
         ],
       },
       {

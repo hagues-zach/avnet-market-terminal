@@ -93,7 +93,7 @@ export const PAGE_HOOKUPS: PageHookups[] = [
   { href: "/tools/mapping", title: "Code Mapping", ids: ["code-map", "material-master"], files: ["src/app/(terminal)/tools/mapping/page.tsx"] },
   {
     href: "/copilot",
-    title: "Ask the Terminal",
+    title: "Ask MINT",
     ids: ["billings", "bookings", "backlog"],
     // Only the Avnet's business answer is mock; its marker ids are set in the answerer.
     files: ["src/components/ask/answer-view.tsx", "src/lib/ask/answer.ts"],

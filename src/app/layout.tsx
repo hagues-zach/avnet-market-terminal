@@ -22,7 +22,7 @@ const inter = localFont({
 export const viewport: Viewport = { themeColor: "#FFFFFF" };
 
 export const metadata: Metadata = {
-  title: "Avnet Market Intelligence Terminal",
+  title: { default: "MINT · Avnet Market Intelligence", template: "%s · MINT" },
   description: "Semiconductor market intelligence for Avnet sellers, engineers and leaders, from live public data and Avnet's own.",
 };
 

@@ -41,7 +41,7 @@ export const HUBS: Hub[] = [
   { id: "leads", label: "Lead Finder", icon: UserSearch, section: "tools" },
   { id: "setup", label: "Setup", icon: Plug, section: "footer" },
   { id: "roadmap", label: "Roadmap", icon: Milestone, section: "footer" },
-  { id: "ask", label: "Ask the Terminal", icon: Sparkles, section: "topbar" },
+  { id: "ask", label: "Ask MINT", icon: Sparkles, section: "topbar" },
 ];
 
 export interface NavItem {
@@ -89,7 +89,7 @@ const ALL_NAV: NavItem[] = [
 
   { label: "Roadmap", tab: "Roadmap", href: "/roadmap", hub: "roadmap" },
 
-  { label: "Ask the Terminal", tab: "Ask the Terminal", href: "/copilot", hub: "ask", mock: true },
+  { label: "Ask MINT", tab: "Ask MINT", href: "/copilot", hub: "ask", mock: true },
 ];
 
 export const NAV: NavItem[] = ALL_NAV.filter((item) => !isHidden(item.href));

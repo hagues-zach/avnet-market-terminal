@@ -67,7 +67,7 @@ export function ExplainPopover({
     (panel.current.querySelector<HTMLElement>("[data-explain-focus]") ?? panel.current).focus({ preventScroll: true });
   }, [open]);
 
-  // A link with ?explain=<slug> (Ask the Terminal's glossary answer) opens the matching
+  // A link with ?explain=<slug> (Ask MINT's glossary answer) opens the matching
   // explainer once the page loads: the first mark on the page whose name matches.
   useEffect(() => {
     const want = new URLSearchParams(window.location.search).get("explain");

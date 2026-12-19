@@ -1,4 +1,4 @@
-// Ask the Terminal, step 3.2: how a Claude answer is put together from the
+// Ask MINT, step 3.2: how a Claude answer is put together from the
 // answerers it called. Pure, so the test reads the same rules. Sources, links
 // and hookup markers come from the answerers that actually ran, never from
 // Claude's text, so every figure keeps the provenance its page gives it.

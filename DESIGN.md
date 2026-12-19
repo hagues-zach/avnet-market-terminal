@@ -456,7 +456,7 @@ Avnet's graphic elements are strong and rare. In a working tool they appear even
 - **A-Frame**: only in Learning Center and onboarding illustrations. Never in app chrome.
 - **Patterns** (dot, plus): only on empty states and the login screen, one pattern at a time.
 - **PowerPoint and PDF exports** follow the official Avnet Template FY27 (`assets/brand/avnet-template-fy27.pptx`): its layouts, Arial throughout, the slanted logo tab and its slide structure. The template's four "w/Slash Pattern" layouts are removed from every export; its slanted bar divider backgrounds and the logo tab are allowed (decided 2026-10-26). See `docs/design/pptx-template.md`.
-- **Logo**: the primary logo (black wordmark, green bar) on white. The brand prefers the top or bottom right corner. App chrome conventionally puts it at the top left of the sidebar; confirm this with brand (see Open questions). Never recolour, stretch or add a tagline.
+- **Logo**: the app is **MINT, Avnet Market Intelligence** (never "Terminal"). The MINT logo (green mark, Oswald wordmark; kit in `assets/brand/mint/`, component `MintLogo`) sits at the top left of the sidebar and above the login card. The Avnet corporate logo (`AvnetLogo`) sits apart from it: small, at the sidebar foot and under the login card. Exports keep the Avnet FY27 logo tab and carry no MINT mark until brand approves it. Never recolour, stretch or add a tagline to either. Favicon set: `src/app/icon.svg`, `favicon.ico`, `apple-icon.png`, `manifest.ts`; the auth middleware lets these through. Plan: `docs/design/mint-logo-plan.md`.
 
 ## Iconography and illustration
 
@@ -469,7 +469,7 @@ The `components:` front matter holds the token-level specs (colours, type, size)
 
 - **Sidebar.** One row per hub: Start Here, News, Market, Companies and Avnet performance, then QBR Prep and Pitch Deck Builder under a `Tools` heading, and Setup at the foot above the demo note. A hub with several pages shows them as hub tabs. The active hub has the `surface-selected` fill, a 3px green left rule and black text, on any of its pages. A hub keeps the small yellow ring only when all its pages are mock. Hubs and their pages are defined in `nav.ts`.
 - **Hub tabs.** The current hub's pages as `tab` / `tab-selected` links in a white band with a hairline bottom, pinned to the top of the canvas and lined up with the page content. The selected tab has the 2px green underline; a mock page keeps the yellow ring after its label. Hidden for hubs with one page. Every tab is its own route, so links and the back button work. The page keeps its own header under the band.
-- **Top bar.** The Ask the Terminal box on the left (opens Ask the Terminal with the question); data freshness, and later the persona switch and the user, on the right. 48px high.
+- **Top bar.** The Ask MINT box on the left (opens Ask MINT with the question); data freshness, and later the persona switch and the user, on the right. 48px high.
 - **Page header.** Title, a one-line subtitle in `ink-muted`, and page actions on the right (export, share).
 - **KPI tile.** The label on top, the figure, then the delta (arrow, sign, %, comparison period) and the source chip. Mock values keep the hookup marker.
 - **Data table.** Sticky header on `surface-sunken`, `label` header text, sortable columns, right-aligned tabular numbers, the row hover fill, and column alignment that holds across pages. A Company name cell links to its profile.

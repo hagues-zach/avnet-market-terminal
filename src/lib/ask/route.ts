@@ -1,4 +1,4 @@
-// Ask the Terminal routing: which answerer a typed question goes to, and the
+// Ask MINT routing: which answerer a typed question goes to, and the
 // company or name it is about. Pure, so the page and the test read the same
 // rules. Claude (step 3.2) will call the same answerers as tools.
 import { COMPANIES, type Company } from "@/lib/data/live/earnings-model";

@@ -1,4 +1,4 @@
-// Ask the Terminal: grade Claude models on 22 questions over the app's live data.
+// Ask MINT: grade Claude models on 22 questions over the app's live data.
 // Needs the dev server (npm run dev) and a funded ANTHROPIC_API_KEY; each answer
 // comes from the dev-only /api/ask-eval route, uncached. Costs well under a dollar.
 //

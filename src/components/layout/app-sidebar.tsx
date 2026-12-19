@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { Wordmark } from "@/components/brand/wordmark";
+import { AvnetLogo } from "@/components/brand/avnet-logo";
+import { MintLogo } from "@/components/brand/mint-logo";
 import { hubHref, hubMock, pageFor, visibleHubs, type Hub, type HubId } from "./nav";
 
 /**
@@ -21,8 +22,8 @@ export function AppSidebar() {
   return (
     <aside className="flex h-screen w-sidebar shrink-0 flex-col border-r border-hairline bg-surface">
       <div className="flex h-topbar items-center border-b border-hairline px-4">
-        <Link href="/news" aria-label="Avnet Market Intelligence, Market News">
-          <Wordmark className="h-6" />
+        <Link href="/news" aria-label="MINT, Avnet Market Intelligence: Market News">
+          <MintLogo title="" className="h-6" />
         </Link>
       </div>
       <nav className="flex-1 overflow-y-auto overscroll-contain pb-3" aria-label="Main">
@@ -50,7 +51,11 @@ export function AppSidebar() {
             ))}
           </ul>
         )}
-        <p className="border-t border-hairline px-4 py-2.5 text-micro text-ink-muted">Internal demo. Avnet figures are mock until hooked up.</p>
+        <div className="flex items-center gap-2 border-t border-hairline px-4 pb-1 pt-2.5">
+          <AvnetLogo className="h-3.5" />
+          <span className="text-micro text-ink-muted">internal tool</span>
+        </div>
+        <p className="px-4 pb-2.5 text-micro text-ink-muted">Internal demo. Avnet figures are mock until hooked up.</p>
       </div>
     </aside>
   );
